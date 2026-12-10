@@ -91,7 +91,6 @@ export function LessonPage() {
 
   const crumbs = (
     <div className="hidden min-w-0 items-center gap-1.5 truncate text-[12.5px] text-subtle md:flex">
-      <span className="text-line-strong">/</span>
       <span className="truncate">{getModule(lesson.moduleId)?.title}</span>
       <span className="text-line-strong">/</span>
       <span className="truncate text-muted">{lesson.title}</span>
@@ -170,12 +169,20 @@ export function LessonPage() {
   );
 }
 
+function formatMinutes(min: number) {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  if (!h) return `${m} мин`;
+  return m ? `${h} ч ${m} мин` : `${h} ч`;
+}
+
 function LessonScroll({ lesson }: { lesson: Lesson }) {
   const ref = useRef<HTMLDivElement>(null);
   const [Content, setContent] = useState<ComponentType<{ components?: Record<string, unknown> }> | null>(null);
   const stats = useLessonStats(lesson);
   const { prev, next } = neighbours(lesson);
   const mod = getModule(lesson.moduleId);
+  const lessonIndex = mod ? mod.lessons.findIndex((l) => l.id === lesson.id) : 0;
 
   useEffect(() => {
     let alive = true;
@@ -189,29 +196,41 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
 
   return (
     <div ref={ref} className="h-full overflow-y-auto">
-      <article className="mx-auto max-w-[760px] px-5 pb-24 pt-8 sm:px-8">
-        <header className="mb-8">
-          <div className="font-mono text-2xs uppercase tracking-wider text-subtle">
-            Модуль {mod?.order} · {mod?.title}
+      <article className="mx-auto max-w-[760px] px-5 pb-24 pt-10 sm:px-10">
+        <header className="mb-10 border-b border-line pb-8">
+          <div className="text-[13px] text-subtle">
+            Модуль {mod?.order}. {mod?.title}
+            <span className="text-line-strong"> / </span>
+            урок {lessonIndex + 1} из {mod?.lessons.length}
           </div>
-          <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em] text-fg">{lesson.title}</h1>
-          <p className="mt-2 max-w-[62ch] text-[14.5px] text-muted">{lesson.summary}</p>
-          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-subtle">
-            <span>
-              <span className="font-mono text-muted">{Math.round((lesson.minutes / 60) * 10) / 10}</span> ч
-            </span>
-            <a href="#tasks" className="transition-colors hover:text-fg">
-              задач <span className="font-mono text-muted">{stats.solved}/{stats.total}</span>
-            </a>
+          <h1 className="mt-3 text-[34px] font-semibold leading-[1.08] tracking-[-0.035em] text-fg sm:text-[40px]">
+            {lesson.title}
+          </h1>
+          <p className="mt-3 max-w-[60ch] text-[15.5px] leading-relaxed text-muted">{lesson.summary}</p>
+          <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-3 text-[13px]">
+            <div>
+              <dt className="text-subtle">Время</dt>
+              <dd className="tnum mt-0.5 text-fg">{formatMinutes(lesson.minutes)}</dd>
+            </div>
+            <div>
+              <dt className="text-subtle">Задачи</dt>
+              <dd className="tnum mt-0.5">
+                <a href="#tasks" className="text-fg transition-colors hover:text-accent">
+                  {stats.solved} из {stats.total}
+                </a>
+              </dd>
+            </div>
             {lesson.quiz.length > 0 && (
-              <a href="#quiz" className="transition-colors hover:text-fg">
-                квиз{" "}
-                <span className="font-mono text-muted">
-                  {stats.quiz ? `${stats.quiz.correct}/${stats.quiz.total}` : `${lesson.quiz.length} вопр.`}
-                </span>
-              </a>
+              <div>
+                <dt className="text-subtle">Квиз</dt>
+                <dd className="tnum mt-0.5">
+                  <a href="#quiz" className="text-fg transition-colors hover:text-accent">
+                    {stats.quiz ? `${stats.quiz.correct} из ${stats.quiz.total}` : `${lesson.quiz.length} вопроса`}
+                  </a>
+                </dd>
+              </div>
             )}
-          </div>
+          </dl>
         </header>
 
         {Content ? (
@@ -237,10 +256,10 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
           {prev ? (
             <Link
               to={`/learn/${prev.moduleId}/${prev.slug}`}
-              className="rounded-md border border-line px-4 py-3 transition-colors hover:border-line-strong hover:bg-surface"
+              className="group rounded-lg px-1 py-2 transition-colors"
             >
-              <div className="text-2xs text-subtle">Назад</div>
-              <div className="truncate text-[13.5px] text-fg">{prev.title}</div>
+              <div className="text-xs text-subtle">Назад</div>
+              <div className="mt-0.5 truncate text-[15px] font-medium text-muted transition-colors group-hover:text-fg">{prev.title}</div>
             </Link>
           ) : (
             <span />
@@ -248,15 +267,15 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
           {next ? (
             <Link
               to={`/learn/${next.moduleId}/${next.slug}`}
-              className="rounded-md border border-line px-4 py-3 text-right transition-colors hover:border-line-strong hover:bg-surface"
+              className="group rounded-lg px-1 py-2 text-right transition-colors"
             >
-              <div className="text-2xs text-subtle">Дальше</div>
-              <div className="truncate text-[13.5px] text-fg">{next.title}</div>
+              <div className="text-xs text-subtle">Дальше</div>
+              <div className="mt-0.5 truncate text-[15px] font-medium text-fg transition-colors group-hover:text-accent">{next.title}</div>
             </Link>
           ) : (
-            <div className="rounded-md border border-dashed border-line px-4 py-3 text-right">
-              <div className="text-2xs text-subtle">Дальше</div>
-              <div className="text-[13.5px] text-subtle">следующие уроки на этапе 3</div>
+            <div className="px-1 py-2 text-right">
+              <div className="text-xs text-subtle">Дальше</div>
+              <div className="mt-0.5 text-[15px] text-subtle">следующий модуль готовится</div>
             </div>
           )}
         </nav>

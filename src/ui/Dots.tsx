@@ -22,7 +22,7 @@ export function StatusDot({ status, className }: { status: Status; className?: s
       className={cn(
         "inline-block size-2 shrink-0 rounded-full",
         status === "done" && "bg-ok shadow-[0_0_8px_rgb(62_207_142/0.6)]",
-        status === "tried" && "border border-warn bg-warn/20",
+        status === "tried" && "border border-accent/70 bg-accent/25",
         status === "todo" && "border border-line-strong",
         className,
       )}

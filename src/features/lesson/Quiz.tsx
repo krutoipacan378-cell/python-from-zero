@@ -26,12 +26,12 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
   };
 
   return (
-    <section id="quiz" className="mt-14 scroll-mt-4 border-t border-line pt-6">
+    <section id="quiz" className="mt-16 scroll-mt-4 border-t border-line pt-10">
       <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="text-[1.25rem] font-semibold tracking-tight">Квиз</h2>
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">Квиз</h2>
         {best && (
-          <span className="font-mono text-xs text-subtle">
-            лучший результат {best.correct}/{best.total}
+          <span className="tnum text-[13px] text-subtle">
+            лучший результат {best.correct} из {best.total}
           </span>
         )}
       </div>
@@ -39,11 +39,11 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
         {qs.map((q, qi) => (
           <li key={qi}>
             <div className="flex gap-3">
-              <span className="mt-[2px] font-mono text-xs text-subtle">{qi + 1}.</span>
+              <span className="tnum mt-[1px] w-4 text-[14px] text-subtle">{qi + 1}</span>
               <div className="min-w-0 flex-1">
-                <div className="text-[14.5px] font-medium text-fg">{q.q}</div>
+                <div className="text-[15px] font-medium leading-snug text-fg">{q.q}</div>
                 {q.code && (
-                  <div className="mt-2 overflow-hidden rounded-md border border-line bg-surface">
+                  <div className="mt-3 overflow-hidden rounded-lg border border-line bg-surface">
                     <CodeEditor value={q.code.replace(/\n$/, "")} readOnly />
                   </div>
                 )}
@@ -60,9 +60,9 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
                         whileTap={submitted ? undefined : { scale: 0.99 }}
                         onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
                         className={cn(
-                          "flex items-center gap-3 rounded-md border px-3 py-2 text-left text-[13.5px] transition-colors duration-150",
+                          "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-[14px] transition-colors duration-150",
                           !submitted && !picked && "border-line text-muted hover:border-line-strong hover:bg-surface hover:text-fg",
-                          !submitted && picked && "border-accent/60 bg-accent/[0.06] text-fg",
+                          !submitted && picked && "border-accent/60 bg-accent/[0.07] text-fg",
                           submitted && isRight && "border-ok/50 bg-ok/[0.06] text-fg",
                           submitted && picked && !isRight && "border-err/50 bg-err/[0.06] text-fg",
                           submitted && !picked && !isRight && "border-line text-subtle",
@@ -115,7 +115,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
         ) : (
           <>
             <span className="text-[14px]">
-              Результат: <span className="font-mono text-fg">{correct}/{qs.length}</span>
+              Результат: <span className="tnum font-medium text-fg">{correct} из {qs.length}</span>
             </span>
             <Button variant="outline" size="sm" onClick={retry}>
               Пройти заново
@@ -123,7 +123,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
           </>
         )}
         {!submitted && !allAnswered && (
-          <span className="text-2xs text-subtle">
+          <span className="tnum text-[13px] text-subtle">
             отвечено {answers.filter((a) => a !== null).length} из {qs.length}
           </span>
         )}

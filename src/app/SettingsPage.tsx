@@ -23,7 +23,7 @@ export function SettingsPage() {
         </Row>
       </section>
 
-      <h2 className="mt-10 text-[13px] font-medium uppercase tracking-wider text-subtle">Экзамены</h2>
+      <h2 className="mt-10 text-[15px] font-semibold tracking-[-0.01em] text-fg">Экзамены</h2>
       <ol className="mt-3 overflow-hidden rounded-lg border border-line">
         {exams.map((e) => {
           const r = recs[e.id];

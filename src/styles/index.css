@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/inter";
+@import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
 
 /* ------------------------------------------------------------------ */
@@ -14,19 +14,21 @@
   --color-line-strong: #2e2e2e;
 
   --color-fg: #ededed;
-  --color-muted: #a1a1a1;
-  --color-subtle: #6b6b6b;
+  --color-muted: #a3a3a3;
+  --color-subtle: #6e6e6e;
 
-  --color-accent: #5b9dff;
-  --color-accent-hover: #7cb1ff;
-  --color-accent-press: #4a8af0;
-  --color-accent-fg: #06101f;
+  /* Signal yellow (the Python logo's yellow, tuned for dark UI).
+     Means "look here": the cursor, the running line, the bug, the main action. */
+  --color-accent: #f7c948;
+  --color-accent-hover: #ffd968;
+  --color-accent-press: #e5b52f;
+  --color-accent-fg: #1a1500;
 
   --color-ok: #3ecf8e;
   --color-err: #f2555a;
-  --color-warn: #f5a524;
+  --color-warn: #ff8a4c;
 
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
 
   --text-2xs: 0.6875rem;
@@ -37,7 +39,7 @@
 
 :root {
   color-scheme: dark;
-  --glow-accent: 0 0 0 1px rgb(91 157 255 / 0.5), 0 0 18px -2px rgb(91 157 255 / 0.45);
+  --glow-accent: 0 0 0 1px rgb(247 201 72 / 0.55), 0 0 22px -4px rgb(247 201 72 / 0.55);
 }
 
 html,
@@ -52,13 +54,17 @@ body {
   font-family: var(--font-sans);
   font-size: 14px;
   line-height: 1.55;
-  font-feature-settings: "cv11", "ss01", "ss03";
+  font-feature-settings: "ss01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 ::selection {
-  background: rgb(91 157 255 / 0.3);
+  background: rgb(247 201 72 / 0.28);
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 *:focus-visible {
@@ -89,23 +95,25 @@ body {
 /* Lesson prose (MDX output)                                           */
 /* ------------------------------------------------------------------ */
 .prose {
-  color: #d4d4d4;
-  font-size: 15px;
-  line-height: 1.7;
-  max-width: 72ch;
+  color: #d6d6d6;
+  font-size: 15.5px;
+  line-height: 1.72;
+  max-width: 68ch;
 }
 .prose > * + * {
   margin-top: 1em;
 }
 .prose h2 {
   color: var(--color-fg);
-  font-size: 1.25rem;
+  font-size: 1.4rem;
   font-weight: 600;
-  letter-spacing: -0.015em;
-  margin-top: 2.2em;
-  padding-top: 1.2em;
-  border-top: 1px solid var(--color-line);
+  line-height: 1.25;
+  letter-spacing: -0.022em;
+  margin-top: 2.4em;
   scroll-margin-top: 16px;
+}
+.prose h2 + * {
+  margin-top: 0.7em;
 }
 .prose h3 {
   color: var(--color-fg);
@@ -118,12 +126,13 @@ body {
   font-weight: 600;
 }
 .prose a {
-  color: var(--color-accent);
+  color: var(--color-fg);
   text-decoration: underline;
-  text-decoration-color: rgb(91 157 255 / 0.35);
+  text-decoration-color: rgb(247 201 72 / 0.5);
   text-underline-offset: 3px;
 }
 .prose a:hover {
+  color: var(--color-accent);
   text-decoration-color: var(--color-accent);
 }
 .prose ul,
@@ -159,12 +168,11 @@ body {
 .prose :not(pre) > code,
 .prose-inline code {
   font-family: var(--font-mono);
-  font-size: 0.86em;
-  color: #e6e6e6;
-  background: var(--color-raised);
-  border: 1px solid var(--color-line);
+  font-size: 0.84em;
+  color: #f0f0f0;
+  background: #1a1a1a;
   border-radius: 4px;
-  padding: 0.08em 0.35em;
+  padding: 0.1em 0.38em;
 }
 .prose table {
   width: 100%;
@@ -181,9 +189,11 @@ body {
 .prose th {
   color: var(--color-muted);
   font-weight: 500;
-  font-size: 0.85em;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  font-size: 0.88em;
+  border-bottom-color: var(--color-line-strong);
+}
+.prose td code {
+  white-space: nowrap;
 }
 .prose blockquote {
   border-left: 2px solid var(--color-line-strong);

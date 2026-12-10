@@ -50,8 +50,8 @@ function Intro({ exam }: { exam: Exam }) {
   const max = exam.theory.length * W.theory + exam.code.length * W.code + exam.bughunt.length * (W.find + W.fix);
   return (
     <Page width={760}>
-      <div className="text-2xs uppercase tracking-wider text-subtle">Экзамен · {mod?.title ?? exam.id}</div>
-      <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{exam.title}</h1>
+      <div className="text-[13px] text-subtle">Экзамен модуля «{mod?.title ?? exam.id}»</div>
+      <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.035em]">{exam.title}</h1>
       <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
         <Cell label="время" value={`${exam.minutes} мин`} />
         <Cell label="порог" value={`${exam.pass}%`} />
@@ -192,10 +192,10 @@ function Running({
     <Page width={980}>
       <div className="sticky top-0 z-10 -mx-5 flex flex-wrap items-center gap-3 border-b border-line bg-base/95 px-5 py-3 sm:-mx-8 sm:px-8">
         <div className="min-w-0 flex-1">
-          <div className="text-2xs uppercase tracking-wider text-subtle">Экзамен</div>
+          <div className="text-xs text-subtle">Экзамен</div>
           <div className="truncate text-[15px] font-medium">{exam.title}</div>
         </div>
-        <div className={cn("font-mono text-[20px]", left < 300 ? "text-warn" : "text-fg", left < 60 && "text-err")}>
+        <div className={cn("tnum text-[24px] font-semibold tracking-[-0.02em]", left < 300 ? "text-warn" : "text-fg", left < 60 && "text-err")}>
           {fmtTime(left)}
         </div>
         <Button
@@ -311,7 +311,7 @@ function Running({
                     {b.title}
                   </h3>
                   <div className="mt-2 rounded-lg border border-line bg-surface px-4 py-3">
-                    <div className="mb-1 text-2xs uppercase tracking-wider text-subtle">Что просили у ИИ</div>
+                    <div className="mb-1 text-xs text-subtle">Что просили у ИИ</div>
                     <Markdown text={b.task} />
                   </div>
                   <div className="mt-4 text-[13px] font-medium text-muted">а. Отметь строки с багами и тип каждого</div>
@@ -356,8 +356,8 @@ function Results({ exam, attempt, answers, onBack }: { exam: Exam; attempt: Exam
   const s = attempt.sections;
   return (
     <Page width={760}>
-      <div className="text-2xs uppercase tracking-wider text-subtle">Результат экзамена</div>
-      <h1 className="mt-1 text-[28px] font-semibold tracking-tight">{exam.title}</h1>
+      <div className="text-xs text-subtle">Результат экзамена</div>
+      <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.035em]">{exam.title}</h1>
       <div className={cn("mt-6 rounded-lg border px-5 py-4", attempt.passed ? "border-ok/40" : "border-err/40")}>
         <div className="flex items-baseline gap-3">
           <span className={cn("font-mono text-[32px] leading-none", attempt.passed ? "text-ok" : "text-err")}>{attempt.percent}%</span>
@@ -413,7 +413,7 @@ function Results({ exam, attempt, answers, onBack }: { exam: Exam; attempt: Exam
 function Cell({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-surface px-4 py-3">
-      <div className="text-2xs uppercase tracking-wider text-subtle">{label}</div>
+      <div className="text-xs text-subtle">{label}</div>
       <div className="mt-1 font-mono text-[15px] text-fg">{value}</div>
     </div>
   );

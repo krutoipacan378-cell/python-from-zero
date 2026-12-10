@@ -91,7 +91,7 @@ export function TestReport({ report, specs }: { report: Report; specs: TestSpec[
 function KV({ label, value, tone }: { label: string; value: string; tone?: "ok" | "err" }) {
   return (
     <div className="min-w-0">
-      <div className="mb-0.5 text-2xs uppercase tracking-wider text-subtle">{label}</div>
+      <div className="mb-0.5 text-xs text-subtle">{label}</div>
       <pre
         className={cn(
           "max-h-40 overflow-auto whitespace-pre-wrap rounded border border-line bg-base px-2 py-1.5 font-mono text-[11.5px]",

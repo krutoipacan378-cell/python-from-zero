@@ -31,18 +31,18 @@ export function TaskList({ lesson }: { lesson: Lesson }) {
   const solved = useProgress((s) => lesson.tasks.filter((t) => s.tasks[taskKey(lesson, t)]?.solved).length);
   return (
     <section id="tasks" className="mt-14 scroll-mt-4">
-      <div className="mb-4 flex items-baseline justify-between border-t border-line pt-6">
-        <h2 className="text-[1.25rem] font-semibold tracking-tight">Задачи</h2>
-        <span className="font-mono text-xs text-subtle">
-          {solved}/{lesson.tasks.length} решено
+      <div className="mb-5 flex items-baseline justify-between border-t border-line pt-10">
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">Задачи</h2>
+        <span className="tnum text-[13px] text-subtle">
+          решено {solved} из {lesson.tasks.length}
         </span>
       </div>
       {lesson.tasks.some((t) => t.inline) && (
-        <p className="-mt-2 mb-3 text-2xs text-subtle">
+        <p className="-mt-3 mb-4 text-[13px] text-subtle">
           Ещё {lesson.tasks.filter((t) => t.inline).length} задачи «найди баг» встроены в текст урока.
         </p>
       )}
-      <div className="overflow-hidden rounded-lg border border-line">
+      <div className="overflow-hidden rounded-xl border border-line">
         {lesson.tasks
           .filter((t) => !t.inline)
           .map((t, i) => (
@@ -61,17 +61,18 @@ function TaskRow({ lesson, task, index }: { lesson: Lesson; task: Task; index: n
   const expanded = open || isActive;
 
   return (
-    <div id={`task-${task.id}`} className={cn("border-b border-line last:border-b-0", isActive && "bg-surface")}>
+    <div id={`task-${task.id}`} className={cn("relative border-b border-line last:border-b-0", isActive && "bg-surface")}>
       <button
         onClick={() => setOpen(!expanded)}
         aria-expanded={expanded}
-        className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-surface"
+        className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-surface"
       >
+        {isActive && <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />}
         <StatusDot status={status} />
-        <span className="w-5 font-mono text-xs text-subtle">{String(index).padStart(2, "0")}</span>
-        <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-fg">{task.title}</span>
-        {isActive && <span className="hidden text-2xs text-accent sm:inline">в редакторе</span>}
-        <span className="hidden font-mono text-2xs text-subtle sm:inline">{kindLabel[task.kind]}</span>
+        <span className="tnum w-4 text-[13px] text-subtle">{index}</span>
+        <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-fg">{task.title}</span>
+        {isActive && <span className="hidden text-xs text-accent sm:inline">в редакторе</span>}
+        <span className="hidden w-[84px] text-right text-xs text-subtle sm:inline">{kindLabel[task.kind]}</span>
         <Difficulty value={task.difficulty} />
         <ChevronIcon
           size={12}
@@ -112,7 +113,7 @@ function OpenInEditor({ lesson, task, label }: { lesson: Lesson; task: CodeTask 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mt-4">
-      <div className="mb-2 text-2xs font-medium uppercase tracking-wider text-subtle">{title}</div>
+      <div className="mb-2 text-xs font-medium text-subtle">{title}</div>
       {children}
     </div>
   );
@@ -165,7 +166,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
       <div className="mt-3 overflow-hidden rounded-md border border-line bg-base">
         <CodeEditor value={task.code.replace(/\n$/, "")} readOnly />
       </div>
-      <label className="mt-4 block text-2xs font-medium uppercase tracking-wider text-subtle" htmlFor={`ans-${task.id}`}>
+      <label className="mt-4 block text-xs font-medium text-subtle" htmlFor={`ans-${task.id}`}>
         Твой ответ: вывод построчно
       </label>
       <textarea
@@ -197,7 +198,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
       {revealed && (
         <div className="mt-4 grid gap-3">
           <div>
-            <div className="mb-1 text-2xs font-medium uppercase tracking-wider text-subtle">Реальный вывод</div>
+            <div className="mb-1 text-xs font-medium text-subtle">Реальный вывод</div>
             <pre className="rounded-md border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg">
               {normOut(task.output) || <span className="text-subtle">(ничего)</span>}
               {task.raises && <div className="mt-1 text-err">…и дальше программа падает с ошибкой</div>}
@@ -304,7 +305,7 @@ export function FindbugBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task
 
       {revealed && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
-          <div className="mb-1 text-2xs font-medium uppercase tracking-wider text-subtle">Эталонное объяснение</div>
+          <div className="mb-1 text-xs font-medium text-subtle">Эталонное объяснение</div>
           <div className="rounded-md border border-line bg-base px-3 py-2.5">
             <Markdown text={task.explanation} className="text-muted" />
           </div>

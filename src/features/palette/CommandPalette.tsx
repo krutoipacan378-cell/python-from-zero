@@ -64,7 +64,7 @@ export function CommandPalette() {
               label="Командная палитра"
               loop
               onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-              className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wider [&_[cmdk-group-heading]]:text-subtle"
+              className="[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:text-2xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-subtle"
             >
               <div className="flex items-center gap-2.5 border-b border-line px-4">
                 <SearchIcon size={15} className="text-subtle" />

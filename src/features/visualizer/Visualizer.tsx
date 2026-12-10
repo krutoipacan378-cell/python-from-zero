@@ -93,7 +93,7 @@ export function VisualizerDialog() {
             {needsInput && (
               <div className="flex shrink-0 flex-wrap items-end gap-3 border-b border-line px-4 py-2.5">
                 <label className="min-w-[200px] flex-1">
-                  <span className="mb-1 block text-2xs uppercase tracking-wider text-subtle">
+                  <span className="mb-1 block text-xs text-subtle">
                     Ввод для input(), по значению на строку
                   </span>
                   <textarea
@@ -254,7 +254,7 @@ function TraceView({ code, result }: { code: string; result: TraceResult }) {
             value={i}
             onChange={(e) => setI(Number(e.target.value))}
             aria-label="Шаг"
-            className="mt-3 w-full accent-[#5b9dff]"
+            className="mt-3 w-full accent-[#f7c948]"
           />
           <div className={cn("mt-2 text-[13px]", step.event === "exception" ? "text-err" : "text-fg")}>{caption}</div>
           {result.limited && isLast && (
@@ -262,7 +262,7 @@ function TraceView({ code, result }: { code: string; result: TraceResult }) {
           )}
         </div>
         <div className="shrink-0 border-t border-line px-4 py-3">
-          <div className="mb-1 text-2xs uppercase tracking-wider text-subtle">Вывод</div>
+          <div className="mb-1 text-xs text-subtle">Вывод</div>
           <pre className="max-h-32 min-h-[1.5em] overflow-auto whitespace-pre-wrap font-mono text-[12.5px] text-[#e4e4e4]">
             {step.out || <span className="text-subtle">пока пусто</span>}
           </pre>
@@ -273,7 +273,7 @@ function TraceView({ code, result }: { code: string; result: TraceResult }) {
       {/* Right: frames and objects */}
       <div className="grid min-h-0 grid-cols-1 gap-0 md:grid-cols-2 lg:overflow-hidden">
         <section className="min-h-0 overflow-auto border-line p-4 md:border-r">
-          <h3 className="mb-3 text-2xs font-medium uppercase tracking-wider text-subtle">Стек вызовов и переменные</h3>
+          <h3 className="mb-3 text-xs font-medium text-subtle">Стек вызовов и переменные</h3>
           <div className="space-y-3">
             {step.stack.map((f, fi) => (
               <FrameCard
@@ -292,7 +292,7 @@ function TraceView({ code, result }: { code: string; result: TraceResult }) {
           </div>
         </section>
         <section className="min-h-0 overflow-auto p-4">
-          <h3 className="mb-3 text-2xs font-medium uppercase tracking-wider text-subtle">Объекты в памяти</h3>
+          <h3 className="mb-3 text-xs font-medium text-subtle">Объекты в памяти</h3>
           <Objects step={step} refNo={refNo} hover={hover} setHover={setHover} />
         </section>
       </div>
@@ -390,14 +390,14 @@ function FrameCard({
 }
 
 const typeColor: Record<string, string> = {
-  str: "text-[#9ece6a]",
-  int: "text-[#ff9e64]",
-  float: "text-[#ff9e64]",
-  complex: "text-[#ff9e64]",
-  bool: "text-[#ff9e64]",
-  NoneType: "text-[#ff9e64]",
-  function: "text-[#7cb1ff]",
-  class: "text-[#e0af68]",
+  str: "text-[#a6d189]",
+  int: "text-[#e3a1ff]",
+  float: "text-[#e3a1ff]",
+  complex: "text-[#e3a1ff]",
+  bool: "text-[#e3a1ff]",
+  NoneType: "text-[#e3a1ff]",
+  function: "text-[#8cb8ff]",
+  class: "text-[#7fd6c2]",
 };
 
 function kindLabel(o: HeapObject | undefined) {

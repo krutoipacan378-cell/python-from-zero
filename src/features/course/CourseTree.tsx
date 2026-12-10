@@ -42,15 +42,17 @@ function ModuleNode({
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="group flex w-full items-center gap-2 px-3 py-1.5 text-left transition-colors duration-150 hover:bg-surface"
+        className="group flex w-full items-center gap-2 px-3 py-[7px] text-left transition-colors duration-150 hover:bg-surface"
       >
         <ChevronIcon size={11} className={cn("shrink-0 text-subtle transition-transform duration-150", open && "rotate-90")} />
-        <span className="w-5 shrink-0 font-mono text-2xs text-subtle">{String(m.order).padStart(2, "0")}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[13px]", empty ? "text-subtle" : "text-fg")}>{m.title}</span>
+        <span className="tnum w-4 shrink-0 text-right text-xs text-subtle">{m.order}</span>
+        <span className={cn("min-w-0 flex-1 truncate text-[13px] font-medium", empty || locked ? "text-subtle" : "text-fg")}>
+          {m.title}
+        </span>
         {locked ? (
           <LockIcon size={11} className="shrink-0 text-subtle" aria-label="закрыт" />
         ) : (
-          <span className="shrink-0 font-mono text-2xs text-subtle">{m.hours}ч</span>
+          <span className="tnum shrink-0 text-xs text-subtle">{m.hours} ч</span>
         )}
       </button>
       <AnimatePresence initial={false}>
@@ -62,7 +64,7 @@ function ModuleNode({
             transition={{ duration: 0.15 }}
             className="overflow-hidden"
           >
-            {empty && <li className="py-1.5 pl-[3.1rem] pr-3 text-2xs text-subtle">уроки появятся на этапе 3</li>}
+            {empty && <li className="py-1.5 pl-[2.6rem] pr-3 text-2xs text-subtle">уроки появятся на этапе 3</li>}
             {m.lessons.map((l) => (
               <LessonNode key={l.id} lesson={l} onNavigate={onNavigate} />
             ))}
@@ -73,14 +75,14 @@ function ModuleNode({
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-2 py-1.5 pl-[3.1rem] pr-3 text-[13px] transition-colors duration-150",
+                      "flex items-center gap-2 py-1.5 pl-[2.6rem] pr-3 text-[13px] transition-colors duration-150",
                       isActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg",
                     )
                   }
                 >
                   <StatusDot status={passed ? "done" : "todo"} />
                   <span className="flex-1">Экзамен модуля</span>
-                  <span className="font-mono text-2xs text-subtle">{exam.minutes}м</span>
+                  <span className="tnum text-xs text-subtle">{exam.minutes} мин</span>
                 </NavLink>
               </li>
             )}
@@ -101,7 +103,7 @@ function LessonNode({ lesson, onNavigate }: { lesson: Lesson; onNavigate?: () =>
         onClick={onNavigate}
         className={({ isActive }) =>
           cn(
-            "relative flex items-center gap-2 py-1.5 pl-[3.1rem] pr-3 text-[13px] transition-colors duration-150",
+            "relative flex items-center gap-2 py-1.5 pl-[2.6rem] pr-3 text-[13px] transition-colors duration-150",
             isActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg",
           )
         }
@@ -112,7 +114,7 @@ function LessonNode({ lesson, onNavigate }: { lesson: Lesson; onNavigate?: () =>
             <StatusDot status={status} />
             <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
             {st.total > 0 && (
-              <span className="shrink-0 font-mono text-2xs text-subtle">
+              <span className={cn("tnum shrink-0 text-xs", st.solved === st.total ? "text-ok" : "text-subtle")}>
                 {st.solved}/{st.total}
               </span>
             )}

@@ -174,10 +174,10 @@ export function Workspace() {
             ) : (
               <Button
                 size="sm"
-                variant="secondary"
+                variant={active ? "secondary" : "primary"}
                 onClick={run}
                 disabled={r.blocked || checking}
-                icon={<PlayIcon size={10} className="text-accent" />}
+                icon={<PlayIcon size={10} className={active ? "text-accent" : undefined} />}
                 kbd="Ctrl+↵"
               >
                 Запустить
@@ -225,7 +225,7 @@ export function Workspace() {
                 {report && !report.compileError && report.results.length > 0 && (
                   <span
                     className={cn(
-                      "ml-1.5 font-mono text-2xs",
+                      "tnum ml-1.5 text-xs",
                       report.results.every((x) => x.passed) ? "text-ok" : "text-err",
                     )}
                   >
@@ -286,7 +286,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       {active && (
         <motion.span
           layoutId="ws-tab"
-          className="absolute inset-x-2 -bottom-[5px] h-px bg-accent"
+          className="absolute inset-x-2 -bottom-[5px] h-[2px] rounded-full bg-accent"
           transition={{ type: "spring", stiffness: 600, damping: 40 }}
         />
       )}

@@ -86,14 +86,14 @@ function Arena({ bh }: { bh: BugHunt }) {
           <Link to="/bughunt" className="text-2xs text-subtle transition-colors hover:text-fg">
             Bug Hunt /
           </Link>
-          <h1 className="mt-1 text-[24px] font-semibold tracking-tight">{bh.title}</h1>
+          <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.035em]">{bh.title}</h1>
           <div className="mt-1 text-2xs text-subtle">
             {DIFFICULTY_LABEL[bh.difficulty]} · нужно: {getModule(bh.after)?.title ?? bh.after} ·{" "}
             {bh.difficulty === 1 ? `багов: ${bh.bugs.length}` : "багов: от 1 до 3"}
           </div>
         </div>
         <div className="text-right">
-          <div className={cn("font-mono text-[22px] leading-none", elapsed > limit && phase !== "done" ? "text-warn" : "text-fg")}>
+          <div className={cn("tnum text-[28px] font-semibold leading-none tracking-[-0.03em]", elapsed > limit && phase !== "done" ? "text-warn" : "text-fg")}>
             {fmtTime(elapsed)}
           </div>
           <div className="mt-1 text-2xs text-subtle">цель {fmtTime(limit)}</div>
@@ -115,7 +115,7 @@ function Arena({ bh }: { bh: BugHunt }) {
       </ol>
 
       <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3">
-        <div className="mb-1 text-2xs uppercase tracking-wider text-subtle">Что просили у ИИ</div>
+        <div className="mb-1 text-xs text-subtle">Что просили у ИИ</div>
         <Markdown text={bh.task} />
         <TaskFiles files={bh.tests.find((t) => t.files)?.files} />
       </section>
@@ -228,7 +228,7 @@ function Review({ bh, find, notes }: { bh: BugHunt; find: FindGrade; notes: Anno
               </div>
               {mine?.why && (
                 <div className="rounded border border-line bg-base px-3 py-2 text-muted">
-                  <span className="text-2xs uppercase tracking-wider text-subtle">твоё объяснение</span>
+                  <span className="text-xs text-subtle">твоё объяснение</span>
                   <div className="mt-0.5 text-fg">{mine.why}</div>
                 </div>
               )}
@@ -287,7 +287,7 @@ function Result({
             : "Повторная попытка: рейтинг не меняется, лучший результат обновлён."}
       </div>
       <div className="mt-6">
-        <div className="mb-2 text-2xs uppercase tracking-wider text-subtle">Эталонное исправление</div>
+        <div className="mb-2 text-xs text-subtle">Эталонное исправление</div>
         <div className="overflow-hidden rounded-md border border-line bg-surface">
           <CodeEditor value={bh.fixed.replace(/\n$/, "")} readOnly />
         </div>
@@ -307,7 +307,7 @@ function Result({
 function Cell({ label, value, strong, tone }: { label: string; value: string; strong?: boolean; tone?: "ok" | "err" }) {
   return (
     <div className="bg-surface px-4 py-3">
-      <div className="text-2xs uppercase tracking-wider text-subtle">{label}</div>
+      <div className="text-xs text-subtle">{label}</div>
       <div
         className={cn(
           "mt-1 font-mono",

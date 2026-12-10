@@ -6,7 +6,7 @@ import { getModule } from "@/content";
 import { useBugHuntStats } from "@/db/bughunt";
 import { Page } from "@/app/Page";
 import { Button } from "@/ui/Button";
-import { StatusDot } from "@/ui/Dots";
+import { Difficulty, StatusDot } from "@/ui/Dots";
 import { cn } from "@/lib/cn";
 import { fmtTime, timeLimit } from "./scoring";
 
@@ -35,13 +35,13 @@ export function BugHuntList() {
     <Page>
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <h1 className="text-[30px] font-semibold tracking-[-0.03em]">Bug Hunt</h1>
-          <p className="mt-2 max-w-[60ch] text-[14.5px] text-muted">
+          <h1 className="text-[40px] font-semibold leading-none tracking-[-0.04em]">Bug Hunt</h1>
+          <p className="mt-4 max-w-[60ch] text-[15px] leading-relaxed text-muted">
             Код, который «написал ИИ», с 1–3 спрятанными багами. Найди строки, назови тип бага и объясни его, затем
             исправь код так, чтобы прошли тесты. Очки зависят от точности и времени.
           </p>
         </div>
-        <div className="flex gap-6">
+        <div className="flex gap-10">
           <Stat label="рейтинг" value={String(rating)} sub={lastDelta !== undefined ? `${lastDelta >= 0 ? "+" : ""}${lastDelta}` : undefined} subTone={lastDelta !== undefined && lastDelta < 0 ? "err" : "ok"} />
           <Stat label="решено" value={`${solved}/${bugHunts.length}`} />
         </div>
@@ -68,7 +68,7 @@ export function BugHuntList() {
           ))}
         </div>
         <label className="ml-2 flex cursor-pointer items-center gap-2 text-[12.5px] text-muted">
-          <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} className="accent-[#5b9dff]" />
+          <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} className="accent-[#f7c948]" />
           только новые
         </label>
         <div className="flex-1" />
@@ -77,37 +77,31 @@ export function BugHuntList() {
         </Button>
       </div>
 
-      <ol className="mt-4 overflow-hidden rounded-lg border border-line">
+      <ol className="mt-4 overflow-hidden rounded-xl border border-line">
         {list.map((b) => {
           const r = results[b.id];
           return (
             <li key={b.id} className="border-b border-line last:border-b-0">
-              <Link to={`/bughunt/${b.id}`} className="flex items-center gap-4 px-4 py-3 transition-colors duration-150 hover:bg-surface">
+              <Link to={`/bughunt/${b.id}`} className="flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-surface">
                 <StatusDot status={r?.solved ? "done" : r ? "tried" : "todo"} />
                 <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14px] font-medium">{b.title}</div>
-                  <div className="mt-0.5 text-2xs text-subtle">
-                    нужно: {getModule(b.after)?.title ?? b.after} · цель {fmtTime(timeLimit(b))}
+                  <div className="truncate text-[14.5px] font-medium">{b.title}</div>
+                  <div className="mt-0.5 text-xs text-subtle">
+                    после модуля «{getModule(b.after)?.title ?? b.after}», цель {fmtTime(timeLimit(b))}
                   </div>
                 </div>
-                <span
-                  className={cn(
-                    "font-mono text-2xs uppercase tracking-wider",
-                    b.difficulty === 1 && "text-ok",
-                    b.difficulty === 2 && "text-warn",
-                    b.difficulty === 3 && "text-err",
-                  )}
-                >
+                <span className="hidden w-20 items-center justify-end gap-2 text-xs text-subtle sm:flex">
                   {DIFFICULTY_LABEL[b.difficulty]}
+                  <Difficulty value={b.difficulty} max={3} />
                 </span>
-                <span className="w-16 text-right font-mono text-xs text-muted">{r ? `${r.best}/${b.difficulty * 100}` : "—"}</span>
+                <span className="tnum w-16 text-right text-[13px] text-muted">{r ? `${r.best}/${b.difficulty * 100}` : "—"}</span>
               </Link>
             </li>
           );
         })}
         {list.length === 0 && <li className="px-4 py-8 text-center text-[13px] text-subtle">Нет заданий под фильтр</li>}
       </ol>
-      <p className="mt-3 text-2xs text-subtle">
+      <p className="mt-3 text-xs text-subtle">
         Сейчас {bugHunts.length} заданий. До 100+ база дорастёт вместе с модулями курса.
       </p>
     </Page>
@@ -117,11 +111,11 @@ export function BugHuntList() {
 function Stat({ label, value, sub, subTone }: { label: string; value: string; sub?: string; subTone?: "ok" | "err" }) {
   return (
     <div className="text-right">
-      <div className="font-mono text-[22px] leading-none text-fg">
+      <div className="tnum text-[28px] font-semibold leading-none tracking-[-0.03em] text-fg">
         {value}
         {sub && <span className={cn("ml-1.5 text-xs", subTone === "err" ? "text-err" : "text-ok")}>{sub}</span>}
       </div>
-      <div className="mt-1 text-2xs uppercase tracking-wider text-subtle">{label}</div>
+      <div className="mt-1 text-xs text-subtle">{label}</div>
     </div>
   );
 }

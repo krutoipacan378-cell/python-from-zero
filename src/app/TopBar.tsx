@@ -7,14 +7,10 @@ import { MenuIcon, SearchIcon } from "@/ui/Icon";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2 rounded-sm text-[13px] font-semibold tracking-tight text-fg">
-      <svg width="18" height="18" viewBox="0 0 32 32" aria-hidden="true">
-        <rect x="0.5" y="0.5" width="31" height="31" rx="7" fill="#111" stroke="#2e2e2e" />
-        <path d="M9 11l5 5-5 5" fill="none" stroke="#5b9dff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M16 21h7" stroke="#ededed" strokeWidth="2.6" strokeLinecap="round" />
-      </svg>
+    <Link to="/" className="group flex items-center gap-2 rounded-sm text-[14px] font-semibold tracking-[-0.02em] text-fg">
+      <span aria-hidden="true" className="h-[15px] w-[7px] rounded-[1.5px] bg-accent transition-shadow duration-150 group-hover:shadow-[var(--glow-accent)]" />
       <span>
-        python<span className="text-subtle">/</span>zero
+        python<span className="font-normal text-subtle">zero</span>
       </span>
     </Link>
   );
@@ -23,7 +19,7 @@ export function Logo() {
 export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMenu?: () => void }) {
   const openPalette = usePalette((s) => s.set);
   return (
-    <header className="flex h-11 shrink-0 items-center gap-3 border-b border-line bg-base px-3">
+    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-base px-4">
       {onMenu && (
         <button
           onClick={onMenu}
@@ -34,7 +30,7 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
         </button>
       )}
       <Logo />
-      <nav className="hidden items-center gap-0.5 sm:flex" aria-label="Разделы">
+      <nav className="hidden h-full items-stretch gap-1 sm:flex" aria-label="Разделы">
         {[
           ["/", "Курс"],
           ["/bughunt", "Bug Hunt"],
@@ -46,8 +42,9 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
             end={to === "/"}
             className={({ isActive }) =>
               cn(
-                "rounded-md px-2 py-1 text-[12.5px] transition-colors duration-150",
-                isActive ? "bg-hover text-fg" : "text-subtle hover:text-fg",
+                "relative flex items-center px-2 text-[13px] transition-colors duration-150",
+                "after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors",
+                isActive ? "text-fg after:bg-accent" : "text-subtle after:bg-transparent hover:text-fg",
               )
             }
           >

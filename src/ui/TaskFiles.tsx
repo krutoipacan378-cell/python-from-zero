@@ -6,7 +6,7 @@ export function TaskFiles({ files, className }: { files?: Record<string, string>
   if (entries.length === 0) return null;
   return (
     <div className={cn("mt-3 space-y-1.5", className)}>
-      <div className="text-2xs uppercase tracking-wide text-subtle">Файлы рядом с программой</div>
+      <div className="text-xs text-subtle">Файлы рядом с программой</div>
       {entries.map(([name, content], i) => (
         <details key={name} open={i === 0} className="group overflow-hidden rounded-md border border-line bg-base">
           <summary className="cursor-pointer select-none px-3 py-1.5 font-mono text-xs text-muted hover:text-fg">

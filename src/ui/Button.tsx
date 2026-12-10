@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 import { Spinner } from "./Spinner";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
-type Size = "xs" | "sm" | "md";
+type Size = "xs" | "sm" | "md" | "lg";
 
 export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {
   variant?: Variant;
@@ -23,7 +23,7 @@ const base =
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-fg shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_1px_2px_rgb(0_0_0/0.4)] " +
+    "bg-accent text-accent-fg font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.4)] " +
     "hover:bg-accent-hover hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),var(--glow-accent)] active:bg-accent-press",
   secondary:
     "bg-raised text-fg border border-line-strong shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] " +
@@ -38,6 +38,7 @@ const sizes: Record<Size, string> = {
   xs: "h-6 px-2 text-xs",
   sm: "h-7 px-2.5 text-[13px]",
   md: "h-8 px-3.5 text-[13px]",
+  lg: "h-10 px-4.5 text-[14px] rounded-lg",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
