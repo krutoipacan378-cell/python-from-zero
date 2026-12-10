@@ -5,6 +5,7 @@ import { Console } from "@/features/console/Console";
 import { useRunner } from "@/python/useRunner";
 import { Button } from "@/ui/Button";
 import { PlayIcon, ResetIcon, StopIcon } from "@/ui/Icon";
+import { useVisualizer } from "@/features/visualizer/store";
 
 /** A lesson example: editable, runs with one click, output appears below. */
 export function RunnableCode({ code }: { code: string }) {
@@ -14,6 +15,7 @@ export function RunnableCode({ code }: { code: string }) {
   const r = useRunner(`example:${id}`);
   const [shown, setShown] = useState(false);
   const changed = value !== initial;
+  const showSteps = useVisualizer((s) => s.show);
 
   const run = async () => {
     setShown(true);
@@ -31,6 +33,15 @@ export function RunnableCode({ code }: { code: string }) {
             Сброс
           </Button>
         )}
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => showSteps(value)}
+          disabled={r.blocked || r.running}
+          title="Пройти код по шагам: переменные, стек, объекты"
+        >
+          По шагам
+        </Button>
         {r.running ? (
           <Button size="xs" variant="danger" onClick={r.stop} icon={<StopIcon size={10} />}>
             Стоп

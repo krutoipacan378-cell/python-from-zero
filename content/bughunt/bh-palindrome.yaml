@@ -1,0 +1,36 @@
+title: Палиндром
+difficulty: 1
+after: 02-basics
+task: |
+  Прочитай слово и выведи `да`, если оно читается одинаково в обе стороны, иначе `нет`. **Регистр букв не важен**: «Анна» это палиндром.
+code: |
+  word = input()
+  if word == word[::-1]:
+      print("да")
+  else:
+      print("нет")
+bugs:
+  - lines: [1, 2]
+    category: edge-case
+    explanation: |
+      Сравнение учитывает регистр: `"Анна"[::-1]` это `"аннА"`, и строки не равны. Нужно сравнивать `word.lower()` с его разворотом.
+fixed: |
+  word = input().lower()
+  if word == word[::-1]:
+      print("да")
+  else:
+      print("нет")
+tests:
+  - name: с заглавной
+    stdin: ["Анна"]
+    output: "да"
+  - name: строчные
+    stdin: ["шалаш"]
+    output: "да"
+  - name: не палиндром
+    stdin: ["кот"]
+    output: "нет"
+  - name: смешанный регистр
+    hidden: true
+    stdin: ["ШаЛаШ"]
+    output: "да"

@@ -1,0 +1,42 @@
+title: Среднее из строки
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай строку целых чисел через пробел и выведи их среднее через `round(x, 2)`. Если строка пустая, выведи `0`.
+code: |
+  line = input()
+  numbers = line.split()
+  total = 0
+  for x in numbers:
+      total += int(x)
+  print(round(total / len(numbers), 2))
+bugs:
+  - lines: [6]
+    category: edge-case
+    explanation: |
+      Для пустой строки `numbers` пустой, `len(numbers) == 0`, и деление падает с `ZeroDivisionError`. Условие задачи про пустой ввод код просто проигнорировал. Нужна проверка `if not numbers: print(0)`.
+fixed: |
+  line = input()
+  numbers = line.split()
+  total = 0
+  for x in numbers:
+      total += int(x)
+  if not numbers:
+      print(0)
+  else:
+      print(round(total / len(numbers), 2))
+tests:
+  - name: три числа
+    stdin: ["1 2 3"]
+    output: "2.0"
+  - name: пустая строка
+    stdin: [""]
+    output: "0"
+  - name: одно число
+    hidden: true
+    stdin: ["5"]
+    output: "5.0"
+  - name: дробный результат
+    hidden: true
+    stdin: ["1 2"]
+    output: "1.5"

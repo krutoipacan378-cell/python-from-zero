@@ -31,6 +31,9 @@ export interface CodeEditorProps {
   /** Bug-hunt mode: lines are clickable. */
   onLineClick?: (line: number) => void;
   pickedLines?: number[];
+  /** Step visualizer: line about to run, and the line that just ran. */
+  activeLine?: number | null;
+  prevLine?: number | null;
   fill?: boolean;
   lineNumbers?: boolean;
   placeholder?: string;
@@ -38,18 +41,25 @@ export interface CodeEditorProps {
   ariaLabel?: string;
 }
 
-const setLineMarks = StateEffect.define<{ error: number | null; picked: number[] }>();
+type Marks = { error: number | null; picked: number[]; active: number | null; prev: number | null };
+const setLineMarks = StateEffect.define<Marks>();
 const lineMarks = StateField.define<DecorationSet>({
   create: () => Decoration.none,
   update(deco, tr) {
     deco = deco.map(tr.changes);
     for (const e of tr.effects) {
       if (!e.is(setLineMarks)) continue;
-      const { error, picked } = e.value;
+      const { error, picked, active, prev } = e.value;
       const doc = tr.state.doc;
-      const marks: Array<[number, string]> = [];
-      for (const l of picked) if (l >= 1 && l <= doc.lines) marks.push([l, "cm-picked-line"]);
-      if (error && error >= 1 && error <= doc.lines) marks.push([error, "cm-error-line"]);
+      const byLine = new Map<number, string[]>();
+      const add = (l: number | null, cls: string) => {
+        if (l && l >= 1 && l <= doc.lines) byLine.set(l, [...(byLine.get(l) ?? []), cls]);
+      };
+      picked.forEach((l) => add(l, "cm-picked-line"));
+      add(error, "cm-error-line");
+      if (prev !== active) add(prev, "cm-prev-line");
+      add(active, "cm-step-line");
+      const marks = [...byLine.entries()].map(([l, c]) => [l, c.join(" ")] as [number, string]);
       marks.sort((a, b) => a[0] - b[0]);
       const b = new RangeSetBuilder<Decoration>();
       for (const [l, cls] of marks) {
@@ -72,6 +82,8 @@ export function CodeEditor({
   onCheck,
   onLineClick,
   pickedLines,
+  activeLine,
+  prevLine,
   fill,
   lineNumbers: showNumbers = true,
   placeholder,
@@ -176,9 +188,15 @@ export function CodeEditor({
       diags.push({ from: start, to: Math.max(start, ln.to), severity: "error", message: error.message });
     }
     v.dispatch(setDiagnostics(v.state, diags));
-    v.dispatch({ effects: setLineMarks.of({ error: error?.line ?? null, picked: pickedLines ?? [] }) });
+    const effects: StateEffect<unknown>[] = [
+      setLineMarks.of({ error: error?.line ?? null, picked: pickedLines ?? [], active: activeLine ?? null, prev: prevLine ?? null }),
+    ];
+    if (activeLine && activeLine >= 1 && activeLine <= doc.lines) {
+      effects.push(EditorView.scrollIntoView(doc.line(activeLine).from, { y: "nearest", yMargin: 40 }));
+    }
+    v.dispatch({ effects });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error?.line, error?.message, pickedKey]);
+  }, [error?.line, error?.message, pickedKey, activeLine, prevLine]);
 
   return (
     <div

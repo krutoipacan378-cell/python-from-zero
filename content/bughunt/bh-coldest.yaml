@@ -1,0 +1,38 @@
+title: Самая низкая температура
+difficulty: 1
+after: 02-basics
+task: |
+  Первая строка содержит `n ≥ 1`, дальше `n` температур, по одной в строке. Выведи самую низкую.
+code: |
+  n = int(input())
+  coldest = 0
+  for _ in range(n):
+      t = int(input())
+      if t < coldest:
+          coldest = t
+  print(coldest)
+bugs:
+  - lines: [2]
+    category: accumulator
+    also: [edge-case]
+    explanation: |
+      Старт с `coldest = 0` ломает случай, когда все температуры положительные: ни одна не меньше нуля, и ответ будет 0. Начинать надо с первой прочитанной температуры.
+fixed: |
+  n = int(input())
+  coldest = int(input())
+  for _ in range(n - 1):
+      t = int(input())
+      if t < coldest:
+          coldest = t
+  print(coldest)
+tests:
+  - name: есть отрицательные
+    stdin: ["3", "4", "-2", "7"]
+    output: "-2"
+  - name: летом все положительные
+    stdin: ["3", "18", "25", "21"]
+    output: "18"
+  - name: одна температура
+    hidden: true
+    stdin: ["1", "30"]
+    output: "30"

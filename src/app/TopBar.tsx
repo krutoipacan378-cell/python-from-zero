@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
+import { cn } from "@/lib/cn";
 import { usePalette } from "@/features/palette/CommandPalette";
 import { PyStatus } from "@/features/course/PyStatus";
 import { Kbd } from "@/ui/Kbd";
@@ -33,6 +34,27 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
         </button>
       )}
       <Logo />
+      <nav className="hidden items-center gap-0.5 sm:flex" aria-label="Разделы">
+        {[
+          ["/", "Курс"],
+          ["/bughunt", "Bug Hunt"],
+          ["/settings", "Настройки"],
+        ].map(([to, label]) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={to === "/"}
+            className={({ isActive }) =>
+              cn(
+                "rounded-md px-2 py-1 text-[12.5px] transition-colors duration-150",
+                isActive ? "bg-hover text-fg" : "text-subtle hover:text-fg",
+              )
+            }
+          >
+            {label}
+          </NavLink>
+        ))}
+      </nav>
       <div className="min-w-0 flex-1">{children}</div>
       <PyStatus />
       <button

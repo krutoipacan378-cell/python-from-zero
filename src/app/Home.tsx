@@ -1,3 +1,5 @@
+import { useModuleLock } from "@/features/exam/gating";
+import { LockIcon } from "@/ui/Icon";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { allLessons, course, totalHours } from "@/content";
@@ -7,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { TopBar } from "./TopBar";
 
 export function Home() {
+  const lockOf = useModuleLock();
   const navigate = useNavigate();
   const lessons = useProgress((s) => s.lessons);
   const tasks = useProgress((s) => s.tasks);
@@ -48,7 +51,8 @@ export function Home() {
             </div>
             <ol className="overflow-hidden rounded-lg border border-line">
               {course.map((m, i) => {
-                const first = m.lessons[0];
+                const locked = !!lockOf(m.id);
+                const first = locked ? undefined : m.lessons[0];
                 const solved = m.lessons.reduce(
                   (n, l) => n + l.tasks.filter((t) => tasks[`${l.id}/${t.id}`]?.solved).length,
                   0,
@@ -69,9 +73,12 @@ export function Home() {
                       <p className="mt-0.5 text-[13px] text-subtle">{m.summary}</p>
                     </div>
                     <div className="hidden shrink-0 flex-col items-end gap-1 sm:flex">
-                      <span className="font-mono text-xs text-muted">{m.hours} ч</span>
+                      <span className="flex items-center gap-1.5 font-mono text-xs text-muted">
+                        {locked && <LockIcon size={11} className="text-subtle" />}
+                        {m.hours} ч
+                      </span>
                       <span className="text-2xs text-subtle">
-                        {m.lessons.length ? `${m.lessons.length} ур. · ${solved}/${total}` : "скоро"}
+                        {locked ? "после экзамена" : m.lessons.length ? `${m.lessons.length} ур. · ${solved}/${total}` : "скоро"}
                       </span>
                     </div>
                   </>

@@ -1,0 +1,37 @@
+title: Сумма чётных до n
+difficulty: 1
+after: 02-basics
+task: |
+  Прочитай `n` и выведи сумму всех чётных чисел от 1 до `n` **включительно**.
+code: |
+  n = int(input())
+  total = 0
+  for i in range(2, n, 2):
+      total += i
+  print(total)
+bugs:
+  - lines: [3]
+    category: off-by-one
+    explanation: |
+      `range(2, n, 2)` не включает `n`. Если `n` чётное, последнее число теряется: для `n = 10` получится 20 вместо 30. Нужно `range(2, n + 1, 2)`.
+fixed: |
+  n = int(input())
+  total = 0
+  for i in range(2, n + 1, 2):
+      total += i
+  print(total)
+tests:
+  - name: чётное n
+    stdin: ["10"]
+    output: "30"
+  - name: нечётное n
+    stdin: ["7"]
+    output: "12"
+  - name: n = 2
+    hidden: true
+    stdin: ["2"]
+    output: "2"
+  - name: n = 1
+    hidden: true
+    stdin: ["1"]
+    output: "0"

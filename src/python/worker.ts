@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import type { PyodideInterface } from "pyodide";
 import runtimeSource from "./py/runtime.py?raw";
+import tracerSource from "./py/tracer.py?raw";
 import {
   STDIN_CANCELLED,
   STDIN_WAITING,
@@ -77,6 +78,7 @@ async function init(msg: Extract<ToWorker, { type: "init" }>) {
     }
     py.registerJsModule("_bridge", { readline });
     py.runPython(runtimeSource);
+    py.runPython(tracerSource);
     post({ type: "ready", version: py.version });
   } catch (e) {
     post({ type: "init-error", message: e instanceof Error ? e.message : String(e) });
@@ -108,6 +110,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const res = JSON.parse(call("run_tests", msg.code, JSON.stringify(msg.tests)));
       flush();
       post({ type: "test-done", id: msg.id, report: res });
+    } else if (msg.type === "trace") {
+      const res = JSON.parse(call("trace_code", msg.code, JSON.stringify(msg.stdin), 1000));
+      flush();
+      post({ type: "trace-done", id: msg.id, result: res });
     }
   } catch (err) {
     flush();

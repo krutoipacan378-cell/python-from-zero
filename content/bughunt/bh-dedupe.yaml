@@ -1,0 +1,39 @@
+title: Убрать повторы
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай строку слов через пробел и выведи слова без повторов **в порядке первого появления**.
+code: |
+  words = input().split()
+  for w in words:
+      while words.count(w) > 1:
+          words.remove(w)
+  print(" ".join(words))
+bugs:
+  - lines: [2, 3, 4]
+    category: mutation-iteration
+    also: [logic]
+    explanation: |
+      Цикл удаляет элементы из списка, по которому сам идёт, и позиции сдвигаются. К тому же `remove` удаляет **первое** вхождение, поэтому остаётся последнее и порядок ломается: `a b a c` даёт `b a c`. Надо собирать уникальные слова в новый список.
+fixed: |
+  words = input().split()
+  seen = []
+  for w in words:
+      if w not in seen:
+          seen.append(w)
+  print(" ".join(seen))
+tests:
+  - name: повтор в начале
+    stdin: ["a b a c"]
+    output: "a b c"
+  - name: без повторов
+    stdin: ["кот пёс ёж"]
+    output: "кот пёс ёж"
+  - name: пустая строка
+    hidden: true
+    stdin: [""]
+    output: ""
+  - name: много повторов
+    hidden: true
+    stdin: ["x y x y z x"]
+    output: "x y z"

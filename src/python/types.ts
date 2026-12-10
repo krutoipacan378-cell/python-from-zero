@@ -45,10 +45,42 @@ export interface TestReport {
   killed?: boolean;
 }
 
+export type TraceValue = { p: string; t: string } | { ref: string };
+export type HeapObject =
+  | { kind: "list" | "tuple" | "set"; type: string; items: TraceValue[]; more: number }
+  | { kind: "dict"; type: string; entries: [TraceValue, TraceValue][]; more: number }
+  | { kind: "object"; type: string; attrs: [string, TraceValue][] }
+  | { kind: "other"; type: string; repr: string }
+  | { kind: "pending" };
+export interface TraceFrame {
+  name: string;
+  line: number;
+  vars: [string, TraceValue][];
+}
+export interface TraceStep {
+  line: number;
+  event: "line" | "return" | "exception";
+  stack: TraceFrame[];
+  heap: Record<string, HeapObject>;
+  out: string;
+  ret?: TraceValue;
+  exc?: string;
+}
+export interface TraceResult {
+  steps: TraceStep[];
+  error: PyErrorInfo | null;
+  limited: boolean;
+  out: string;
+  interrupted?: boolean;
+  timedOut?: boolean;
+  killed?: boolean;
+}
+
 export type ToWorker =
   | { type: "init"; interrupt: SharedArrayBuffer | null; ctrl: SharedArrayBuffer | null; data: SharedArrayBuffer | null }
   | { type: "run"; id: number; code: string }
-  | { type: "test"; id: number; code: string; tests: TestSpec[] };
+  | { type: "test"; id: number; code: string; tests: TestSpec[] }
+  | { type: "trace"; id: number; code: string; stdin: string[] };
 
 export type FromWorker =
   | { type: "ready"; version: string }
@@ -58,6 +90,7 @@ export type FromWorker =
   | { type: "stdin-request"; id: number; prompt: string }
   | { type: "run-done"; id: number; result: RunResult }
   | { type: "test-done"; id: number; report: TestReport }
+  | { type: "trace-done"; id: number; result: TraceResult }
   | { type: "fatal"; id: number; message: string };
 
 /** ctrl[0] states for the stdin handshake. */

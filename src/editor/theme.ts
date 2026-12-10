@@ -54,6 +54,8 @@ export const editorTheme = EditorView.theme(
       textUnderlineOffset: "3px",
     },
     ".cm-error-line": { backgroundColor: "rgb(242 85 90 / 0.09)", boxShadow: "inset 2px 0 0 #f2555a" },
+    ".cm-step-line": { backgroundColor: "rgb(91 157 255 / 0.13)", boxShadow: "inset 2px 0 0 #5b9dff" },
+    ".cm-prev-line": { backgroundColor: "rgb(255 255 255 / 0.035)", boxShadow: "inset 2px 0 0 #3a3a3a" },
     ".cm-picked-line": { backgroundColor: "rgb(245 165 36 / 0.1)", boxShadow: "inset 2px 0 0 #f5a524" },
     ".cm-panels": { backgroundColor: "#111", color: "#ededed", borderColor: "#222" },
   },

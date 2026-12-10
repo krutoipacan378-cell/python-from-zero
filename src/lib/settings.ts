@@ -1,10 +1,12 @@
+import { create } from "zustand";
+
 // Settings live in localStorage (small, synchronous). Every access is guarded.
 export interface Settings {
+  /** Next module opens only after passing the previous module's exam. */
   examGating: boolean;
-  editorFontSize: number;
 }
 const KEY = "pfz:settings";
-const defaults: Settings = { examGating: true, editorFontSize: 13 };
+const defaults: Settings = { examGating: true };
 
 export function readSettings(): Settings {
   try {
@@ -14,13 +16,19 @@ export function readSettings(): Settings {
     return defaults;
   }
 }
-export function writeSettings(patch: Partial<Settings>) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify({ ...readSettings(), ...patch }));
-  } catch {
-    /* storage unavailable: keep defaults */
-  }
-}
+
+export const useSettings = create<Settings & { set: (p: Partial<Settings>) => void }>((set) => ({
+  ...readSettings(),
+  set: (patch) => {
+    set(patch);
+    try {
+      const { examGating } = { ...readSettings(), ...patch };
+      localStorage.setItem(KEY, JSON.stringify({ examGating }));
+    } catch {
+      /* storage unavailable: setting lives for this session only */
+    }
+  },
+}));
 
 export function readLocal<T>(key: string, fallback: T): T {
   try {

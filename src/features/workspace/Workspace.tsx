@@ -14,6 +14,7 @@ import { ChevronIcon, PlayIcon, ResetIcon, StopIcon, CheckIcon } from "@/ui/Icon
 import { Markdown } from "@/ui/Markdown";
 import { cn } from "@/lib/cn";
 import { useWorkspace } from "./store";
+import { useVisualizer } from "@/features/visualizer/store";
 import { TestReport } from "./TestReport";
 
 const SCRATCH_KEY = "pfz:scratch";
@@ -101,6 +102,11 @@ export function Workspace() {
   };
 
   const busy = r.running || checking;
+  const showSteps = useVisualizer((s) => s.show);
+  const exampleInput = (): string[] => {
+    const t = active?.task.tests.find((x) => !x.hidden && x.stdin);
+    return t?.stdin ?? [];
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-base">
@@ -186,6 +192,15 @@ export function Workspace() {
                 Проверить
               </Button>
             )}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => showSteps(code, exampleInput())}
+              disabled={busy || r.blocked}
+              title="Пройти код по шагам"
+            >
+              По шагам
+            </Button>
             <div className="flex-1" />
             {code !== starter && (
               <Button size="sm" variant="ghost" onClick={reset} disabled={busy} title="Вернуть исходный код" icon={<ResetIcon size={12} />}>

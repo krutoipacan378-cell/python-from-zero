@@ -2,10 +2,14 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./app/App";
 import { loadProgress } from "./db/progress";
+import { loadBugHunt } from "./db/bughunt";
+import { loadExams } from "./db/exams";
 import { python } from "./python/runtime";
 import "./styles/index.css";
 
 void loadProgress();
+void loadBugHunt();
+void loadExams();
 void python.start();
 
 createRoot(document.getElementById("root")!).render(

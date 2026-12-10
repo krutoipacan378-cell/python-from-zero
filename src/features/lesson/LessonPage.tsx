@@ -1,3 +1,6 @@
+import { Button } from "@/ui/Button";
+import { useModuleLock } from "@/features/exam/gating";
+import { LockIcon } from "@/ui/Icon";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -26,6 +29,7 @@ export function LessonPage() {
   const setPane = useWorkspace((s) => s.setMobilePane);
   const [params, setParams] = useSearchParams();
   const openTask = useWorkspace((s) => s.open);
+  const blocker = useModuleLock()(moduleId);
 
   useEffect(() => {
     if (lesson) void visitLesson(lesson.id);
@@ -53,6 +57,32 @@ export function LessonPage() {
             <Link to="/" className="mt-2 inline-block text-[13px] text-accent hover:underline">
               К обзору курса
             </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (blocker) {
+    const bm = getModule(blocker);
+    return (
+      <div className="flex h-full flex-col">
+        <TopBar />
+        <div className="grid flex-1 place-items-center px-6 text-center">
+          <div className="max-w-[46ch]">
+            <LockIcon size={18} className="mx-auto text-subtle" />
+            <div className="mt-3 text-[16px] font-medium text-fg">Модуль закрыт</div>
+            <p className="mt-2 text-[13.5px] text-muted">
+              Сначала сдай экзамен модуля «{bm?.title ?? blocker}» на 70%. Порядок можно отключить в настройках.
+            </p>
+            <div className="mt-5 flex justify-center gap-3">
+              <Link to={`/exam/${blocker}`}>
+                <Button variant="primary">К экзамену</Button>
+              </Link>
+              <Link to="/settings">
+                <Button variant="secondary">Настройки</Button>
+              </Link>
+            </div>
           </div>
         </div>
       </div>

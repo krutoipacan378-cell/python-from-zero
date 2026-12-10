@@ -1,0 +1,32 @@
+title: Список тегов
+difficulty: 3
+after: 04-functions
+task: |
+  Напиши функцию `add_tag(tag, tags=None)`: добавляет `tag` в список `tags` и возвращает его. Если список не передан, функция создаёт новый.
+code: |
+  def add_tag(tag, tags=[]):
+      tags.append(tag)
+      return tags
+bugs:
+  - lines: [1]
+    category: mutable-default
+    explanation: |
+      Значение по умолчанию вычисляется **один раз**, при создании функции. Все вызовы без `tags` работают с одним и тем же списком: второй вызов `add_tag("b")` вернёт `["a", "b"]`. Правильный приём: `tags=None`, а внутри `if tags is None: tags = []`.
+fixed: |
+  def add_tag(tag, tags=None):
+      if tags is None:
+          tags = []
+      tags.append(tag)
+      return tags
+tests:
+  - name: первый вызов
+    code: |
+      expect_eq(add_tag("a"), ["a"], 'add_tag("a")')
+  - name: второй вызов без списка
+    code: |
+      add_tag("a")
+      expect_eq(add_tag("b"), ["b"], 'второй вызов add_tag("b")')
+  - name: свой список
+    code: |
+      mine = ["x"]
+      expect_eq(add_tag("y", mine), ["x", "y"], 'add_tag("y", ["x"])')

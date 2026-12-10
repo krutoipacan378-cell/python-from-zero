@@ -16,7 +16,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { loadPyodide } from "pyodide";
-import { lessonFileSchema, type TestCase } from "../src/content/schema";
+import { bugHuntSchema, examSchema, lessonFileSchema, type TestCase } from "../src/content/schema";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const filter = process.argv[2] ?? "";
@@ -37,8 +37,10 @@ async function main() {
   py.setStdout({ batched: (s: string) => (stdout += s + "\n") });
   py.setStderr({ batched: (s: string) => (stdout += s + "\n") });
   py.runPython(readFileSync(join(root, "src/python/py/runtime.py"), "utf8"));
+  py.runPython(readFileSync(join(root, "src/python/py/tracer.py"), "utf8"));
   const runTests = py.globals.get("run_tests");
   const runMain = py.globals.get("run_main");
+  const traceCode = py.globals.get("trace_code");
 
   const test = (code: string, tests: TestCase[]): TestReport =>
     JSON.parse(runTests(code, JSON.stringify(tests)) as string);
@@ -80,6 +82,11 @@ async function main() {
         checks++;
         if (!res.ok && !expectError) fail(id, `пример #${i + 1} упал: ${res.error?.type}: ${res.error?.message}`);
         if (res.ok && expectError) fail(id, `пример #${i + 1} помечен error, но не упал`);
+        // The step visualizer must handle every example.
+        const tr = JSON.parse(traceCode(m[2], "[]", 1000) as string);
+        checks++;
+        if (!tr.steps.length) fail(id, `пример #${i + 1}: визуализатор не записал шагов`);
+        if (!expectError && tr.error) fail(id, `пример #${i + 1}: ошибка в визуализаторе: ${tr.error.message}`);
       });
       console.log(`  ${dim("примеры:")} ${blocks.filter((b) => b[1].includes("run")).length}`);
 
@@ -122,6 +129,74 @@ async function main() {
           console.log(`  ${green("ok")}   ${t.id} ${dim(t.kind)}`);
         }
       }
+    }
+  }
+
+  // --- Bug Hunt
+  const bhDir = join(root, "content/bughunt");
+  const bhIds = new Set<string>();
+  if (existsSync(bhDir)) {
+    console.log(`\nBug Hunt`);
+    for (const file of readdirSync(bhDir).filter((f) => f.endsWith(".yaml")).sort()) {
+      const id = file.replace(/\.yaml$/, "");
+      bhIds.add(id);
+      if (filter && !`bughunt/${id}`.includes(filter)) continue;
+      const where = `bughunt/${id}`;
+      const parsed = bugHuntSchema.safeParse(parse(readFileSync(join(bhDir, file), "utf8")));
+      if (!parsed.success) {
+        for (const i of parsed.error.issues) fail(where, `схема: ${i.path.join(".")}: ${i.message}`);
+        continue;
+      }
+      const b = parsed.data;
+      const errs: string[] = [];
+      const lines = b.code.replace(/\n$/, "").split("\n").length;
+      for (const l of b.bugs.flatMap((x) => x.lines)) if (l > lines) errs.push(`строка ${l} вне кода (${lines} строк)`);
+      const bug = test(b.code, b.tests);
+      checks++;
+      if (bug.results.length && bug.results.every((x) => x.passed)) errs.push("код с багами проходит все тесты");
+      const fix = test(b.fixed, b.tests);
+      checks++;
+      if (fix.compileError) errs.push("исправление не компилируется");
+      for (const x of fix.results) if (!x.passed) errs.push(`исправление не прошло «${x.name}»: ${x.message}`);
+      if (errs.length) {
+        console.log(`  ${red("FAIL")} ${id}`);
+        errs.forEach((e) => fail(where, e));
+      } else console.log(`  ${green("ok")}   ${id} ${dim(`сложность ${b.difficulty}, багов ${b.bugs.length}`)}`);
+    }
+  }
+
+  // --- Exams
+  const exDir = join(root, "content/exams");
+  if (existsSync(exDir)) {
+    console.log(`\nЭкзамены`);
+    for (const file of readdirSync(exDir).filter((f) => f.endsWith(".yaml")).sort()) {
+      const id = file.replace(/\.yaml$/, "");
+      if (filter && !`exams/${id}`.includes(filter)) continue;
+      const where = `exams/${id}`;
+      const parsed = examSchema.safeParse(parse(readFileSync(join(exDir, file), "utf8")));
+      if (!parsed.success) {
+        for (const i of parsed.error.issues) fail(where, `схема: ${i.path.join(".")}: ${i.message}`);
+        continue;
+      }
+      const e = parsed.data;
+      const errs: string[] = [];
+      e.theory.forEach((q, i) => q.answer >= q.options.length && errs.push(`вопрос ${i + 1}: answer вне options`));
+      for (const ref of e.bughunt) if (!bhIds.has(ref)) errs.push(`нет Bug Hunt «${ref}»`);
+      for (const t of e.code) {
+        const r = test(t.solution, t.tests);
+        checks++;
+        for (const x of r.results) if (!x.passed) errs.push(`${t.id}: эталон не прошёл «${x.name}»: ${x.message}`);
+        t.wrong.forEach((w, i) => {
+          const wr = test(w, t.tests);
+          checks++;
+          if (!wr.compileError && wr.results.every((x) => x.passed)) errs.push(`${t.id}: неверное решение #${i + 1} проходит`);
+        });
+      }
+      if (errs.length) {
+        console.log(`  ${red("FAIL")} ${id}`);
+        errs.forEach((x) => fail(where, x));
+      } else
+        console.log(`  ${green("ok")}   ${id} ${dim(`${e.theory.length} теории, ${e.code.length} кода, ${e.bughunt.length} bug hunt`)}`);
     }
   }
 

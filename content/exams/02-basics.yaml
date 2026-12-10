@@ -1,0 +1,188 @@
+title: Основы Python
+minutes: 45
+pass: 70
+theory:
+  - q: Что выведет код?
+    code: |
+      x = input()   # пользователь ввёл 5
+      print(x * 2)
+    options: ["`10`", "`55`", "`TypeError`", "`5 5`"]
+    answer: 1
+    explain: "`input()` возвращает строку `\"5\"`, а строка, умноженная на 2, повторяется: `\"55\"`."
+  - q: Сколько раз выполнится тело цикла `for i in range(2, 10, 3)`?
+    options: ["2", "3", "4", "8"]
+    answer: 1
+    explain: "`range(2, 10, 3)` даёт 2, 5, 8. Число 10 не входит, следующее было бы 11."
+  - q: Что выведет код?
+    code: |
+      n = 7
+      if n > 5:
+          print("A")
+      elif n > 3:
+          print("B")
+      else:
+          print("C")
+    options: ["`A`", "`A` и `B`", "`B`", "`C`"]
+    answer: 0
+    explain: "Срабатывает первая подходящая ветка, остальные `elif` и `else` пропускаются."
+  - q: Чему равно `7 // 2` и `7 % 2`?
+    options: ["`3.5` и `1`", "`3` и `1`", "`3` и `0.5`", "`4` и `1`"]
+    answer: 1
+    explain: "`//` целочисленное деление вниз, `%` остаток от деления."
+  - q: Что выведет код?
+    code: |
+      total = 0
+      for i in range(1, 4):
+          total = i
+      print(total)
+    options: ["`6`", "`0`", "`3`", "`4`"]
+    answer: 2
+    explain: "В цикле `total = i` перезаписывает значение, а не прибавляет. После последнего шага там 3. Классическая ошибка аккумулятора: нужно `+=`."
+  - q: "ИИ написал `if x = 5:`. Что произойдёт?"
+    options: ["Сравнит x с 5", "Присвоит x значение 5", "`SyntaxError` ещё до запуска", "`TypeError` при выполнении"]
+    answer: 2
+    explain: "`=` это присваивание, а в условии нужно сравнение `==`. Python не запустит такой код вообще."
+  - q: "Traceback заканчивается строкой `ValueError: invalid literal for int() with base 10: 'abc'`. Что случилось?"
+    options: ["Переменная не объявлена", "В `int()` передали строку, которая не является числом", "Деление на ноль", "Неверный отступ"]
+    answer: 1
+    explain: "Последняя строка traceback говорит тип ошибки и причину. Читать traceback начинают с неё."
+  - q: Что выведет код?
+    code: |
+      s = "python"
+      print(s[1:4], s[-1])
+    options: ["`pyt n`", "`yth n`", "`ytho n`", "`yth o`"]
+    answer: 1
+    explain: "Срез `[1:4]` берёт индексы 1, 2, 3 (`yth`), `s[-1]` последний символ."
+code:
+  - id: digit-sum
+    title: Сумма цифр
+    difficulty: 1
+    prompt: |
+      Прочитай целое неотрицательное число и выведи сумму его цифр. Для `1203` ответ `6`.
+    starter: |
+      n = input()
+    solution: |
+      n = input()
+      total = 0
+      for ch in n:
+          total += int(ch)
+      print(total)
+    hints: ["Строку можно обойти циклом for по символам.", "Каждый символ переведи в число через int().", "Накапливай сумму в переменной, начиная с 0."]
+    tests:
+      - name: "1203"
+        stdin: ["1203"]
+        output: "6"
+      - name: "0"
+        stdin: ["0"]
+        output: "0"
+      - name: большое число
+        hidden: true
+        stdin: ["99999"]
+        output: "45"
+      - name: одна цифра
+        hidden: true
+        stdin: ["7"]
+        output: "7"
+    wrong:
+      - |
+        n = input()
+        total = 0
+        for ch in n:
+            total = int(ch)
+        print(total)
+      - |
+        n = int(input())
+        print(n % 10 + n // 10)
+  - id: even-odd
+    title: Чётные и нечётные
+    difficulty: 2
+    prompt: |
+      Первая строка `n`, дальше `n` целых чисел, по одному в строке. Выведи две строки: `чётных: a` и `нечётных: b`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      even = 0
+      odd = 0
+      for _ in range(n):
+          x = int(input())
+          if x % 2 == 0:
+              even += 1
+          else:
+              odd += 1
+      print("чётных:", even)
+      print("нечётных:", odd)
+    hints: ["Нужны два счётчика, оба начинаются с 0.", "Чётность проверяется через x % 2 == 0.", "Читай числа внутри цикла for _ in range(n)."]
+    tests:
+      - name: смешанные
+        stdin: ["4", "1", "2", "3", "4"]
+        output: "чётных: 2\nнечётных: 2"
+      - name: ноль чисел
+        stdin: ["0"]
+        output: "чётных: 0\nнечётных: 0"
+      - name: отрицательные
+        hidden: true
+        stdin: ["3", "-2", "-3", "0"]
+        output: "чётных: 2\nнечётных: 1"
+    wrong:
+      - |
+        n = int(input())
+        even = 0
+        odd = 0
+        for _ in range(n - 1):
+            x = int(input())
+            if x % 2 == 0:
+                even += 1
+            else:
+                odd += 1
+        print("чётных:", even)
+        print("нечётных:", odd)
+      - |
+        n = int(input())
+        even = 0
+        for _ in range(n):
+            x = int(input())
+            if x % 2 == 0:
+                even += 1
+        print("чётных:", even)
+        print("нечётных:", n - even - 1)
+  - id: powers-of-two
+    title: Степени двойки
+    difficulty: 2
+    prompt: |
+      Прочитай `n ≥ 1` и выведи через пробел все степени двойки, которые **не больше** `n`, начиная с 1. Для `20` ответ `1 2 4 8 16`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      p = 1
+      parts = []
+      while p <= n:
+          parts.append(str(p))
+          p *= 2
+      print(" ".join(parts))
+    hints: ["Начни с p = 1 и удваивай его.", "Цикл while продолжается, пока p <= n.", "Собери числа в список строк и выведи через ' '.join(...)."]
+    tests:
+      - name: "20"
+        stdin: ["20"]
+        output: "1 2 4 8 16"
+      - name: "1"
+        stdin: ["1"]
+        output: "1"
+      - name: точная степень
+        hidden: true
+        stdin: ["64"]
+        output: "1 2 4 8 16 32 64"
+    wrong:
+      - |
+        n = int(input())
+        p = 1
+        parts = []
+        while p < n:
+            parts.append(str(p))
+            p *= 2
+        print(" ".join(parts))
+      - |
+        n = int(input())
+        print(" ".join(str(2 ** i) for i in range(n) if 2 ** i < n))
+bughunt: [bh-even-sum, bh-grades]

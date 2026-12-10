@@ -8,6 +8,7 @@ import {
   type TestReport,
   type TestSpec,
   type ToWorker,
+  type TraceResult,
 } from "./types";
 
 export type PyStatus = "loading" | "ready" | "running" | "input" | "restarting" | "error";
@@ -37,10 +38,10 @@ export interface RunHandlers {
 
 interface Job {
   id: number;
-  kind: "run" | "test";
+  kind: "run" | "test" | "trace";
   owner: string;
   handlers: RunHandlers;
-  resolve: (v: RunResult | TestReport) => void;
+  resolve: (v: RunResult | TestReport | TraceResult) => void;
   remainingMs: number;
   startedAt: number;
   timer: ReturnType<typeof setTimeout> | null;
@@ -126,18 +127,24 @@ class PythonRuntime {
       case "test-done":
         this.finish({ ...m.report, timedOut: job.timedOut || undefined });
         break;
+      case "trace-done":
+        this.finish({ ...m.result, timedOut: job.timedOut || undefined });
+        break;
       case "fatal":
         job.handlers.onStderr?.(`Внутренняя ошибка Python: ${m.message}\n`);
-        this.finish(
-          job.kind === "run"
-            ? { ok: false, error: { type: "RuntimeError", message: m.message, line: null, text: m.message, hint: null } }
-            : { results: [] },
-        );
+        this.finish(this.failure(job, m.message));
         break;
     }
   }
 
-  private finish(value: RunResult | TestReport) {
+  private failure(job: Job, message: string): RunResult | TestReport | TraceResult {
+    const error = { type: "RuntimeError", message, line: null, text: message, hint: null };
+    if (job.kind === "run") return { ok: false, error };
+    if (job.kind === "trace") return { steps: [], error, limited: false, out: "" };
+    return { results: [] };
+  }
+
+  private finish(value: RunResult | TestReport | TraceResult) {
     const job = this.job;
     if (!job) return;
     if (job.timer) clearTimeout(job.timer);
@@ -182,17 +189,19 @@ class PythonRuntime {
     this.readyPromise = null;
     usePython.setState({ status: "restarting" });
     job.handlers.onStderr?.("Python перезапущен: код не реагировал на остановку.\n");
-    const killed =
+    const killed: RunResult | TestReport | TraceResult =
       job.kind === "run"
-        ? ({ ok: false, interrupted: true, timedOut: job.timedOut || undefined, killed: true } satisfies RunResult)
-        : ({ results: [], timedOut: true, killed: true } satisfies TestReport);
+        ? { ok: false, interrupted: true, timedOut: job.timedOut || undefined, killed: true }
+        : job.kind === "trace"
+          ? { steps: [], error: null, limited: false, out: "", interrupted: true, timedOut: job.timedOut || undefined, killed: true }
+          : { results: [], timedOut: true, killed: true };
     this.finish(killed);
     usePython.setState({ status: "loading" });
     void this.start();
   }
 
-  private async submit<T extends RunResult | TestReport>(
-    kind: "run" | "test",
+  private async submit<T extends RunResult | TestReport | TraceResult>(
+    kind: "run" | "test" | "trace",
     owner: string,
     handlers: RunHandlers,
     build: (id: number) => ToWorker,
@@ -208,7 +217,7 @@ class PythonRuntime {
         owner,
         handlers,
         resolve: resolve as Job["resolve"],
-        remainingMs: kind === "run" ? RUN_TIMEOUT_MS : TEST_TIMEOUT_MS,
+        remainingMs: kind === "test" ? TEST_TIMEOUT_MS : RUN_TIMEOUT_MS,
         startedAt: 0,
         timer: null,
         killTimer: null,
@@ -227,6 +236,10 @@ class PythonRuntime {
 
   test(code: string, tests: TestSpec[], owner: string): Promise<TestReport> {
     return this.submit<TestReport>("test", owner, {}, (id) => ({ type: "test", id, code, tests }));
+  }
+
+  trace(code: string, stdin: string[], owner: string): Promise<TraceResult> {
+    return this.submit<TraceResult>("trace", owner, {}, (id) => ({ type: "trace", id, code, stdin }));
   }
 
   /** Answer a pending input() call. */

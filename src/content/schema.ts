@@ -106,3 +106,74 @@ export type Task = z.infer<typeof taskSchema>;
 export type QuizQuestion = z.infer<typeof quizSchema>;
 export type LessonFile = z.infer<typeof lessonFileSchema>;
 export type ModuleFile = z.infer<typeof moduleFileSchema>;
+
+// ---------------------------------------------------------------------------
+// Bug Hunt
+
+export const BUG_CATEGORIES = {
+  "off-by-one": "Ошибка на единицу: границы range, индексы",
+  "edge-case": "Не обработан крайний случай: пусто, ноль, один элемент",
+  accumulator: "Неверное начальное значение или сброс счётчика",
+  logic: "Неверная логика или порядок условий",
+  types: "Неверный тип: str вместо int и т.п.",
+  none: "None или отсутствующее значение",
+  float: "Неточность float, сравнение дробных",
+  "mutation-iteration": "Изменение коллекции во время обхода",
+  "mutable-default": "Изменяемый аргумент по умолчанию",
+  hallucination: "Выдуманная функция, метод или библиотека",
+  "silent-except": "Тихий except: ошибка проглочена",
+  scope: "Область видимости, затенение имени",
+  "async-race": "Гонка или забытый await в async",
+  "sql-injection": "SQL-инъекция",
+  eval: "eval/exec на пользовательском вводе",
+  secrets: "Секрет в коде",
+  "path-traversal": "Path traversal: путь из ввода",
+} as const;
+export type BugCategory = keyof typeof BUG_CATEGORIES;
+const categoryEnum = z.enum(Object.keys(BUG_CATEGORIES) as [BugCategory, ...BugCategory[]]);
+
+export const bugHuntSchema = z
+  .object({
+    title: z.string(),
+    difficulty: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+    /** Module whose knowledge is needed (shown as a tag). */
+    after: z.string(),
+    /** What the user asked the AI for. */
+    task: z.string(),
+    code: z.string(),
+    bugs: z
+      .array(
+        z.object({
+          /** Any of these lines counts as finding this bug. */
+          lines: z.array(z.number().int().min(1)).min(1),
+          category: categoryEnum,
+          also: z.array(categoryEnum).default([]),
+          explanation: z.string(),
+        }),
+      )
+      .min(1)
+      .max(3),
+    fixed: z.string(),
+    tests: z.array(testSchema).min(1),
+    /** Target time in seconds (soft limit for the time bonus). */
+    time: z.number().int().positive().optional(),
+  })
+  .superRefine((b, ctx) => {
+    const all = b.bugs.flatMap((x) => x.lines);
+    if (new Set(all).size !== all.length) ctx.addIssue({ code: "custom", path: ["bugs"], message: "строка указана в двух багах" });
+  });
+
+export type BugHunt = z.infer<typeof bugHuntSchema> & { id: string };
+
+// ---------------------------------------------------------------------------
+// Exams
+
+export const examSchema = z.object({
+  title: z.string(),
+  minutes: z.number().int().positive(),
+  pass: z.number().int().min(1).max(100).default(70),
+  theory: z.array(quizSchema).default([]),
+  code: z.array(codeTaskSchema.omit({ kind: true }).extend({ kind: z.literal("code").default("code") })).default([]),
+  bughunt: z.array(z.string()).default([]),
+});
+export type Exam = z.infer<typeof examSchema> & { id: string };

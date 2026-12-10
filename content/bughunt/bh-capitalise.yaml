@@ -1,0 +1,35 @@
+title: Слова задом наперёд
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай строку слов и выведи слова в обратном порядке, каждое с заглавной буквы. `привет мир` превращается в `Мир Привет`.
+code: |
+  text = input()
+  words = text.split()
+  result = []
+  for w in reversed(words):
+      result.append(w.capitalise())
+  print(" ".join(result))
+bugs:
+  - lines: [5]
+    category: hallucination
+    explanation: |
+      Метода `capitalise` у строк нет, есть `capitalize` (американское написание). ИИ часто «придумывает» правдоподобные имена. Код падает с `AttributeError: 'str' object has no attribute 'capitalise'`. Проверяй незнакомые методы через `dir(str)` или документацию.
+fixed: |
+  text = input()
+  words = text.split()
+  result = []
+  for w in reversed(words):
+      result.append(w.capitalize())
+  print(" ".join(result))
+tests:
+  - name: два слова
+    stdin: ["привет мир"]
+    output: "Мир Привет"
+  - name: одно слово
+    stdin: ["python"]
+    output: "Python"
+  - name: пустая строка
+    hidden: true
+    stdin: [""]
+    output: ""

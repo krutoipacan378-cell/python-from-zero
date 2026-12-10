@@ -1,0 +1,51 @@
+title: Оценка по баллам
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай балл от 0 до 100 и выведи оценку: 90 и выше `отлично`, от 75 `хорошо`, от 50 `удовлетворительно`, ниже 50 `неуд`.
+code: |
+  score = int(input())
+  if score >= 50:
+      print("удовлетворительно")
+  elif score >= 75:
+      print("хорошо")
+  elif score >= 90:
+      print("отлично")
+  else:
+      print("неуд")
+bugs:
+  - lines: [2, 4, 6]
+    category: logic
+    explanation: |
+      Условия проверяются сверху вниз, и срабатывает первое подходящее. Любой балл от 50 попадает в первую ветку, поэтому `хорошо` и `отлично` недостижимы. Проверять надо от большего порога к меньшему.
+fixed: |
+  score = int(input())
+  if score >= 90:
+      print("отлично")
+  elif score >= 75:
+      print("хорошо")
+  elif score >= 50:
+      print("удовлетворительно")
+  else:
+      print("неуд")
+tests:
+  - name: "95"
+    stdin: ["95"]
+    output: "отлично"
+  - name: "80"
+    stdin: ["80"]
+    output: "хорошо"
+  - name: "60"
+    stdin: ["60"]
+    output: "удовлетворительно"
+  - name: "10"
+    stdin: ["10"]
+    output: "неуд"
+  - name: граница 90
+    hidden: true
+    stdin: ["90"]
+    output: "отлично"
+  - name: граница 50
+    hidden: true
+    stdin: ["50"]
+    output: "удовлетворительно"

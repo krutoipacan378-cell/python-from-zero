@@ -1,0 +1,43 @@
+title: Подсчёт ошибочных строк
+difficulty: 3
+after: 05-errors
+task: |
+  Первая строка `n`, дальше `n` строк. Сложи все строки, которые являются целыми числами, и посчитай остальные. Выведи сумму, а на следующей строке `ошибок: k`.
+code: |
+  n = int(input())
+  total = 0
+  errors = 0
+  for _ in range(n):
+      try:
+          total += int(input())
+      except:
+          pass
+  print(total)
+  print("ошибок:", errors)
+bugs:
+  - lines: [7, 8]
+    category: silent-except
+    explanation: |
+      Голый `except: pass` молча глотает любую ошибку, и счётчик `errors` никогда не растёт. Ловить надо конкретное исключение (`except ValueError:`) и делать `errors += 1`. Голый `except` к тому же ловит даже Ctrl+C.
+fixed: |
+  n = int(input())
+  total = 0
+  errors = 0
+  for _ in range(n):
+      try:
+          total += int(input())
+      except ValueError:
+          errors += 1
+  print(total)
+  print("ошибок:", errors)
+tests:
+  - name: одна ошибка
+    stdin: ["3", "5", "abc", "2"]
+    output: "7\nошибок: 1"
+  - name: без ошибок
+    stdin: ["2", "1", "1"]
+    output: "2\nошибок: 0"
+  - name: всё ошибки
+    hidden: true
+    stdin: ["2", "x", "1.5"]
+    output: "0\nошибок: 2"

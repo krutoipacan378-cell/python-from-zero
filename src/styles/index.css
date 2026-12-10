@@ -156,7 +156,8 @@ body {
 .prose li + li {
   margin-top: 0.35em;
 }
-.prose :not(pre) > code {
+.prose :not(pre) > code,
+.prose-inline code {
   font-family: var(--font-mono);
   font-size: 0.86em;
   color: #e6e6e6;

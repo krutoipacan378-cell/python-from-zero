@@ -1,0 +1,44 @@
+title: Сверка чека
+difficulty: 2
+after: 02-basics
+task: |
+  Первая строка `n`, дальше `n` цен с копейками, последняя строка сумма из кассы. Выведи `ok`, если сумма цен совпадает с суммой кассы, иначе `расхождение`.
+code: |
+  n = int(input())
+  total = 0
+  for _ in range(n):
+      total += float(input())
+  expected = float(input())
+  if total == expected:
+      print("ok")
+  else:
+      print("расхождение")
+bugs:
+  - lines: [6]
+    category: float
+    explanation: |
+      Дробные числа хранятся приближённо: `0.1 + 0.2 + 0.3` равно `0.6000000000000001`, и `==` даёт `False`. Деньги сравнивают с округлением (`round(total, 2) == round(expected, 2)`) или считают в копейках целыми числами.
+fixed: |
+  n = int(input())
+  total = 0
+  for _ in range(n):
+      total += float(input())
+  expected = float(input())
+  if round(total, 2) == round(expected, 2):
+      print("ok")
+  else:
+      print("расхождение")
+tests:
+  - name: 0.1 + 0.2 + 0.3
+    stdin: ["3", "0.1", "0.2", "0.3", "0.6"]
+    output: "ok"
+  - name: целые
+    stdin: ["2", "1.5", "2.5", "4"]
+    output: "ok"
+  - name: настоящее расхождение
+    stdin: ["2", "1", "1", "3"]
+    output: "расхождение"
+  - name: копейки
+    hidden: true
+    stdin: ["3", "19.99", "0.01", "5.10", "25.10"]
+    output: "ok"
