@@ -1,0 +1,37 @@
+title: Подсчёт голосов
+difficulty: 1
+after: 03-collections
+task: |
+  Прочитай голоса за проекты через пробел и выведи победителя и число его голосов. При равенстве побеждает тот, за кого проголосовали раньше. Если голосов нет, выведи `нет голосов`.
+code: |
+  votes = input().split()
+  counts = {}
+  for v in votes:
+      counts[v] = counts.get(v, 0) + 1
+  winner = max(counts, key=counts.get)
+  print(winner, counts[winner])
+bugs:
+  - lines: [5]
+    category: edge-case
+    explanation: |
+      Для пустого ввода `counts` пустой, и `max` падает с `ValueError: max() arg is an empty sequence`. Случай «нет голосов» прямо описан в задании, но не обработан.
+fixed: |
+  votes = input().split()
+  counts = {}
+  for v in votes:
+      counts[v] = counts.get(v, 0) + 1
+  if not counts:
+      print("нет голосов")
+  else:
+      winner = max(counts, key=counts.get)
+      print(winner, counts[winner])
+tests:
+  - name: обычный
+    stdin: ["bot site bot"]
+    output: "bot 2"
+  - name: равенство
+    stdin: ["site bot"]
+    output: "site 1"
+  - name: пусто
+    stdin: [""]
+    output: "нет голосов"

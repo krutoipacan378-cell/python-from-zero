@@ -1,0 +1,341 @@
+title: Словари
+minutes: 130
+summary: dict, KeyError и get, обход items, подсчёт частот, группировка, изменение во время обхода.
+topics: [dict, get, counting, grouping]
+
+tasks:
+  - id: phonebook
+    kind: code
+    title: Телефонная книга
+    difficulty: 1
+    topics: [dict, get]
+    prompt: |
+      Первая строка `n`, дальше `n` строк `имя телефон`. Затем строка с именем для поиска. Выведи телефон или `не найдено`. Если имя встречается дважды, действует последняя запись.
+    starter: ""
+    solution: |
+      n = int(input())
+      book = {}
+      for _ in range(n):
+          name, phone = input().split()
+          book[name] = phone
+      query = input()
+      print(book.get(query, "не найдено"))
+    hints:
+      - "Ключ имя, значение телефон."
+      - "Повторное присваивание по ключу заменяет значение."
+      - "book.get(query, \"не найдено\")"
+    tests:
+      - name: найдено
+        stdin: ["2", "Аня 111", "Борис 222", "Борис"]
+        output: "222"
+      - name: не найдено
+        stdin: ["1", "Аня 111", "Вика"]
+        output: "не найдено"
+      - name: перезапись
+        hidden: true
+        stdin: ["2", "Аня 111", "Аня 999", "Аня"]
+        output: "999"
+    wrong:
+      - |
+        n = int(input())
+        book = {}
+        for _ in range(n):
+            name, phone = input().split()
+            book[name] = phone
+        print(book[input()])
+
+  - id: char-freq
+    kind: code
+    title: Частота букв
+    difficulty: 2
+    topics: [counting]
+    prompt: |
+      Прочитай слово и выведи каждую букву и сколько раз она встречается, в порядке первого появления, в формате `буква: число`.
+    starter: ""
+    solution: |
+      counts = {}
+      for ch in input():
+          counts[ch] = counts.get(ch, 0) + 1
+      for ch, n in counts.items():
+          print(f"{ch}: {n}")
+    hints:
+      - "Словарь сохраняет порядок добавления."
+      - "counts[ch] = counts.get(ch, 0) + 1"
+      - "Выводи через items()."
+    tests:
+      - name: банан
+        stdin: ["банан"]
+        output: "б: 1\nа: 2\nн: 2"
+      - name: одна буква
+        stdin: ["ааа"]
+        output: "а: 3"
+    wrong:
+      - |
+        counts = {}
+        for ch in input():
+            counts[ch] = 1
+        for ch, n in counts.items():
+            print(f"{ch}: {n}")
+
+  - id: top-word
+    kind: code
+    title: Самое частое слово
+    difficulty: 2
+    topics: [counting, max]
+    prompt: |
+      Прочитай текст, приведи к нижнему регистру, разбей на слова. Выведи самое частое слово и сколько раз оно встретилось. При равенстве выбери то, что встретилось **раньше**. Пустой текст: `нет слов`.
+    starter: ""
+    solution: |
+      words = input().lower().split()
+      if not words:
+          print("нет слов")
+      else:
+          counts = {}
+          for w in words:
+              counts[w] = counts.get(w, 0) + 1
+          top = max(counts, key=counts.get)
+          print(top, counts[top])
+    hints:
+      - "Сначала посчитай частоты словарём."
+      - "max(counts, key=counts.get) при равенстве возвращает первый ключ."
+      - "Пустой список проверь до max."
+    tests:
+      - name: пример
+        stdin: ["Баг баг фича БАГ фича"]
+        output: "баг 3"
+      - name: равенство
+        stdin: ["b a a b"]
+        output: "b 2"
+      - name: пусто
+        stdin: [""]
+        output: "нет слов"
+    wrong:
+      - |
+        words = input().split()
+        counts = {}
+        for w in words:
+            counts[w] = counts.get(w, 0) + 1
+        top = max(counts, key=counts.get)
+        print(top, counts[top])
+
+  - id: group-by-length
+    kind: code
+    title: Группировка по длине
+    difficulty: 2
+    topics: [grouping]
+    prompt: |
+      Прочитай слова через пробел. Сгруппируй их по длине и выведи группы по возрастанию длины в формате `3: кот пёс`. Слова внутри группы в порядке появления.
+    starter: ""
+    solution: |
+      groups = {}
+      for w in input().split():
+          groups.setdefault(len(w), []).append(w)
+      for length in sorted(groups):
+          print(f"{length}: {' '.join(groups[length])}")
+    hints:
+      - "Ключ длина, значение список слов."
+      - "Если ключа нет, создай пустой список. Или setdefault(key, [])."
+      - "sorted(groups) отсортирует ключи."
+    tests:
+      - name: пример
+        stdin: ["кот слон ёж пёс жираф"]
+        output: "2: ёж\n3: кот пёс\n4: слон\n5: жираф"
+      - name: одна группа
+        stdin: ["аа бб"]
+        output: "2: аа бб"
+    wrong:
+      - |
+        groups = {}
+        for w in input().split():
+            groups[len(w)] = [w]
+        for length in sorted(groups):
+            print(f"{length}: {' '.join(groups[length])}")
+
+  - id: inventory
+    kind: code
+    title: Склад
+    difficulty: 3
+    topics: [dict, KeyError]
+    prompt: |
+      Склад начинается пустым. Команды до `конец`:
+      - `+ товар N` приход;
+      - `- товар N` расход. Если товара нет или его меньше N, выведи `нельзя: товар` и ничего не меняй. Если остаток стал 0, удали товар.
+
+      В конце выведи товары по алфавиту `товар N` или `пусто`.
+    starter: |
+      stock = {}
+    solution: |
+      stock = {}
+      while True:
+          line = input()
+          if line == "конец":
+              break
+          op, item, n = line.split()
+          n = int(n)
+          if op == "+":
+              stock[item] = stock.get(item, 0) + n
+          else:
+              if stock.get(item, 0) < n:
+                  print(f"нельзя: {item}")
+              else:
+                  stock[item] -= n
+                  if stock[item] == 0:
+                      del stock[item]
+      if not stock:
+          print("пусто")
+      for item in sorted(stock):
+          print(item, stock[item])
+    hints:
+      - "Распакуй строку команды в op, item, n."
+      - "stock.get(item, 0) вернёт 0 для отсутствующего товара."
+      - "После вычитания проверь ноль и удали через del."
+    tests:
+      - name: пример
+        stdin: ["+ яблоки 5", "+ груши 2", "- яблоки 3", "- груши 2", "- сливы 1", "конец"]
+        output: "нельзя: сливы\nяблоки 2"
+      - name: не хватает
+        stdin: ["+ a 1", "- a 5", "конец"]
+        output: "нельзя: a\na 1"
+      - name: всё ушло
+        hidden: true
+        stdin: ["+ a 1", "- a 1", "конец"]
+        output: "пусто"
+    wrong:
+      - |
+        stock = {}
+        while True:
+            line = input()
+            if line == "конец":
+                break
+            op, item, n = line.split()
+            n = int(n)
+            if op == "+":
+                stock[item] = stock.get(item, 0) + n
+            else:
+                stock[item] = stock.get(item, 0) - n
+        if not stock:
+            print("пусто")
+        for item in sorted(stock):
+            print(item, stock[item])
+
+  - id: predict-dict
+    kind: predict
+    title: Ключи и значения
+    difficulty: 2
+    topics: [dict]
+    code: |
+      d = {"a": 1, "b": 2}
+      d["a"] = 10
+      d["c"] = d.get("z", 5)
+      print(d)
+      print("b" in d, 2 in d)
+      print(len(d), sum(d.values()))
+    output: |
+      {'a': 10, 'b': 2, 'c': 5}
+      True False
+      3 17
+    explanation: |
+      Повторное присваивание заменяет значение, порядок ключей сохраняется. `get` вернул значение по умолчанию. `in` проверяет ключи, поэтому `2 in d` ложно.
+
+  - id: bug-count-reset
+    kind: findbug
+    inline: true
+    title: Счётчик, который не считает
+    difficulty: 2
+    topics: [counting]
+    prompt: |
+      Задание для ИИ: «прочитай уровни сообщений лога через пробел и выведи, сколько раз встретился каждый, в порядке первого появления». Для `INFO ERROR INFO INFO` код выводит `INFO 1` и `ERROR 1`. Найди строку.
+    code: |
+      levels = input().split()
+      counts = {}
+      for level in levels:
+          counts[level] = 1
+      for level, n in counts.items():
+          print(level, n)
+    bugLines: [4]
+    explanation: |
+      Каждое вхождение перезаписывает счётчик единицей, а не прибавляет. Нужно `counts[level] = counts.get(level, 0) + 1`. Код не падает, а на данных без повторов даже работает правильно, поэтому тест на повторы обязателен.
+    solution: |
+      levels = input().split()
+      counts = {}
+      for level in levels:
+          counts[level] = counts.get(level, 0) + 1
+      for level, n in counts.items():
+          print(level, n)
+    hints:
+      - "Что происходит со значением при втором INFO?"
+      - "Надо прибавить к текущему значению."
+      - "counts.get(level, 0) + 1"
+    tests:
+      - name: повторы
+        stdin: ["INFO ERROR INFO INFO"]
+        output: "INFO 3\nERROR 1"
+      - name: без повторов
+        stdin: ["WARN"]
+        output: "WARN 1"
+
+  - id: bug-get-silent
+    kind: findbug
+    title: Тихий None
+    difficulty: 3
+    topics: [get, None]
+    prompt: |
+      Задание: «прочитай курсы валют `код курс` (первая строка `n`), затем сумму и код валюты. Выведи сумму в рублях с двумя знаками; если валюта неизвестна, выведи `нет курса`». Для неизвестной валюты падает `TypeError: unsupported operand type(s) for *: 'float' and 'NoneType'`. Найди строки.
+    code: |
+      n = int(input())
+      rates = {}
+      for _ in range(n):
+          code, rate = input().split()
+          rates[code] = float(rate)
+      amount = float(input())
+      code = input()
+      rate = rates.get(code)
+      print(f"{amount * rate:.2f}")
+    bugLines: [8, 9]
+    explanation: |
+      `rates.get(code)` для неизвестной валюты тихо возвращает `None`, и ошибка проявляется строкой ниже, при умножении. Требование из условия (`нет курса`) не реализовано. Нужна явная проверка: `if code not in rates`.
+    solution: |
+      n = int(input())
+      rates = {}
+      for _ in range(n):
+          code, rate = input().split()
+          rates[code] = float(rate)
+      amount = float(input())
+      code = input()
+      if code not in rates:
+          print("нет курса")
+      else:
+          print(f"{amount * rates[code]:.2f}")
+    hints:
+      - "Что возвращает get для отсутствующего ключа?"
+      - "Где проверяется случай «валюта неизвестна»?"
+      - "if code not in rates: print(\"нет курса\")"
+    tests:
+      - name: известная
+        stdin: ["2", "USD 90.5", "EUR 98", "10", "USD"]
+        output: "905.00"
+      - name: неизвестная
+        stdin: ["1", "USD 90", "5", "GBP"]
+        output: "нет курса"
+
+quiz:
+  - q: 'Что вернёт {"a": 1}.get("b")?'
+    options: ["0", "None", "KeyError", "\"b\""]
+    answer: 1
+    explain: get без значения по умолчанию возвращает None.
+  - q: Что проверяет "x" in d для словаря d?
+    options: ["Есть ли значение \"x\"", "Есть ли ключ \"x\"", "И то и другое", "Ничего"]
+    answer: 1
+    explain: in для словаря проверяет ключи.
+  - q: 'Что будет после d = {}; d["a"] += 1?'
+    options: ["{\"a\": 1}", "{\"a\": 0}", "KeyError", "None"]
+    answer: 2
+    explain: += сначала читает d["a"], а ключа нет.
+  - q: Как правильно удалить из словаря все значения 0?
+    options: ["del внутри for key in d", "Обойти list(d) или собрать новый словарь", "d.remove(0)", "d.clear(0)"]
+    answer: 1
+    explain: Изменять размер словаря во время обхода нельзя.
+  - q: Чем опасна замена d[key] на d.get(key) для «исправления» KeyError?
+    options: ["Ничем", "Ошибка не исчезает, а проявляется позже как None", "get медленнее", "get не работает со строками"]
+    answer: 1
+    explain: Падение переносится в другое место, где его сложнее понять.

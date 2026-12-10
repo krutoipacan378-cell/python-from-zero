@@ -1,0 +1,128 @@
+Реальные данные редко бывают плоским списком чисел. Ответ API, конфиг, таблица из базы данных это **вложенные структуры**: список словарей, словарь со списками внутри, словарь словарей. На хакатоне ты будешь постоянно разбирать JSON, а JSON в Python это ровно такие структуры.
+
+## Список словарей: таблица
+
+Каждый словарь это строка таблицы, ключи это столбцы.
+
+```python run
+users = [
+    {"name": "Аня", "age": 17, "city": "Казань"},
+    {"name": "Борис", "age": 22, "city": "Москва"},
+    {"name": "Вика", "age": 19, "city": "Казань"},
+]
+print(users[1]["name"])
+for u in users:
+    print(f"{u['name']} ({u['age']})")
+adults = [u["name"] for u in users if u["age"] >= 18]
+print(adults)
+```
+
+Читай `users[1]["name"]` слева направо: взять элемент 1 списка, у него взять ключ `name`. Каждая скобка это шаг вглубь.
+
+## Сортировка и агрегация
+
+```python run
+users = [
+    {"name": "Аня", "age": 17, "city": "Казань"},
+    {"name": "Борис", "age": 22, "city": "Москва"},
+    {"name": "Вика", "age": 19, "city": "Казань"},
+]
+by_age = sorted(users, key=lambda u: u["age"])
+print([u["name"] for u in by_age])
+oldest = max(users, key=lambda u: u["age"])
+print(oldest["name"])
+by_city = {}
+for u in users:
+    by_city.setdefault(u["city"], []).append(u["name"])
+print(by_city)
+```
+
+## Словарь со вложенными данными
+
+```python run
+response = {
+    "status": "ok",
+    "data": {
+        "user": {"id": 42, "name": "Аня"},
+        "repos": [
+            {"name": "bot", "stars": 15},
+            {"name": "site", "stars": 3},
+        ],
+    },
+}
+print(response["data"]["user"]["name"])
+print(response["data"]["repos"][0]["stars"])
+total = sum(r["stars"] for r in response["data"]["repos"])
+print("звёзд всего:", total)
+```
+
+Длинная цепочка ключей хрупкая: если хоть одного уровня нет, будет `KeyError` или `TypeError`. Помогает промежуточная переменная и `.get` с разумным значением по умолчанию:
+
+```python run
+response = {"status": "error", "data": None}
+data = response.get("data") or {}
+repos = data.get("repos", [])
+print(len(repos))
+```
+
+<Note tone="ai">
+ИИ часто «знает», как устроен ответ API, и пишет `resp["data"]["items"][0]["id"]`, ни разу не посмотрев на реальные данные. Ключи могут называться иначе, список может быть пустым, `data` может быть `None` при ошибке. Прежде чем доверять такому коду, **выведи реальную структуру** (`print(resp)`) и сравни.
+</Note>
+
+<AiBug task="bug-nested-key" />
+
+## Матрица: список списков
+
+```python run
+grid = [
+    [1, 2, 3],
+    [4, 5, 6],
+]
+print(grid[1][2])
+for row in grid:
+    print(" ".join(str(x) for x in row))
+print([row[0] for row in grid])
+```
+
+## Ловушка: умножение вложенного списка
+
+```python run
+grid = [[0] * 3] * 2
+grid[0][0] = 9
+print(grid)
+```
+
+Оба ряда изменились! `[[0] * 3] * 2` создаёт **один** внутренний список и две ссылки на него. Правильно создавать каждый ряд отдельно:
+
+```python run
+grid = [[0] * 3 for _ in range(2)]
+grid[0][0] = 9
+print(grid)
+```
+
+Посмотри первый пример «По шагам»: визуализатор покажет, что обе строки указывают на один и тот же объект.
+
+## Поверхностная копия
+
+`copy()` копирует только верхний уровень. Вложенные списки и словари остаются общими:
+
+```python run
+import copy
+original = {"tags": ["a", "b"]}
+shallow = original.copy()
+shallow["tags"].append("c")
+print(original)
+deep = copy.deepcopy(original)
+deep["tags"].append("d")
+print(original, deep)
+```
+
+`copy.deepcopy` копирует всё целиком. `import` подключает модуль из стандартной библиотеки, подробнее в модуле «Файлы и модули».
+
+## Итог
+
+- Список словарей это таблица, словарь словарей это дерево. Так выглядит JSON.
+- `a[1]["name"]` читай слева направо, каждая скобка шаг вглубь.
+- Длинные цепочки ключей хрупкие: проверяй реальные данные, используй `.get`.
+- `[[0] * 3] * 2` создаёт общие строки. Используй включение.
+- `copy()` поверхностный, `copy.deepcopy()` полный.

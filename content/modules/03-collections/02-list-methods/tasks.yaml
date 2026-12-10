@@ -1,0 +1,353 @@
+title: Методы списков
+minutes: 110
+summary: append/extend/insert, remove/pop, index/count, sort против sorted, None от изменяющих методов.
+topics: [list-methods, sort, mutation]
+
+tasks:
+  - id: todo
+    kind: code
+    title: Список дел
+    difficulty: 2
+    topics: [append, remove, pop]
+    prompt: |
+      Начни с пустого списка дел. Читай команды до `конец`:
+      - `добавить <дело>` добавляет в конец (дело может быть из нескольких слов);
+      - `сделано <дело>` удаляет это дело, если оно есть (если нет, ничего не делай);
+      - `последнее` удаляет последнее дело, если список не пуст.
+
+      В конце выведи дела через `; ` или `пусто`.
+    starter: |
+      todo = []
+    solution: |
+      todo = []
+      while True:
+          cmd = input()
+          if cmd == "конец":
+              break
+          if cmd.startswith("добавить "):
+              todo.append(cmd[len("добавить "):])
+          elif cmd.startswith("сделано "):
+              item = cmd[len("сделано "):]
+              if item in todo:
+                  todo.remove(item)
+          elif cmd == "последнее":
+              if todo:
+                  todo.pop()
+      print("; ".join(todo) if todo else "пусто")
+    hints:
+      - "Текст дела это всё, что после первого слова и пробела. Можно срезом."
+      - "remove падает, если элемента нет: проверь in."
+      - "pop() на пустом списке падает: проверь if todo."
+    tests:
+      - name: пример
+        stdin: ["добавить купить хлеб", "добавить код", "добавить тесты", "сделано код", "конец"]
+        output: "купить хлеб; тесты"
+      - name: удалить несуществующее
+        stdin: ["добавить а", "сделано б", "конец"]
+        output: "а"
+      - name: последнее на пустом
+        stdin: ["последнее", "конец"]
+        output: "пусто"
+      - name: всё удалено
+        hidden: true
+        stdin: ["добавить x", "последнее", "конец"]
+        output: "пусто"
+    wrong:
+      - |
+        todo = []
+        while True:
+            cmd = input()
+            if cmd == "конец":
+                break
+            parts = cmd.split()
+            if parts[0] == "добавить":
+                todo.append(parts[1])
+            elif parts[0] == "сделано":
+                todo.remove(parts[1])
+            elif parts[0] == "последнее":
+                todo.pop()
+        print("; ".join(todo) if todo else "пусто")
+
+  - id: top3
+    kind: code
+    title: Топ-3
+    difficulty: 1
+    topics: [sort]
+    prompt: |
+      Прочитай очки участников через пробел и выведи три наибольших по убыванию через пробел. Если участников меньше трёх, выведи всех по убыванию.
+    starter: ""
+    solution: |
+      scores = []
+      for part in input().split():
+          scores.append(int(part))
+      scores.sort(reverse=True)
+      print(" ".join(str(s) for s in scores[:3]))
+    hints:
+      - "sort(reverse=True) сортирует по убыванию."
+      - "Срез [:3] берёт не больше трёх элементов и не падает на коротком списке."
+      - "\" \".join(str(s) for s in scores[:3])"
+    tests:
+      - name: пять
+        stdin: ["10 50 30 20 40"]
+        output: "50 40 30"
+      - name: два
+        stdin: ["1 2"]
+        output: "2 1"
+      - name: повторы
+        hidden: true
+        stdin: ["5 5 5 1"]
+        output: "5 5 5"
+    wrong:
+      - |
+        scores = [int(x) for x in input().split()]
+        scores = scores.sort(reverse=True)
+        print(scores[:3])
+      - |
+        scores = [int(x) for x in input().split()]
+        scores.sort()
+        print(" ".join(str(s) for s in scores[:3]))
+
+  - id: remove-all
+    kind: code
+    title: Убрать все вхождения
+    difficulty: 2
+    topics: [mutation-iteration]
+    prompt: |
+      Прочитай слова через пробел и слово-«стоп» на второй строке. Выведи слова через пробел без всех вхождений стоп-слова.
+    starter: ""
+    solution: |
+      words = input().split()
+      stop = input()
+      result = []
+      for w in words:
+          if w != stop:
+              result.append(w)
+      print(" ".join(result))
+    hints:
+      - "remove удаляет только первое вхождение."
+      - "Удалять в цикле по тому же списку опасно."
+      - "Собери новый список из подходящих слов."
+    tests:
+      - name: подряд
+        stdin: ["a x x b x", "x"]
+        output: "a b"
+      - name: нет вхождений
+        stdin: ["a b", "x"]
+        output: "a b"
+      - name: только стоп
+        hidden: true
+        stdin: ["x x", "x"]
+        output: ""
+    wrong:
+      - |
+        words = input().split()
+        stop = input()
+        for w in words:
+            if w == stop:
+                words.remove(w)
+        print(" ".join(words))
+      - |
+        words = input().split()
+        stop = input()
+        if stop in words:
+            words.remove(stop)
+        print(" ".join(words))
+
+  - id: merge-sorted
+    kind: code
+    title: Объединить и отсортировать
+    difficulty: 1
+    topics: [extend, sorted]
+    prompt: |
+      Прочитай две строки чисел. Выведи один список из всех чисел, отсортированный по возрастанию (как список Python).
+    starter: ""
+    solution: |
+      a = [int(x) for x in input().split()]
+      b = [int(x) for x in input().split()]
+      a.extend(b)
+      print(sorted(a))
+    hints:
+      - "extend добавляет все элементы другого списка."
+      - "Не путай с append: тот добавит список целиком как один элемент."
+      - "print(sorted(a))"
+    tests:
+      - name: пример
+        stdin: ["3 1", "2 5"]
+        output: "[1, 2, 3, 5]"
+      - name: одна пустая
+        stdin: ["", "4 2"]
+        output: "[2, 4]"
+    wrong:
+      - |
+        a = [int(x) for x in input().split()]
+        b = [int(x) for x in input().split()]
+        a.append(b)
+        print(a)
+
+  - id: rotate
+    kind: code
+    title: Сдвиг по кругу
+    difficulty: 2
+    topics: [pop, insert]
+    prompt: |
+      Прочитай элементы через пробел и число `k`. Сдвинь список вправо на `k` позиций по кругу (последний становится первым, `k` раз) и выведи элементы через пробел. Пустой список остаётся пустым.
+    starter: ""
+    solution: |
+      items = input().split()
+      k = int(input())
+      for _ in range(k):
+          if items:
+              items.insert(0, items.pop())
+      print(" ".join(items))
+    hints:
+      - "pop() достаёт последний элемент."
+      - "insert(0, x) ставит в начало."
+      - "Повтори k раз, проверив, что список не пуст."
+    tests:
+      - name: на 1
+        stdin: ["a b c d", "1"]
+        output: "d a b c"
+      - name: на 2
+        stdin: ["a b c d", "2"]
+        output: "c d a b"
+      - name: полный круг
+        hidden: true
+        stdin: ["a b c", "3"]
+        output: "a b c"
+      - name: пусто
+        hidden: true
+        stdin: ["", "2"]
+        output: ""
+    wrong:
+      - |
+        items = input().split()
+        k = int(input())
+        for _ in range(k):
+            items.append(items.pop(0))
+        print(" ".join(items))
+
+  - id: predict-none
+    kind: predict
+    title: Что возвращают методы
+    difficulty: 2
+    topics: [sort, append]
+    code: |
+      a = [3, 1, 2]
+      b = a.sort()
+      c = a.append(4)
+      print(a, b, c)
+      print(a.pop(), a)
+    output: |
+      [1, 2, 3, 4] None None
+      4 [1, 2, 3]
+    explanation: |
+      `sort` и `append` меняют список и возвращают `None`. `pop` и меняет, и возвращает удалённый элемент.
+
+  - id: predict-remove-loop
+    kind: predict
+    title: Удаление в цикле
+    difficulty: 3
+    topics: [mutation-iteration]
+    code: |
+      nums = [1, 1, 2, 3, 3]
+      for n in nums:
+          if n % 2 == 1:
+              nums.remove(n)
+      print(nums)
+    output: |
+      [1, 2, 3]
+    explanation: |
+      На первой итерации удаляется первая `1`, и вторая `1` сдвигается на её место: цикл её пропускает. Затем `2` чётное. Потом удаляется `3`, следующая `3` сдвигается, и цикл заканчивается. Остаются пропущенные элементы.
+
+  - id: bug-sort-none
+    kind: findbug
+    inline: true
+    title: NoneType после сортировки
+    difficulty: 2
+    topics: [sort, None]
+    prompt: |
+      Задание для ИИ: «прочитай имена через пробел и выведи их по алфавиту через запятую». Ошибка:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 3, in <module>
+          print(", ".join(names))
+      TypeError: can only join an iterable
+      ```
+      Найди строку с причиной.
+    code: |
+      names = input().split()
+      names = names.sort()
+      print(", ".join(names))
+    bugLines: [2]
+    alsoOk: [3]
+    explanation: |
+      `sort()` сортирует на месте и возвращает `None`. Присваивание затирает список, и в `names` оказывается `None`. Упало на строке 3, а причина в строке 2. Варианты: просто `names.sort()` без присваивания или `names = sorted(names)`.
+    solution: |
+      names = input().split()
+      names.sort()
+      print(", ".join(names))
+    hints:
+      - "Что лежит в names после строки 2? Посмотри «По шагам»."
+      - "Что возвращает метод sort?"
+      - "Убери присваивание или используй sorted."
+    tests:
+      - name: три имени
+        stdin: ["Вика Аня Борис"]
+        output: "Аня, Борис, Вика"
+      - name: одно
+        stdin: ["Ян"]
+        output: "Ян"
+
+  - id: bug-append-extend
+    kind: findbug
+    title: Список в списке
+    difficulty: 2
+    topics: [append, extend]
+    prompt: |
+      Задание: «прочитай две строки тегов через пробел, объедини в один список и выведи количество тегов». Для `a b` и `c d` код выводит `3` вместо `4`. Найди строку.
+    code: |
+      tags = input().split()
+      more = input().split()
+      tags.append(more)
+      print(len(tags))
+    bugLines: [3]
+    explanation: |
+      `append` добавляет свой аргумент **одним** элементом, поэтому в `tags` оказался вложенный список: `['a', 'b', ['c', 'd']]`, длина 3. Чтобы добавить элементы по одному, нужен `extend` или `tags + more`.
+    solution: |
+      tags = input().split()
+      more = input().split()
+      tags.extend(more)
+      print(len(tags))
+    hints:
+      - "Выведи tags целиком и посмотри на него."
+      - "Чем append отличается от extend?"
+      - "tags.extend(more)"
+    tests:
+      - name: два и два
+        stdin: ["a b", "c d"]
+        output: "4"
+      - name: вторая пустая
+        stdin: ["a", ""]
+        output: "1"
+
+quiz:
+  - q: Что вернёт [3, 1].sort()?
+    options: ["[1, 3]", "None", "[3, 1]", "Ошибка"]
+    answer: 1
+    explain: sort меняет список на месте и возвращает None.
+  - q: Чем pop() отличается от remove(x)?
+    options: ["Ничем", "pop удаляет по индексу и возвращает элемент, remove удаляет по значению", "remove возвращает элемент", "pop удаляет все вхождения"]
+    answer: 1
+    explain: pop работает с позицией, remove с значением.
+  - q: Что будет в a после a = [1]; a.append([2, 3])?
+    options: ["[1, 2, 3]", "[1, [2, 3]]", "[[1], [2, 3]]", "Ошибка"]
+    answer: 1
+    explain: append добавляет аргумент как один элемент.
+  - q: Что сделает [1, 2].index(5)?
+    options: ["-1", "None", "ValueError", "0"]
+    answer: 2
+    explain: У списков нет варианта с -1, index падает.
+  - q: Ошибка 'NoneType' object is not iterable чаще всего значит
+    options: ["Пустой список", "Где-то присвоили результат метода, который возвращает None", "Неверный отступ", "Опечатка в имени"]
+    answer: 1
+    explain: Например, x = x.sort().

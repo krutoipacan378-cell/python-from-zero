@@ -1,0 +1,41 @@
+title: Слияние настроек
+difficulty: 3
+after: 03-collections
+task: |
+  Есть настройки по умолчанию `DEFAULTS`. Прочитай пары `ключ=значение` через пробел (пользовательские настройки) и выведи итоговые настройки пользователя: значения по умолчанию, перезаписанные пользовательскими. Список `plugins` пользователь может только дополнить (`plugins=имя` добавляет плагин). После вывода настроек пользователя выведи `DEFAULTS`, они не должны измениться.
+code: |
+  DEFAULTS = {"theme": "dark", "lang": "ru", "plugins": ["git"]}
+  settings = DEFAULTS.copy()
+  for pair in input().split():
+      key, value = pair.split("=")
+      if key == "plugins":
+          settings["plugins"].append(value)
+      else:
+          settings[key] = value
+  print(settings)
+  print(DEFAULTS)
+bugs:
+  - lines: [2]
+    category: mutation-iteration
+    also: [logic]
+    explanation: |
+      `copy()` поверхностный: новый словарь, но список `plugins` у них общий. `append` к плагинам пользователя дописывает и в `DEFAULTS`, и следующий пользователь получит чужой плагин. Нужно `copy.deepcopy(DEFAULTS)` или явно скопировать список: `settings["plugins"] = DEFAULTS["plugins"].copy()`.
+fixed: |
+  import copy
+  DEFAULTS = {"theme": "dark", "lang": "ru", "plugins": ["git"]}
+  settings = copy.deepcopy(DEFAULTS)
+  for pair in input().split():
+      key, value = pair.split("=")
+      if key == "plugins":
+          settings["plugins"].append(value)
+      else:
+          settings[key] = value
+  print(settings)
+  print(DEFAULTS)
+tests:
+  - name: с плагином
+    stdin: ["theme=light plugins=docker"]
+    output: "{'theme': 'light', 'lang': 'ru', 'plugins': ['git', 'docker']}\n{'theme': 'dark', 'lang': 'ru', 'plugins': ['git']}"
+  - name: без изменений
+    stdin: [""]
+    output: "{'theme': 'dark', 'lang': 'ru', 'plugins': ['git']}\n{'theme': 'dark', 'lang': 'ru', 'plugins': ['git']}"

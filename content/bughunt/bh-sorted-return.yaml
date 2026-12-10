@@ -1,0 +1,29 @@
+title: Рейтинг без None
+difficulty: 2
+after: 03-collections
+task: |
+  Прочитай очки игроков через пробел и выведи три лучших результата по убыванию через пробел, а затем исходный порядок очков без изменений.
+code: |
+  scores = [int(x) for x in input().split()]
+  ranked = scores
+  ranked.sort(reverse=True)
+  print(" ".join(str(s) for s in ranked[:3]))
+  print(" ".join(str(s) for s in scores))
+bugs:
+  - lines: [2, 3]
+    category: mutation-iteration
+    also: [logic]
+    explanation: |
+      `ranked = scores` не копирует список, а `sort()` сортирует его на месте. В итоге исходный порядок потерян, вторая строка вывода тоже отсортирована. Нужно `ranked = sorted(scores, reverse=True)`: новый список, исходный не трогается.
+fixed: |
+  scores = [int(x) for x in input().split()]
+  ranked = sorted(scores, reverse=True)
+  print(" ".join(str(s) for s in ranked[:3]))
+  print(" ".join(str(s) for s in scores))
+tests:
+  - name: пример
+    stdin: ["10 50 30 40"]
+    output: "50 40 30\n10 50 30 40"
+  - name: двое
+    stdin: ["1 2"]
+    output: "2 1\n1 2"

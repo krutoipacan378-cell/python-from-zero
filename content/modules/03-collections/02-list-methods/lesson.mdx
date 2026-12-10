@@ -1,0 +1,128 @@
+У списков много методов. В отличие от строк, большинство из них **меняют список на месте** и возвращают `None`. Это главный источник путаницы, разберёмся с ним сразу.
+
+## Добавление
+
+```python run
+items = ["a", "b"]
+items.append("c")          # в конец один элемент
+items.insert(0, "start")   # по индексу
+items.extend(["x", "y"])   # в конец несколько элементов
+print(items)
+```
+
+`append` и `extend` легко перепутать:
+
+```python run
+a = [1, 2]
+a.append([3, 4])
+print(a)     # список внутри списка
+b = [1, 2]
+b.extend([3, 4])
+print(b)
+```
+
+## Удаление
+
+```python run
+items = ["a", "b", "c", "b"]
+items.remove("b")        # первое вхождение по значению
+print(items)
+last = items.pop()       # убрать и вернуть последний
+print(last, items)
+first = items.pop(0)     # убрать и вернуть по индексу
+print(first, items)
+```
+
+| Метод | Что делает | Если элемента нет |
+|---|---|---|
+| `remove(x)` | удаляет первое вхождение `x` | `ValueError` |
+| `pop()` | удаляет и **возвращает** последний | `IndexError` на пустом |
+| `pop(i)` | удаляет и возвращает элемент `i` | `IndexError` |
+| `clear()` | удаляет всё | — |
+| `del lst[i]` | удаляет по индексу | `IndexError` |
+
+## Поиск и подсчёт
+
+```python run
+nums = [3, 7, 3, 9]
+print(nums.count(3))
+print(nums.index(7))
+print(9 in nums)
+```
+
+`index` падает с `ValueError`, если элемента нет. В отличие от строкового `find`, у списков нет версии с `-1`. Проверяй `in` перед `index`.
+
+## Сортировка на месте: ловушка с None
+
+```python run
+nums = [3, 1, 2]
+nums.sort()
+print(nums)
+nums.sort(reverse=True)
+print(nums)
+```
+
+`sort()` меняет список и возвращает `None`. Поэтому классическая ошибка:
+
+```python run
+nums = [3, 1, 2]
+nums = nums.sort()
+print(nums)
+```
+
+Список потерян, в `nums` теперь `None`. Правило:
+
+- `lst.sort()` меняет на месте, ничего не возвращает;
+- `sorted(lst)` возвращает новый, исходный не трогает.
+
+То же касается `reverse()` против `reversed()` / `[::-1]`, `append`, `extend`, `insert`, `remove`, `clear`: все возвращают `None`.
+
+<Note tone="ai">
+`x = x.append(...)`, `x = x.sort()` и `return lst.sort()` это частые ошибки в коде от ИИ. Симптом: `None` там, где ждёшь список, и потом `TypeError: 'NoneType' object is not iterable` или `object of type 'NoneType' has no len()`. Видишь `NoneType` в ошибке: ищи, где присвоили результат метода, который меняет на месте.
+</Note>
+
+<AiBug task="bug-sort-none" />
+
+## Сортировка по ключу
+
+`key` задаёт, по чему сравнивать. Например, слова по длине или без учёта регистра:
+
+```python run
+words = ["banana", "Kiwi", "apple"]
+print(sorted(words))
+print(sorted(words, key=str.lower))
+print(sorted(words, key=len))
+```
+
+Подробнее про `key` и `lambda` будет в модуле «Функции».
+
+## Не удаляй из списка, по которому идёшь
+
+Ты уже видел это в уроке про `for`. Удаление сдвигает элементы, и цикл пропускает следующий:
+
+```python run
+nums = [2, 4, 5, 6]
+for n in nums:
+    if n % 2 == 0:
+        nums.remove(n)
+print(nums)
+```
+
+Ожидали `[5]`, получили `[4, 5]`. Правильно собирать новый список:
+
+```python run
+nums = [2, 4, 5, 6]
+odd = []
+for n in nums:
+    if n % 2 != 0:
+        odd.append(n)
+print(odd)
+```
+
+## Итог
+
+- `append` один элемент, `extend` несколько, `insert` по индексу.
+- `remove` по значению, `pop` по индексу и возвращает элемент.
+- `index` и `remove` падают, если элемента нет.
+- `sort()` и другие изменяющие методы возвращают `None`. Не присваивай их результат.
+- Не изменяй список во время обхода, собирай новый.

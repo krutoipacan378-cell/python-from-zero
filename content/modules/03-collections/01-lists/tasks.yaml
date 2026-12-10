@@ -1,0 +1,304 @@
+title: Списки
+minutes: 120
+summary: Создание, индексы, изменение, append, обход, sum/min/max/sorted, ссылки и копии.
+topics: [list, append, aliasing]
+
+tasks:
+  - id: read-numbers
+    kind: code
+    title: Список из строки
+    difficulty: 1
+    topics: [list, split]
+    prompt: |
+      Прочитай строку целых чисел через пробел, собери их в список `numbers` (числа, не строки) и выведи сам список, а затем сумму.
+      ```
+      [3, 8, 1]
+      12
+      ```
+    starter: ""
+    solution: |
+      numbers = []
+      for part in input().split():
+          numbers.append(int(part))
+      print(numbers)
+      print(sum(numbers))
+    hints:
+      - "Начни с пустого списка numbers = []."
+      - "В цикле по input().split() добавляй int(part)."
+      - "print(numbers) выведет список в квадратных скобках."
+    tests:
+      - name: три числа
+        stdin: ["3 8 1"]
+        output: "[3, 8, 1]\n12"
+      - name: пусто
+        stdin: [""]
+        output: "[]\n0"
+      - name: в numbers лежат числа
+        hidden: true
+        stdin: ["5 -2"]
+        code: |
+          expect_eq(numbers, [5, -2], "numbers")
+    wrong:
+      - |
+        numbers = input().split()
+        print(numbers)
+        print(len(numbers))
+
+  - id: stats
+    kind: code
+    title: Статистика оценок
+    difficulty: 1
+    topics: [sum, min, max]
+    prompt: |
+      Прочитай оценки через пробел. Выведи минимум, максимум и среднее с двумя знаками (`:.2f`) через пробел. Если оценок нет, выведи `нет данных`.
+    starter: ""
+    solution: |
+      scores = [int(x) for x in input().split()]
+      if not scores:
+          print("нет данных")
+      else:
+          print(min(scores), max(scores), f"{sum(scores) / len(scores):.2f}")
+    hints:
+      - "Собери оценки в список чисел."
+      - "Проверь пустой список до вызова min и max."
+      - "f\"{sum(scores) / len(scores):.2f}\""
+    tests:
+      - name: оценки
+        stdin: ["5 4 3 5"]
+        output: "3 5 4.25"
+      - name: одна
+        stdin: ["4"]
+        output: "4 4 4.00"
+      - name: пусто
+        stdin: [""]
+        output: "нет данных"
+    wrong:
+      - |
+        scores = [int(x) for x in input().split()]
+        print(min(scores), max(scores), f"{sum(scores) / len(scores):.2f}")
+
+  - id: filter-even
+    kind: code
+    title: Только чётные
+    difficulty: 1
+    topics: [append, for]
+    prompt: |
+      Прочитай числа через пробел и выведи новый список только из чётных, сохраняя порядок.
+    starter: ""
+    solution: |
+      evens = []
+      for part in input().split():
+          n = int(part)
+          if n % 2 == 0:
+              evens.append(n)
+      print(evens)
+    hints:
+      - "Создай пустой список для результата."
+      - "Добавляй число, если n % 2 == 0."
+      - "print(evens)"
+    tests:
+      - name: смешанные
+        stdin: ["1 2 3 4 10"]
+        output: "[2, 4, 10]"
+      - name: нет чётных
+        stdin: ["1 3"]
+        output: "[]"
+      - name: отрицательные
+        hidden: true
+        stdin: ["-2 -3 0"]
+        output: "[-2, 0]"
+    wrong:
+      - |
+        evens = []
+        for part in input().split():
+            if int(part) % 2 == 1:
+                evens.append(int(part))
+        print(evens)
+
+  - id: second-max
+    kind: code
+    title: Второй по величине
+    difficulty: 2
+    topics: [sorted, edge-case]
+    prompt: |
+      Прочитай числа через пробел (минимум 2) и выведи второе по величине **различное** значение. Для `5 9 9 3` ответ `5`. Если все числа одинаковые, выведи `нет`.
+    starter: ""
+    solution: |
+      nums = [int(x) for x in input().split()]
+      top = max(nums)
+      second = None
+      for n in nums:
+          if n != top and (second is None or n > second):
+              second = n
+      print(second if second is not None else "нет")
+    hints:
+      - "sorted(nums)[-2] не подходит: при повторах максимума вернёт тот же максимум."
+      - "Найди максимум, потом наибольшее из чисел, которые ему не равны."
+      - "Переменная second = None, в цикле обновляй её для n != top."
+    tests:
+      - name: повтор максимума
+        stdin: ["5 9 9 3"]
+        output: "5"
+      - name: простой
+        stdin: ["1 2"]
+        output: "1"
+      - name: все одинаковые
+        stdin: ["4 4 4"]
+        output: "нет"
+      - name: отрицательные
+        hidden: true
+        stdin: ["-1 -5 -3"]
+        output: "-3"
+    wrong:
+      - |
+        nums = [int(x) for x in input().split()]
+        print(sorted(nums)[-2])
+
+  - id: reverse-copy
+    kind: code
+    title: Перевёрнутая копия
+    difficulty: 2
+    topics: [aliasing, copy]
+    prompt: |
+      В заготовке список `original`. Создай `reversed_list` с элементами в обратном порядке так, чтобы `original` **не изменился**. Выведи оба списка, каждый на своей строке.
+    starter: |
+      original = [1, 2, 3, 4]
+    solution: |
+      original = [1, 2, 3, 4]
+      reversed_list = original[::-1]
+      print(original)
+      print(reversed_list)
+    hints:
+      - "reversed_list = original и потом reverse() испортит оба."
+      - "Срез создаёт новый список."
+      - "original[::-1]"
+    tests:
+      - name: вывод
+        output: "[1, 2, 3, 4]\n[4, 3, 2, 1]"
+      - name: разные объекты
+        code: |
+          assert reversed_list is not original, "reversed_list должен быть отдельным списком"
+    wrong:
+      - |
+        original = [1, 2, 3, 4]
+        reversed_list = original
+        reversed_list.reverse()
+        print(original)
+        print(reversed_list)
+
+  - id: predict-alias
+    kind: predict
+    title: Два имени
+    difficulty: 2
+    topics: [aliasing]
+    code: |
+      a = [1, 2]
+      b = a
+      c = a[:]
+      b.append(3)
+      c.append(4)
+      print(a, b, c)
+    output: |
+      [1, 2, 3] [1, 2, 3] [1, 2, 4]
+    explanation: |
+      `b` это тот же список, что `a`, поэтому `append(3)` видно через оба имени. `c` копия, её изменение на `a` не влияет.
+
+  - id: predict-sorted
+    kind: predict
+    title: sorted не меняет
+    difficulty: 1
+    topics: [sorted]
+    code: |
+      nums = [3, 1, 2]
+      result = sorted(nums)
+      print(nums, result)
+      print(nums[1:], nums[-1])
+    output: |
+      [3, 1, 2] [1, 2, 3]
+      [1, 2] 2
+    explanation: |
+      `sorted` создаёт новый список. Исходный остаётся в старом порядке.
+
+  - id: bug-alias
+    kind: findbug
+    inline: true
+    title: Черновик испортил оригинал
+    difficulty: 2
+    topics: [aliasing]
+    prompt: |
+      Задание для ИИ: «есть список задач; покажи черновик с добавленной задачей `деплой`, но исходный список не меняй». Код выводит обе строки с `деплой`. Найди строку.
+    code: |
+      tasks = ["код", "тесты"]
+      draft = tasks
+      draft.append("деплой")
+      print("черновик:", draft)
+      print("исходный:", tasks)
+    bugLines: [2]
+    explanation: |
+      `draft = tasks` не копирует список, а даёт ему второе имя. `append` через `draft` меняет тот самый объект, на который смотрит `tasks`. Нужна копия: `tasks.copy()` или `tasks[:]`. Это один из самых частых и самых незаметных багов в Python.
+    solution: |
+      tasks = ["код", "тесты"]
+      draft = tasks.copy()
+      draft.append("деплой")
+      print("черновик:", draft)
+      print("исходный:", tasks)
+    hints:
+      - "Сколько списков существует в этой программе?"
+      - "Открой «По шагам» и посмотри на стрелки к объектам."
+      - "draft = tasks.copy()"
+    tests:
+      - name: вывод
+        output: "черновик: ['код', 'тесты', 'деплой']\nисходный: ['код', 'тесты']"
+
+  - id: bug-max-empty
+    kind: findbug
+    title: Максимум пустого
+    difficulty: 2
+    topics: [edge-case, max]
+    prompt: |
+      Задание: «прочитай цены через пробел и выведи самую большую; если цен нет, выведи `пусто`». На пустом вводе: `ValueError: max() arg is an empty sequence`. Найди строку.
+    code: |
+      prices = [int(x) for x in input().split()]
+      top = max(prices)
+      if prices:
+          print(top)
+      else:
+          print("пусто")
+    bugLines: [2]
+    explanation: |
+      Проверка пустоты есть, но стоит **после** вызова `max`. До неё дело не доходит. Вызов `max` надо перенести внутрь ветки, где список точно не пуст. ИИ часто пишет проверку «для галочки» не в том месте.
+    solution: |
+      prices = [int(x) for x in input().split()]
+      if prices:
+          print(max(prices))
+      else:
+          print("пусто")
+    hints:
+      - "Где вызывается max относительно проверки?"
+      - "Что делает max с пустым списком?"
+      - "Перенеси max(prices) в ветку if prices."
+    tests:
+      - name: цены
+        stdin: ["100 500 200"]
+        output: "500"
+      - name: пусто
+        stdin: [""]
+        output: "пусто"
+
+quiz:
+  - q: Что выведет print([1, 2, 3][-1])?
+    options: ["1", "3", "[3]", "IndexError"]
+    answer: 1
+    explain: -1 это последний элемент.
+  - q: Чем отличается b = a от b = a.copy() для списка?
+    options: ["Ничем", "b = a даёт второе имя тому же списку, copy создаёт новый", "copy медленнее и только", "b = a копирует, copy нет"]
+    answer: 1
+    explain: Присваивание не копирует объект.
+  - q: Что вернёт sorted([3, 1, 2]) и что станет с исходным списком?
+    options: ["[1, 2, 3], исходный отсортирован", "[1, 2, 3], исходный не изменился", "None, исходный отсортирован", "Ошибка"]
+    answer: 1
+    explain: sorted возвращает новый список.
+  - q: Что произойдёт при max([])?
+    options: ["0", "None", "ValueError", "[]"]
+    answer: 2
+    explain: У пустой последовательности нет максимума.

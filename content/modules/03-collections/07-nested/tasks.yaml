@@ -1,0 +1,306 @@
+title: Вложенные структуры
+minutes: 110
+summary: Списки словарей, словари со списками, разбор ответа API, матрицы, общие ссылки и deepcopy.
+topics: [nested, json-like, matrix, deepcopy]
+
+tasks:
+  - id: orders-total
+    kind: code
+    title: Сумма заказов
+    difficulty: 2
+    topics: [nested]
+    prompt: |
+      В заготовке список заказов. Выведи для каждого заказа строку `#id: сумма`, где сумма это сумма `price * qty` по всем позициям, а последней строкой `итого: N`.
+    starter: |
+      orders = [
+          {"id": 1, "items": [{"price": 100, "qty": 2}, {"price": 50, "qty": 1}]},
+          {"id": 2, "items": [{"price": 300, "qty": 1}]},
+          {"id": 3, "items": []},
+      ]
+    solution: |
+      orders = [
+          {"id": 1, "items": [{"price": 100, "qty": 2}, {"price": 50, "qty": 1}]},
+          {"id": 2, "items": [{"price": 300, "qty": 1}]},
+          {"id": 3, "items": []},
+      ]
+      grand = 0
+      for order in orders:
+          s = sum(item["price"] * item["qty"] for item in order["items"])
+          grand += s
+          print(f"#{order['id']}: {s}")
+      print(f"итого: {grand}")
+    hints:
+      - "Внешний цикл по заказам, внутри сумма по order[\"items\"]."
+      - "sum(item[\"price\"] * item[\"qty\"] for item in ...)"
+      - "Пустой список позиций даёт сумму 0."
+    tests:
+      - name: вывод
+        output: "#1: 250\n#2: 300\n#3: 0\nитого: 550"
+    wrong:
+      - |
+        orders = [
+            {"id": 1, "items": [{"price": 100, "qty": 2}, {"price": 50, "qty": 1}]},
+            {"id": 2, "items": [{"price": 300, "qty": 1}]},
+            {"id": 3, "items": []},
+        ]
+        grand = 0
+        for order in orders:
+            s = sum(item["price"] for item in order["items"])
+            grand += s
+            print(f"#{order['id']}: {s}")
+        print(f"итого: {grand}")
+
+  - id: city-stats
+    kind: code
+    title: Статистика по городам
+    difficulty: 2
+    topics: [grouping, nested]
+    prompt: |
+      Первая строка `n`, дальше `n` строк `имя город возраст`. Выведи города по алфавиту в формате `Казань: 2 чел., средний возраст 18.0` (средний с одним знаком через `:.1f`).
+    starter: ""
+    solution: |
+      n = int(input())
+      people = []
+      for _ in range(n):
+          name, city, age = input().split()
+          people.append({"name": name, "city": city, "age": int(age)})
+      by_city = {}
+      for p in people:
+          by_city.setdefault(p["city"], []).append(p["age"])
+      for city in sorted(by_city):
+          ages = by_city[city]
+          print(f"{city}: {len(ages)} чел., средний возраст {sum(ages) / len(ages):.1f}")
+    hints:
+      - "Сгруппируй возраста по городу: словарь город → список возрастов."
+      - "setdefault(city, []).append(age)"
+      - "sorted(by_city) даёт города по алфавиту."
+    tests:
+      - name: пример
+        stdin: ["3", "Аня Казань 17", "Борис Москва 22", "Вика Казань 19"]
+        output: "Казань: 2 чел., средний возраст 18.0\nМосква: 1 чел., средний возраст 22.0"
+    wrong:
+      - |
+        n = int(input())
+        by_city = {}
+        for _ in range(n):
+            name, city, age = input().split()
+            by_city[city] = [int(age)]
+        for city in sorted(by_city):
+            ages = by_city[city]
+            print(f"{city}: {len(ages)} чел., средний возраст {sum(ages) / len(ages):.1f}")
+
+  - id: api-repos
+    kind: code
+    title: Разбор ответа API
+    difficulty: 3
+    topics: [nested, get]
+    prompt: |
+      В заготовке функция-заглушка возвращает ответы API (функции подробно будут в следующем модуле, пока просто используй `get_response(i)` для `i` от 0 до 2). Для каждого ответа выведи:
+      - `ошибка`, если `status` не `ok`;
+      - иначе название репозитория с наибольшим числом звёзд, или `нет репозиториев`, если список пуст.
+    starter: |
+      RESPONSES = [
+          {"status": "ok", "data": {"repos": [{"name": "bot", "stars": 15}, {"name": "site", "stars": 30}]}},
+          {"status": "error", "data": None},
+          {"status": "ok", "data": {"repos": []}},
+      ]
+      def get_response(i):
+          return RESPONSES[i]
+    solution: |
+      RESPONSES = [
+          {"status": "ok", "data": {"repos": [{"name": "bot", "stars": 15}, {"name": "site", "stars": 30}]}},
+          {"status": "error", "data": None},
+          {"status": "ok", "data": {"repos": []}},
+      ]
+      def get_response(i):
+          return RESPONSES[i]
+
+      for i in range(3):
+          resp = get_response(i)
+          if resp.get("status") != "ok":
+              print("ошибка")
+              continue
+          repos = (resp.get("data") or {}).get("repos", [])
+          if not repos:
+              print("нет репозиториев")
+          else:
+              best = max(repos, key=lambda r: r["stars"])
+              print(best["name"])
+    hints:
+      - "Сначала проверь status, при ошибке data может быть None."
+      - "Пустой список проверь до max."
+      - "max(repos, key=lambda r: r[\"stars\"])"
+    tests:
+      - name: вывод
+        output: "site\nошибка\nнет репозиториев"
+    wrong:
+      - |
+        RESPONSES = [
+            {"status": "ok", "data": {"repos": [{"name": "bot", "stars": 15}, {"name": "site", "stars": 30}]}},
+            {"status": "error", "data": None},
+            {"status": "ok", "data": {"repos": []}},
+        ]
+        def get_response(i):
+            return RESPONSES[i]
+
+        for i in range(3):
+            resp = get_response(i)
+            repos = resp["data"]["repos"]
+            print(repos[0]["name"])
+
+  - id: transpose
+    kind: code
+    title: Транспонирование
+    difficulty: 2
+    topics: [matrix]
+    prompt: |
+      Первая строка `r c`, дальше `r` строк по `c` чисел. Выведи транспонированную матрицу (строки становятся столбцами), числа через пробел.
+    starter: ""
+    solution: |
+      r, c = map(int, input().split())
+      grid = [input().split() for _ in range(r)]
+      for j in range(c):
+          print(" ".join(grid[i][j] for i in range(r)))
+    hints:
+      - "Собери матрицу как список списков."
+      - "Новая строка j состоит из элементов grid[i][j] для всех i."
+      - "Внешний цикл по столбцам, внутри по строкам."
+    tests:
+      - name: 2 на 3
+        stdin: ["2 3", "1 2 3", "4 5 6"]
+        output: "1 4\n2 5\n3 6"
+      - name: 1 на 2
+        stdin: ["1 2", "7 8"]
+        output: "7\n8"
+    wrong:
+      - |
+        r, c = map(int, input().split())
+        grid = [input().split() for _ in range(r)]
+        for row in grid:
+            print(" ".join(row[::-1]))
+
+  - id: predict-shared-rows
+    kind: predict
+    title: Общие строки
+    difficulty: 3
+    topics: [aliasing, matrix]
+    code: |
+      a = [[0, 0]] * 2
+      b = [[0, 0] for _ in range(2)]
+      a[0][1] = 5
+      b[0][1] = 5
+      print(a)
+      print(b)
+    output: |
+      [[0, 5], [0, 5]]
+      [[0, 5], [0, 0]]
+    explanation: |
+      В `a` обе строки это один и тот же список. Включение создаёт новый список на каждом шаге.
+
+  - id: predict-shallow
+    kind: predict
+    title: Поверхностная копия
+    difficulty: 3
+    topics: [copy]
+    code: |
+      cfg = {"name": "bot", "tags": ["a"]}
+      c = cfg.copy()
+      c["name"] = "new"
+      c["tags"].append("b")
+      print(cfg)
+    output: |
+      {'name': 'bot', 'tags': ['a', 'b']}
+    explanation: |
+      `copy()` создал новый словарь, поэтому `name` в оригинале прежний. Но список `tags` общий для обоих словарей.
+
+  - id: bug-nested-key
+    kind: findbug
+    inline: true
+    title: Выдуманный ключ
+    difficulty: 2
+    topics: [nested, KeyError, hallucination]
+    prompt: |
+      ИИ написал вывод имени автора последнего коммита. Реальный ответ API лежит в `resp` (так его вернул сервер). Ошибка:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 6, in <module>
+          print(resp["data"]["commits"][-1]["author"]["login"])
+      KeyError: 'author'
+      ```
+      Найди строку.
+    code: |
+      resp = {"data": {"commits": [
+          {"sha": "a1", "committer": {"login": "anya"}},
+          {"sha": "b2", "committer": {"login": "boris"}},
+      ]}}
+      # вывести логин автора последнего коммита
+      print(resp["data"]["commits"][-1]["author"]["login"])
+    bugLines: [6]
+    explanation: |
+      В реальных данных ключ называется `committer`, а ИИ «знал», что там `author`. `KeyError: 'author'` прямо говорит, какого ключа нет. Лечится не `.get()`, а сверкой с реальной структурой: выведи `resp` и найди правильный путь.
+    solution: |
+      resp = {"data": {"commits": [
+          {"sha": "a1", "committer": {"login": "anya"}},
+          {"sha": "b2", "committer": {"login": "boris"}},
+      ]}}
+      # вывести логин автора последнего коммита
+      print(resp["data"]["commits"][-1]["committer"]["login"])
+    hints:
+      - "Какого ключа нет по словам ошибки?"
+      - "Какие ключи реально есть у коммита?"
+      - "Замени author на committer."
+    tests:
+      - name: вывод
+        output: "boris"
+
+  - id: bug-grid-alias
+    kind: findbug
+    title: Крестики-нолики
+    difficulty: 3
+    topics: [aliasing, matrix]
+    prompt: |
+      Задание: «поле 3 на 3 из точек; прочитай ход `строка столбец` (с нуля) и поставь `X`; выведи поле». Для хода `0 0` в каждой строке появляется `X`. Найди строку.
+    code: |
+      board = [["."] * 3] * 3
+      r, c = map(int, input().split())
+      board[r][c] = "X"
+      for row in board:
+          print("".join(row))
+    bugLines: [1]
+    explanation: |
+      `[["."] * 3] * 3` создаёт одну строку и три ссылки на неё. Изменение через любую строку видно во всех. Нужно создавать каждую строку отдельно: `[["."] * 3 for _ in range(3)]`.
+    solution: |
+      board = [["."] * 3 for _ in range(3)]
+      r, c = map(int, input().split())
+      board[r][c] = "X"
+      for row in board:
+          print("".join(row))
+    hints:
+      - "Сколько разных списков-строк существует? Посмотри «По шагам»."
+      - "Что делает умножение списка, внутри которого список?"
+      - "Используй включение."
+    tests:
+      - name: угол
+        stdin: ["0 0"]
+        output: "X..\n...\n..."
+      - name: центр
+        stdin: ["1 1"]
+        output: "...\n.X.\n..."
+
+quiz:
+  - q: 'Как получить имя второго пользователя из users = [{"name": "Аня"}, {"name": "Борис"}]?'
+    options: ["users[\"name\"][1]", "users[1][\"name\"]", "users.name[1]", "users[2][\"name\"]"]
+    answer: 1
+    explain: Сначала индекс списка, потом ключ словаря.
+  - q: Чем опасно [[0] * 3] * 3?
+    options: ["Ничем", "Все три строки это один и тот же список", "Создаётся 9 строк", "Ошибка"]
+    answer: 1
+    explain: Умножение копирует ссылку на внутренний список.
+  - q: Что копирует dict.copy()?
+    options: ["Всё, включая вложенные списки", "Только верхний уровень", "Ничего", "Только ключи"]
+    answer: 1
+    explain: Вложенные объекты остаются общими, для полной копии нужен deepcopy.
+  - q: ИИ пишет resp["data"]["items"][0]["id"] и получает KeyError. Первый шаг?
+    options: ["Заменить всё на .get()", "Вывести реальную структуру resp и сверить путь", "Обернуть в try", "Переписать с нуля"]
+    answer: 1
+    explain: Сначала узнай, как данные выглядят на самом деле.

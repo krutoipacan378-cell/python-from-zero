@@ -1,0 +1,33 @@
+title: Последний заказ клиента
+difficulty: 2
+after: 03-collections
+task: |
+  В программе есть словарь `orders`: клиент → список сумм заказов по времени. Прочитай имя клиента и выведи сумму его последнего заказа. Если клиента нет или у него нет заказов, выведи `нет заказов`.
+code: |
+  orders = {"anya": [500, 1200, 300], "boris": [], "vika": [700]}
+  name = input()
+  history = orders.get(name, [])
+  print(history[-1])
+bugs:
+  - lines: [4]
+    category: edge-case
+    explanation: |
+      `get` с пустым списком по умолчанию защищает от `KeyError`, но потом `history[-1]` падает с `IndexError` на пустом списке. Пустой список это и неизвестный клиент, и `boris` без заказов. Проверка `if not history` обязательна.
+fixed: |
+  orders = {"anya": [500, 1200, 300], "boris": [], "vika": [700]}
+  name = input()
+  history = orders.get(name, [])
+  if not history:
+      print("нет заказов")
+  else:
+      print(history[-1])
+tests:
+  - name: anya
+    stdin: ["anya"]
+    output: "300"
+  - name: без заказов
+    stdin: ["boris"]
+    output: "нет заказов"
+  - name: неизвестный
+    stdin: ["gleb"]
+    output: "нет заказов"

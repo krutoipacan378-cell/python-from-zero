@@ -1,0 +1,141 @@
+title: Коллекции
+minutes: 50
+pass: 70
+theory:
+  - q: Что выведет код?
+    code: |
+      a = [1, 2]
+      b = a
+      b.append(3)
+      print(len(a))
+    options: ["`2`", "`3`", "`1`", "Ошибка"]
+    answer: 1
+    explain: "`b` и `a` это один и тот же список."
+  - q: Что окажется в `x` после `x = [3, 1, 2].sort()`?
+    options: ["`[1, 2, 3]`", "`None`", "`[3, 1, 2]`", "Ошибка"]
+    answer: 1
+    explain: "`sort` меняет список на месте и возвращает `None`."
+  - q: Как безопасно получить значение по ключу, которого может не быть, с умолчанием 0?
+    options: ["`d[key] or 0`", "`d.get(key, 0)`", "`d.key(0)`", "`d[key, 0]`"]
+    answer: 1
+    explain: "`get` возвращает значение по умолчанию, если ключа нет."
+  - q: Что вернёт `len({1, 2, 2, 3, 3})`?
+    options: ["`5`", "`3`", "`2`", "Ошибка"]
+    answer: 1
+    explain: "Множество хранит только уникальные элементы."
+  - q: Чем отличается `[x for x in a if x > 0]` от `[x if x > 0 else 0 for x in a]`?
+    options: ["Ничем", "Первое фильтрует, второе заменяет", "Первое заменяет, второе фильтрует", "Второе сортирует"]
+    answer: 1
+    explain: "`if` в конце отбрасывает элементы, `if-else` в начале заменяет значение."
+  - q: Сколько пар выдаст `zip([1, 2, 3], "ab")`?
+    options: ["`3`", "`2`", "`0`", "Ошибка"]
+    answer: 1
+    explain: "`zip` обрезает по самому короткому."
+  - q: Что выведет код?
+    code: |
+      grid = [[0] * 2] * 2
+      grid[1][0] = 7
+      print(grid)
+    options: ["`[[0, 0], [7, 0]]`", "`[[7, 0], [7, 0]]`", "`[[7, 7], [0, 0]]`", "Ошибка"]
+    answer: 1
+    explain: "Обе строки это один и тот же список."
+  - q: "Что произойдёт: `d = {'a': 1}` и `for k in d: d['b'] = 2`?"
+    options: ["Добавится ключ b", "`RuntimeError`: словарь изменил размер во время обхода", "Бесконечный цикл", "Ничего"]
+    answer: 1
+    explain: "Нельзя добавлять и удалять ключи во время обхода."
+code:
+  - id: word-index
+    title: Индекс слов
+    difficulty: 2
+    prompt: |
+      Прочитай текст. Выведи каждое уникальное слово (в нижнем регистре) и номера позиций, где оно встречается (с 1), в порядке первого появления: `кот: 1 3`.
+    starter: ""
+    solution: |
+      index = {}
+      for i, w in enumerate(input().lower().split(), start=1):
+          index.setdefault(w, []).append(i)
+      for w, pos in index.items():
+          print(f"{w}: {' '.join(str(p) for p in pos)}")
+    hints: ["enumerate с start=1 даст номера.", "Словарь слово → список позиций.", "setdefault(w, []).append(i)"]
+    tests:
+      - name: пример
+        stdin: ["Кот пёс кот"]
+        output: "кот: 1 3\nпёс: 2"
+      - name: одно слово
+        hidden: true
+        stdin: ["a"]
+        output: "a: 1"
+    wrong:
+      - |
+        index = {}
+        for i, w in enumerate(input().lower().split()):
+            index.setdefault(w, []).append(i)
+        for w, pos in index.items():
+            print(f"{w}: {' '.join(str(p) for p in pos)}")
+  - id: missing-numbers
+    title: Пропущенные номера
+    difficulty: 2
+    prompt: |
+      Прочитай `n` и номера пришедших участников через пробел (от 1 до `n`, могут повторяться). Выведи по возрастанию номера тех, кто не пришёл, или `все на месте`.
+    starter: ""
+    solution: |
+      n = int(input())
+      came = {int(x) for x in input().split()}
+      missing = [i for i in range(1, n + 1) if i not in came]
+      print(" ".join(str(i) for i in missing) if missing else "все на месте")
+    hints: ["Множество пришедших.", "Перебери 1..n включительно.", "range(1, n + 1)"]
+    tests:
+      - name: пример
+        stdin: ["5", "1 3 3 5"]
+        output: "2 4"
+      - name: все
+        stdin: ["2", "2 1"]
+        output: "все на месте"
+      - name: никто
+        hidden: true
+        stdin: ["3", ""]
+        output: "1 2 3"
+    wrong:
+      - |
+        n = int(input())
+        came = {int(x) for x in input().split()}
+        missing = [i for i in range(1, n) if i not in came]
+        print(" ".join(str(i) for i in missing) if missing else "все на месте")
+  - id: top-spender
+    title: Лучший покупатель
+    difficulty: 3
+    prompt: |
+      Первая строка `n`, дальше `n` строк `клиент сумма`. Выведи клиента с наибольшей суммарной тратой и эту сумму. При равенстве выбери того, кто появился раньше. Если `n = 0`, выведи `нет покупок`.
+    starter: ""
+    solution: |
+      n = int(input())
+      totals = {}
+      for _ in range(n):
+          name, amount = input().split()
+          totals[name] = totals.get(name, 0) + int(amount)
+      if not totals:
+          print("нет покупок")
+      else:
+          best = max(totals, key=totals.get)
+          print(best, totals[best])
+    hints: ["Суммируй траты в словаре.", "Пустой случай до max.", "max(totals, key=totals.get)"]
+    tests:
+      - name: пример
+        stdin: ["4", "аня 100", "борис 250", "аня 200", "вика 50"]
+        output: "аня 300"
+      - name: пусто
+        stdin: ["0"]
+        output: "нет покупок"
+    wrong:
+      - |
+        n = int(input())
+        totals = {}
+        for _ in range(n):
+            name, amount = input().split()
+            totals[name] = int(amount)
+        if not totals:
+            print("нет покупок")
+        else:
+            best = max(totals, key=totals.get)
+            print(best, totals[best])
+bughunt: [bh-dedupe, bh-first-item]

@@ -1,0 +1,284 @@
+title: Кортежи и распаковка
+minutes: 80
+summary: tuple, неизменяемость, распаковка, *rest, zip, сравнение кортежей.
+topics: [tuple, unpacking, zip]
+
+tasks:
+  - id: parse-point
+    kind: code
+    title: Точка из строки
+    difficulty: 1
+    topics: [unpacking]
+    prompt: |
+      Прочитай координаты точки в виде `x,y` (целые) и выведи, в какой четверти она лежит: `1`, `2`, `3`, `4` или `ось`, если точка на оси.
+    starter: ""
+    solution: |
+      x, y = input().split(",")
+      x, y = int(x), int(y)
+      if x == 0 or y == 0:
+          print("ось")
+      elif x > 0 and y > 0:
+          print(1)
+      elif x < 0 and y > 0:
+          print(2)
+      elif x < 0:
+          print(3)
+      else:
+          print(4)
+    hints:
+      - "split(\",\") даст две строки, распакуй их сразу в x, y."
+      - "Не забудь превратить в int."
+      - "Проверь оси первыми."
+    tests:
+      - name: первая
+        stdin: ["3,5"]
+        output: "1"
+      - name: вторая
+        stdin: ["-1,2"]
+        output: "2"
+      - name: третья
+        stdin: ["-4,-4"]
+        output: "3"
+      - name: четвёртая
+        stdin: ["2,-7"]
+        output: "4"
+      - name: ось
+        hidden: true
+        stdin: ["0,5"]
+        output: "ось"
+    wrong:
+      - |
+        x, y = input().split(",")
+        x, y = int(x), int(y)
+        if x > 0 and y > 0:
+            print(1)
+        elif x < 0 and y > 0:
+            print(2)
+        elif x < 0 and y < 0:
+            print(3)
+        else:
+            print(4)
+
+  - id: min-max-pair
+    kind: code
+    title: Минимум и максимум парой
+    difficulty: 1
+    topics: [tuple]
+    prompt: |
+      Прочитай числа через пробел (хотя бы одно). Создай кортеж `result = (минимум, максимум)` и выведи его.
+    starter: ""
+    solution: |
+      nums = [int(x) for x in input().split()]
+      result = (min(nums), max(nums))
+      print(result)
+    hints:
+      - "Кортеж создаётся через запятую в скобках."
+      - "min и max работают со списком."
+      - "result = (min(nums), max(nums))"
+    tests:
+      - name: числа
+        stdin: ["4 -2 9"]
+        output: "(-2, 9)"
+      - name: одно
+        stdin: ["7"]
+        output: "(7, 7)"
+      - name: это кортеж
+        hidden: true
+        stdin: ["1 2"]
+        code: |
+          assert isinstance(result, tuple), "result должен быть кортежем"
+    wrong:
+      - |
+        nums = [int(x) for x in input().split()]
+        result = [min(nums), max(nums)]
+        print(result)
+
+  - id: leaderboard
+    kind: code
+    title: Таблица лидеров
+    difficulty: 2
+    topics: [tuple, sorted]
+    prompt: |
+      Первая строка `n`, дальше `n` строк вида `имя очки`. Выведи участников по убыванию очков, при равенстве по алфавиту, в формате `1. Вика 55`.
+    starter: ""
+    solution: |
+      n = int(input())
+      players = []
+      for _ in range(n):
+          name, score = input().split()
+          players.append((name, int(score)))
+      players.sort(key=lambda p: (-p[1], p[0]))
+      for i, (name, score) in enumerate(players, start=1):
+          print(f"{i}. {name} {score}")
+    hints:
+      - "Храни пары (имя, очки) с очками как int."
+      - "Ключ сортировки (-очки, имя): минус даёт убывание."
+      - "enumerate(players, start=1) и распаковка (name, score)."
+    tests:
+      - name: пример
+        stdin: ["3", "Борис 40", "Аня 40", "Вика 55"]
+        output: "1. Вика 55\n2. Аня 40\n3. Борис 40"
+      - name: очки числами
+        stdin: ["2", "Ян 9", "Ли 10"]
+        output: "1. Ли 10\n2. Ян 9"
+    wrong:
+      - |
+        n = int(input())
+        players = []
+        for _ in range(n):
+            name, score = input().split()
+            players.append((name, score))
+        players.sort(key=lambda p: (p[1], p[0]), reverse=True)
+        for i, (name, score) in enumerate(players, start=1):
+            print(f"{i}. {name} {score}")
+
+  - id: zip-check
+    kind: code
+    title: Ответы и ключ
+    difficulty: 2
+    topics: [zip]
+    prompt: |
+      Прочитай ключ ответов и ответы ученика (две строки букв через пробел). Если количество ответов не совпадает, выведи `ошибка длины`. Иначе выведи число совпадений.
+    starter: ""
+    solution: |
+      key = input().split()
+      answers = input().split()
+      if len(key) != len(answers):
+          print("ошибка длины")
+      else:
+          correct = 0
+          for k, a in zip(key, answers):
+              if k == a:
+                  correct += 1
+          print(correct)
+    hints:
+      - "zip обрежет по короткому списку, поэтому длину проверь заранее."
+      - "for k, a in zip(key, answers)"
+      - "Считай совпадения счётчиком."
+    tests:
+      - name: пример
+        stdin: ["a b c d", "a c c d"]
+        output: "3"
+      - name: разная длина
+        stdin: ["a b c", "a b"]
+        output: "ошибка длины"
+    wrong:
+      - |
+        key = input().split()
+        answers = input().split()
+        correct = 0
+        for k, a in zip(key, answers):
+            if k == a:
+                correct += 1
+        print(correct)
+
+  - id: predict-unpack
+    kind: predict
+    title: Звёздочка
+    difficulty: 2
+    topics: [unpacking]
+    code: |
+      a, *b, c = [1, 2, 3, 4, 5]
+      print(a, b, c)
+      x, y = "ок"
+      print(y, x)
+      t = (7)
+      print(t * 2, (7,) * 2)
+    output: |
+      1 [2, 3, 4] 5
+      к о
+      14 (7, 7)
+    explanation: |
+      `*b` забирает середину списком. Строку из двух символов тоже можно распаковать. `(7)` это число, `(7,)` кортеж, и умножение кортежа повторяет его.
+
+  - id: bug-zip-short
+    kind: findbug
+    inline: true
+    title: Потерянная зарплата
+    difficulty: 2
+    topics: [zip, edge-case]
+    prompt: |
+      Задание для ИИ: «прочитай имена сотрудников и их зарплаты (две строки через пробел), выведи сумму зарплат; если данных разное количество, выведи `данные не совпадают`». Для имён `Аня Борис` и зарплат `100 200 300` код выводит `300`. Найди строки.
+    code: |
+      names = input().split()
+      salaries = input().split()
+      total = 0
+      for name, s in zip(names, salaries):
+          total += int(s)
+      print(total)
+    bugLines: [4]
+    explanation: |
+      `zip` молча обрезает пары по самому короткому списку. Третья зарплата просто пропала, никакой ошибки. Проверку длины из условия ИИ не написал. Нужно сравнить `len(names)` и `len(salaries)` до цикла. С Python 3.10 можно `zip(names, salaries, strict=True)`: он падает при разной длине.
+    solution: |
+      names = input().split()
+      salaries = input().split()
+      if len(names) != len(salaries):
+          print("данные не совпадают")
+      else:
+          total = 0
+          for name, s in zip(names, salaries):
+              total += int(s)
+          print(total)
+    hints:
+      - "Сколько пар выдаёт zip для списков длины 2 и 3?"
+      - "Что задача требует при разной длине?"
+      - "Сравни длины до цикла."
+    tests:
+      - name: разная длина
+        stdin: ["Аня Борис", "100 200 300"]
+        output: "данные не совпадают"
+      - name: всё совпадает
+        stdin: ["Аня Борис", "100 200"]
+        output: "300"
+
+  - id: bug-unpack-count
+    kind: findbug
+    title: Лишнее поле
+    difficulty: 2
+    topics: [unpacking, ValueError]
+    prompt: |
+      Задание: «каждая строка лога имеет вид `время уровень сообщение`, где сообщение может состоять из нескольких слов. Выведи только сообщения уровня `ERROR`». Первая строка `n`. На строке `10:01 ERROR db is down` падает `ValueError: too many values to unpack (expected 3)`. Найди строку.
+    code: |
+      n = int(input())
+      for _ in range(n):
+          time, level, message = input().split()
+          if level == "ERROR":
+              print(message)
+    bugLines: [3]
+    explanation: |
+      `split()` режет и сообщение на слова, получается 5 частей вместо 3. Распаковка требует точного совпадения количества. Решение: `split(maxsplit=2)` режет не больше двух раз, и всё остальное остаётся в сообщении. Или `time, level, *words = ...` и потом `" ".join(words)`.
+    solution: |
+      n = int(input())
+      for _ in range(n):
+          time, level, message = input().split(maxsplit=2)
+          if level == "ERROR":
+              print(message)
+    hints:
+      - "На сколько частей split() разрежет строку с сообщением из трёх слов?"
+      - "Распаковка требует ровно столько частей, сколько переменных."
+      - "split(maxsplit=2)"
+    tests:
+      - name: пример
+        stdin: ["2", "10:00 INFO started", "10:01 ERROR db is down"]
+        output: "db is down"
+      - name: одно слово
+        stdin: ["1", "09:00 ERROR fail"]
+        output: "fail"
+
+quiz:
+  - q: Как создать кортеж из одного элемента 5?
+    options: ["(5)", "(5,)", "tuple(5)", "[5]"]
+    answer: 1
+    explain: Кортеж создаёт запятая. (5) это просто число.
+  - q: Что будет при a, b = (1, 2, 3)?
+    options: ["a=1, b=2", "a=1, b=(2, 3)", "ValueError", "a=(1, 2), b=3"]
+    answer: 2
+    explain: Количество переменных и элементов должно совпадать.
+  - q: Сколько пар выдаст zip([1, 2, 3], ["a"])?
+    options: ["3", "1", "0", "Ошибка"]
+    answer: 1
+    explain: zip останавливается на самом коротком.
+  - q: Что вернёт (2, 1) < (2, 3)?
+    options: ["True", "False", "Ошибка", "None"]
+    answer: 0
+    explain: Первые элементы равны, сравниваются вторые, 1 < 3.

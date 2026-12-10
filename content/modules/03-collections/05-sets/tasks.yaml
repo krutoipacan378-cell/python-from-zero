@@ -1,0 +1,235 @@
+title: Множества
+minutes: 80
+summary: set, уникальность, быстрый in, объединение и пересечение, уникальные с сохранением порядка.
+topics: [set, uniqueness, set-operations]
+
+tasks:
+  - id: unique-count
+    kind: code
+    title: Сколько уникальных
+    difficulty: 1
+    topics: [set]
+    prompt: |
+      Прочитай слова через пробел и выведи количество различных слов без учёта регистра.
+    starter: ""
+    solution: |
+      print(len(set(input().lower().split())))
+    hints:
+      - "set оставит только уникальные."
+      - "Регистр убери через lower() до split."
+      - "len(set(...))"
+    tests:
+      - name: повторы
+        stdin: ["Кот кот пёс КОТ ёж"]
+        output: "3"
+      - name: пусто
+        stdin: [""]
+        output: "0"
+    wrong:
+      - |
+        print(len(set(input().split())))
+
+  - id: common-friends
+    kind: code
+    title: Общие друзья
+    difficulty: 1
+    topics: [set-operations]
+    prompt: |
+      Прочитай друзей Ани и друзей Бориса (две строки имён через пробел). Выведи общих друзей по алфавиту через пробел или `нет общих`.
+    starter: ""
+    solution: |
+      a = set(input().split())
+      b = set(input().split())
+      common = sorted(a & b)
+      print(" ".join(common) if common else "нет общих")
+    hints:
+      - "Пересечение множеств: a & b."
+      - "sorted вернёт список по алфавиту."
+      - "Пустой список ложен в условии."
+    tests:
+      - name: есть
+        stdin: ["Вика Глеб Даша", "Даша Ева Вика"]
+        output: "Вика Даша"
+      - name: нет
+        stdin: ["Ян", "Ли"]
+        output: "нет общих"
+    wrong:
+      - |
+        a = set(input().split())
+        b = set(input().split())
+        print(" ".join(sorted(a | b)))
+
+  - id: first-repeat
+    kind: code
+    title: Первый повтор
+    difficulty: 2
+    topics: [set, in]
+    prompt: |
+      Прочитай числа через пробел и выведи первое число, которое встречается **второй раз** (по порядку чтения). Если повторов нет, выведи `нет`.
+
+      Для `3 1 4 1 3` ответ `1`: на четвёртой позиции встречается повтор единицы раньше, чем повтор тройки.
+    starter: ""
+    solution: |
+      seen = set()
+      answer = "нет"
+      for x in input().split():
+          if x in seen:
+              answer = x
+              break
+          seen.add(x)
+      print(answer)
+    hints:
+      - "Храни увиденные числа во множестве."
+      - "Перед добавлением проверь, нет ли числа уже во множестве."
+      - "Нашёл повтор: запомни и break."
+    tests:
+      - name: пример
+        stdin: ["3 1 4 1 3"]
+        output: "1"
+      - name: нет
+        stdin: ["1 2 3"]
+        output: "нет"
+      - name: сразу
+        hidden: true
+        stdin: ["7 7"]
+        output: "7"
+    wrong:
+      - |
+        nums = input().split()
+        answer = "нет"
+        for x in nums:
+            if nums.count(x) > 1:
+                answer = x
+                break
+        print(answer)
+
+  - id: schema-diff
+    kind: code
+    title: Что изменилось в полях
+    difficulty: 2
+    topics: [set-operations]
+    prompt: |
+      Прочитай поля старой и новой версии API (две строки через пробел). Выведи две строки: `удалены: ...` и `добавлены: ...`, поля по алфавиту через запятую с пробелом, или `-`, если ничего.
+    starter: ""
+    solution: |
+      old = set(input().split())
+      new = set(input().split())
+      removed = sorted(old - new)
+      added = sorted(new - old)
+      print("удалены:", ", ".join(removed) if removed else "-")
+      print("добавлены:", ", ".join(added) if added else "-")
+    hints:
+      - "Удалённые: есть в старой, нет в новой. old - new."
+      - "Добавленные: new - old."
+      - "sorted и join с \", \"."
+    tests:
+      - name: пример
+        stdin: ["id name email age", "id name phone"]
+        output: "удалены: age, email\nдобавлены: phone"
+      - name: без изменений
+        stdin: ["id", "id"]
+        output: "удалены: -\nдобавлены: -"
+    wrong:
+      - |
+        old = set(input().split())
+        new = set(input().split())
+        print("удалены:", ", ".join(sorted(new - old)) or "-")
+        print("добавлены:", ", ".join(sorted(old - new)) or "-")
+
+  - id: predict-set
+    kind: predict
+    title: Операции
+    difficulty: 2
+    topics: [set-operations]
+    code: |
+      a = {1, 2, 3}
+      b = {3, 4}
+      print(sorted(a | b), sorted(a - b), a & b)
+      print(len({1, 1, 1}), type({}).__name__)
+    output: |
+      [1, 2, 3, 4] [1, 2] {3}
+      1 dict
+    explanation: |
+      Объединение, разность и пересечение. Повторы схлопываются. `{}` это словарь, не множество.
+
+  - id: bug-set-order
+    kind: findbug
+    inline: true
+    title: Порядок пропал
+    difficulty: 2
+    topics: [set, order]
+    prompt: |
+      Задание для ИИ: «прочитай историю посещённых страниц через пробел и выведи страницы без повторов **в порядке первого посещения**». Для `home docs home api` иногда выводится `api docs home`. Найди строку.
+    code: |
+      pages = input().split()
+      unique = list(set(pages))
+      print(" ".join(unique))
+    bugLines: [2]
+    explanation: |
+      `set` не хранит порядок. Повторы убраны, но порядок произвольный и может меняться между запусками. Это требование задачи, которое ИИ проигнорировал. Решение с сохранением порядка: `list(dict.fromkeys(pages))` или цикл с множеством `seen`.
+    solution: |
+      pages = input().split()
+      unique = list(dict.fromkeys(pages))
+      print(" ".join(unique))
+    hints:
+      - "Сохраняет ли set порядок элементов?"
+      - "Какая структура уникальна и при этом хранит порядок?"
+      - "list(dict.fromkeys(pages))"
+    tests:
+      - name: пример
+        stdin: ["home docs home api"]
+        output: "home docs api"
+      - name: обратный алфавит
+        stdin: ["z y x z"]
+        output: "z y x"
+      - name: много
+        stdin: ["e d c b a e d"]
+        output: "e d c b a"
+
+  - id: bug-empty-set
+    kind: findbug
+    title: Пустое множество
+    difficulty: 1
+    topics: [set]
+    prompt: |
+      Задание: «прочитай слова и выведи количество уникальных». Падает: `AttributeError: 'dict' object has no attribute 'add'`. Найди строку.
+    code: |
+      seen = {}
+      for w in input().split():
+          seen.add(w)
+      print(len(seen))
+    bugLines: [1]
+    alsoOk: [3]
+    explanation: |
+      `{}` создаёт пустой словарь, а не множество. У словаря нет метода `add`. Упало на строке 3, а причина в строке 1. Пустое множество: `set()`.
+    solution: |
+      seen = set()
+      for w in input().split():
+          seen.add(w)
+      print(len(seen))
+    hints:
+      - "Какой тип у {}?"
+      - "Где создаётся seen?"
+      - "seen = set()"
+    tests:
+      - name: повторы
+        stdin: ["a b a"]
+        output: "2"
+
+quiz:
+  - q: Как создать пустое множество?
+    options: ["{}", "set()", "[]", "()"]
+    answer: 1
+    explain: "{} это пустой словарь."
+  - q: Почему x in set быстрее, чем x in list?
+    options: ["Множество меньше", "Множество находит элемент сразу, список перебирает все", "Это не так", "Множество отсортировано"]
+    answer: 1
+    explain: Множество устроено как хеш-таблица, подробнее в модуле про алгоритмы.
+  - q: Что вернёт {1, 2} & {2, 3}?
+    options: ["{1, 2, 3}", "{2}", "{1, 3}", "{}"]
+    answer: 1
+    explain: Пересечение содержит общие элементы.
+  - q: Что произойдёт при {[1, 2]}?
+    options: ["Множество со списком", "TypeError: unhashable type", "{1, 2}", "Пустое множество"]
+    answer: 1
+    explain: Элементы множества должны быть неизменяемыми.

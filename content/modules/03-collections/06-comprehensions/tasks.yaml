@@ -1,0 +1,247 @@
+title: Включения (comprehensions)
+minutes: 90
+summary: Списковые, словарные и множественные включения, фильтр против замены, any/all.
+topics: [comprehension, any, all]
+
+tasks:
+  - id: lengths
+    kind: code
+    title: Длины слов
+    difficulty: 1
+    topics: [comprehension]
+    prompt: |
+      Прочитай слова через пробел. Одной строкой-включением создай список `lengths` с длинами слов и выведи его.
+    starter: ""
+    solution: |
+      lengths = [len(w) for w in input().split()]
+      print(lengths)
+    hints:
+      - "[выражение for w in слова]"
+      - "Выражение здесь len(w)."
+      - "lengths = [len(w) for w in input().split()]"
+    tests:
+      - name: пример
+        stdin: ["кот слон ёж"]
+        output: "[3, 4, 2]"
+      - name: включение
+        hidden: true
+        stdin: ["a"]
+        code: |
+          assert " for " in SOURCE and "append" not in SOURCE, "Используй включение, а не append"
+    wrong:
+      - |
+        print([w for w in input().split()])
+
+  - id: clean-numbers
+    kind: code
+    title: Числа из мусора
+    difficulty: 2
+    topics: [comprehension, filter]
+    prompt: |
+      Прочитай строку, где через пробел идут числа и мусор (`12 abc 7 -3 x1`). Выведи список целых чисел (неотрицательных и отрицательных), которые там есть, в порядке появления. Числом считается слово, которое после удаления одного ведущего `-` состоит из цифр.
+    starter: ""
+    solution: |
+      parts = input().split()
+      nums = [int(p) for p in parts if p.isdigit() or (p.startswith("-") and p[1:].isdigit())]
+      print(nums)
+    hints:
+      - "Фильтр через if в конце включения."
+      - "Слово подходит, если p.isdigit() или оно начинается с минуса и остаток p[1:] из цифр."
+      - "Можно сначала написать обычным циклом, потом сжать."
+    tests:
+      - name: пример
+        stdin: ["12 abc 7 -3 x1"]
+        output: "[12, 7, -3]"
+      - name: странные минусы
+        stdin: ["--5 5- - 4"]
+        output: "[4]"
+      - name: пусто
+        hidden: true
+        stdin: [""]
+        output: "[]"
+    wrong:
+      - |
+        print([int(p) for p in input().split() if p.isdigit()])
+
+  - id: price-map
+    kind: code
+    title: Словарь цен со скидкой
+    difficulty: 2
+    topics: [dict-comprehension]
+    prompt: |
+      Первая строка `n`, дальше `n` строк `товар цена`. Выведи словарь, где цены уменьшены на 10% и округлены до целого через `round`, но только для товаров дороже 100. Товары по 100 и дешевле в словарь не попадают.
+    starter: ""
+    solution: |
+      n = int(input())
+      prices = {}
+      for _ in range(n):
+          name, price = input().split()
+          prices[name] = int(price)
+      print({k: round(v * 0.9) for k, v in prices.items() if v > 100})
+    hints:
+      - "Сначала собери обычный словарь цен."
+      - "{k: ... for k, v in prices.items() if ...}"
+      - "round(v * 0.9)"
+    tests:
+      - name: пример
+        stdin: ["3", "кофе 180", "чай 90", "торт 450"]
+        output: "{'кофе': 162, 'торт': 405}"
+      - name: граница 100
+        stdin: ["1", "вода 100"]
+        output: "{}"
+    wrong:
+      - |
+        n = int(input())
+        prices = {}
+        for _ in range(n):
+            name, price = input().split()
+            prices[name] = int(price)
+        print({k: round(v * 0.9) if v > 100 else v for k, v in prices.items()})
+
+  - id: all-passed
+    kind: code
+    title: Все ли тесты прошли
+    difficulty: 2
+    topics: [any, all]
+    prompt: |
+      Прочитай результаты тестов через пробел (`ok` или `fail`). Выведи:
+      - `всё зелёное`, если все `ok`;
+      - `есть падения: N`, если есть хотя бы один `fail`;
+      - `тестов нет`, если строка пустая.
+
+      Важно: `all` для пустого списка даёт `True`.
+    starter: ""
+    solution: |
+      results = input().split()
+      if not results:
+          print("тестов нет")
+      elif all(r == "ok" for r in results):
+          print("всё зелёное")
+      else:
+          print(f"есть падения: {sum(1 for r in results if r == 'fail')}")
+    hints:
+      - "Проверь пустоту первой."
+      - "all(r == \"ok\" for r in results)"
+      - "Количество падений: sum(1 for r in results if r == \"fail\") или results.count(\"fail\")."
+    tests:
+      - name: все ok
+        stdin: ["ok ok ok"]
+        output: "всё зелёное"
+      - name: падения
+        stdin: ["ok fail ok fail"]
+        output: "есть падения: 2"
+      - name: пусто
+        stdin: [""]
+        output: "тестов нет"
+    wrong:
+      - |
+        results = input().split()
+        if all(r == "ok" for r in results):
+            print("всё зелёное")
+        else:
+            print(f"есть падения: {results.count('fail')}")
+
+  - id: predict-comp
+    kind: predict
+    title: Фильтр или замена
+    difficulty: 2
+    topics: [comprehension]
+    code: |
+      nums = [1, -2, 3, -4]
+      print([n for n in nums if n > 0])
+      print([n if n > 0 else 0 for n in nums])
+      print({n % 2 for n in nums})
+      print(all([]), any([]))
+    output: |
+      [1, 3]
+      [1, 0, 3, 0]
+      {0, 1}
+      True False
+    explanation: |
+      Фильтр выбрасывает отрицательные, замена оставляет длину. Остатки от деления на 2 у отрицательных в Python тоже 0 и 1. `all([])` истинно, `any([])` ложно.
+
+  - id: bug-filter-vs-map
+    kind: findbug
+    inline: true
+    title: Фильтр вместо замены
+    difficulty: 2
+    topics: [comprehension]
+    prompt: |
+      Задание для ИИ: «прочитай температуры через пробел; отрицательные показания датчика ошибочны, замени их на 0, количество значений должно остаться прежним; выведи список». Для `5 -3 7` код выводит `[5, 7]`. Найди строку.
+    code: |
+      temps = [int(x) for x in input().split()]
+      fixed = [t for t in temps if t >= 0]
+      print(fixed)
+    bugLines: [2]
+    explanation: |
+      `if` в конце включения это **фильтр**: отрицательные выброшены, и список стал короче. Нужна **замена** через условное выражение в начале: `[t if t >= 0 else 0 for t in temps]`. Если данные потом сопоставляются по позициям (часы измерений), такой баг сдвигает всё.
+    solution: |
+      temps = [int(x) for x in input().split()]
+      fixed = [t if t >= 0 else 0 for t in temps]
+      print(fixed)
+    hints:
+      - "Сохраняется ли длина списка?"
+      - "Чем if в конце отличается от if ... else в начале?"
+      - "[t if t >= 0 else 0 for t in temps]"
+    tests:
+      - name: пример
+        stdin: ["5 -3 7"]
+        output: "[5, 0, 7]"
+      - name: все положительные
+        stdin: ["1 2"]
+        output: "[1, 2]"
+
+  - id: bug-all-empty
+    kind: findbug
+    title: Пустой отчёт зелёный
+    difficulty: 3
+    topics: [all, edge-case]
+    prompt: |
+      Задание: «прочитай статусы сервисов через пробел; выведи `деплой разрешён`, только если есть хотя бы один сервис и все в статусе `up`, иначе `стоп`». На пустом вводе (мониторинг не ответил) код разрешает деплой. Найди строку.
+    code: |
+      statuses = input().split()
+      if all(s == "up" for s in statuses):
+          print("деплой разрешён")
+      else:
+          print("стоп")
+    bugLines: [2]
+    explanation: |
+      `all` для пустого набора возвращает `True`: «все из нуля элементов подходят». Пустой ответ мониторинга превратился в зелёный свет. Требование «хотя бы один сервис» не проверено. Нужно `statuses and all(...)`.
+    solution: |
+      statuses = input().split()
+      if statuses and all(s == "up" for s in statuses):
+          print("деплой разрешён")
+      else:
+          print("стоп")
+    hints:
+      - "Что возвращает all([])?"
+      - "Где проверяется «хотя бы один»?"
+      - "if statuses and all(...)"
+    tests:
+      - name: все up
+        stdin: ["up up"]
+        output: "деплой разрешён"
+      - name: один down
+        stdin: ["up down"]
+        output: "стоп"
+      - name: пусто
+        stdin: [""]
+        output: "стоп"
+
+quiz:
+  - q: Что создаст [x * 2 for x in range(3)]?
+    options: ["[0, 2, 4]", "[2, 4, 6]", "[0, 1, 2]", "6"]
+    answer: 0
+    explain: range(3) даёт 0, 1, 2, каждое умножается на 2.
+  - q: Чем [x for x in a if x > 0] отличается от [x if x > 0 else 0 for x in a]?
+    options: ["Ничем", "Первое фильтрует, второе заменяет и сохраняет длину", "Второе фильтрует", "Первое сортирует"]
+    answer: 1
+    explain: if в конце это фильтр, if-else в начале это замена.
+  - q: Что вернёт all([])?
+    options: ["False", "True", "None", "Ошибка"]
+    answer: 1
+    explain: Пустой набор удовлетворяет любому «все», поэтому True.
+  - q: "Как создать словарь {слово: длина} для списка words?"
+    options: ["[w: len(w) for w in words]", "{w: len(w) for w in words}", "{len(w) for w in words}", "dict(len(w))"]
+    answer: 1
+    explain: "Фигурные скобки и пара ключ: значение."
