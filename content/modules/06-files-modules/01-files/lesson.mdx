@@ -1,0 +1,107 @@
+До сих пор данные жили только пока работает программа. Файлы позволяют их сохранить и прочитать потом: логи, настройки, выгрузки, результаты. На хакатоне почти любой проект что-то читает с диска: датасет, промпты, конфиг.
+
+Здесь, в браузере, у Python своя маленькая виртуальная файловая система. Каждый запуск начинается в пустой папке, а в задачах нужные файлы уже лежат рядом с программой. Код работает так же, как на компьютере.
+
+## Запись и чтение
+
+```python run
+with open("notes.txt", "w", encoding="utf-8") as f:
+    f.write("первая строка\n")
+    f.write("вторая строка\n")
+
+with open("notes.txt", encoding="utf-8") as f:
+    text = f.read()
+print(repr(text))
+```
+
+- `open(путь, режим, encoding=...)` открывает файл.
+- Режим `"w"` (write) создаёт файл или **стирает** существующий. `"r"` (read) это режим по умолчанию. `"a"` (append) дописывает в конец.
+- `write` не добавляет перевод строки сам, `\n` пишешь ты.
+- `encoding="utf-8"` пиши всегда. Без него на Windows русский текст может прочитаться кракозябрами или упасть с `UnicodeDecodeError`.
+
+## with: файл закроется сам
+
+`with open(...) as f:` гарантирует, что файл закроется после блока, даже если внутри случилась ошибка. Как дверь с доводчиком. Без `with` нужно помнить про `f.close()`, а при исключении до него дело не дойдёт: данные могут не записаться на диск.
+
+## Чтение по строкам
+
+```python run
+with open("todo.txt", "w", encoding="utf-8") as f:
+    f.write("купить молоко\n\nпозвонить маме\n")
+
+with open("todo.txt", encoding="utf-8") as f:
+    for line in f:
+        print(repr(line))
+
+with open("todo.txt", encoding="utf-8") as f:
+    tasks = [line.strip() for line in f if line.strip()]
+print(tasks)
+```
+
+При обходе файла каждая строка приходит **с `\n` на конце**. Почти всегда нужен `strip()`. Пустые строки удобно отфильтровать в том же включении.
+
+Другие способы: `f.read()` весь текст одной строкой, `f.read().splitlines()` список строк без `\n`.
+
+## Дописывание
+
+```python run
+for event in ["старт", "запрос", "стоп"]:
+    with open("log.txt", "a", encoding="utf-8") as f:
+        f.write(event + "\n")
+
+with open("log.txt", encoding="utf-8") as f:
+    print(f.read())
+```
+
+<Note tone="warn">
+Перепутать `"w"` и `"a"` значит потерять данные: `"w"` молча очищает файл при открытии, ещё до первой записи. Это один из самых болезненных багов, потому что его не отменишь.
+</Note>
+
+## pathlib: пути как объекты
+
+Современный способ работы с путями это модуль `pathlib`:
+
+```python run
+from pathlib import Path
+
+folder = Path("data")
+folder.mkdir(exist_ok=True)
+report = folder / "report.txt"
+report.write_text("итог: 42\n", encoding="utf-8")
+
+print(report.exists(), report.name, report.suffix)
+print(report.read_text(encoding="utf-8"))
+print([p.name for p in folder.iterdir()])
+```
+
+- `Path("data") / "report.txt"` склеивает путь правильно на любой ОС (на Windows разделитель `\`, на Linux и Mac `/`).
+- `read_text` и `write_text` открывают и закрывают файл за тебя.
+- `exists()`, `name`, `suffix`, `iterdir()`, `glob("*.txt")` для проверки и поиска файлов.
+
+## Ошибки при работе с файлами
+
+```python run error
+with open("нет_такого.txt", encoding="utf-8") as f:
+    print(f.read())
+```
+
+`FileNotFoundError` значит, что файла нет **по этому пути относительно текущей папки**. Самая частая причина на компьютере: программу запустили из другой папки, и относительный путь смотрит не туда. Проверить можно через `print(Path.cwd())` и `print(Path("файл").resolve())`.
+
+<Note tone="ai">
+Что проверять в коде от ИИ, который работает с файлами:
+- есть ли `encoding="utf-8"`;
+- `with` вместо `open` без закрытия;
+- `"w"` там, где нужно `"a"`;
+- пути: абсолютные пути с чужого компьютера (`/Users/john/data.csv`, `C:\Users\...`) не будут работать у тебя;
+- `strip()` при чтении строк.
+</Note>
+
+<AiBug task="bug-newline-compare" />
+
+## Итог
+
+- `with open(путь, режим, encoding="utf-8") as f:` открывает и закрывает файл.
+- `"r"` читать, `"w"` перезаписать, `"a"` дописать.
+- Строки файла приходят с `\n`, используй `strip()`.
+- `pathlib.Path` для путей: `/`, `read_text`, `write_text`, `exists`.
+- `FileNotFoundError` обычно значит неверный относительный путь.

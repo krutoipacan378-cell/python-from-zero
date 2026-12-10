@@ -12,7 +12,7 @@ import { useVisualizer } from "./store";
 
 /** Global "step through" dialog, opened via useVisualizer().show(code). */
 export function VisualizerDialog() {
-  const { open, code, stdin, nonce, close } = useVisualizer();
+  const { open, code, stdin, files, nonce, close } = useVisualizer();
   const [input, setInput] = useState("");
   const [result, setResult] = useState<TraceResult | null>(null);
   const [loading, setLoading] = useState(false);
@@ -24,7 +24,7 @@ export function VisualizerDialog() {
       setLoading(true);
       setResult(null);
       try {
-        const r = await python.trace(code, stdinLines, "visualizer");
+        const r = await python.trace(code, stdinLines, "visualizer", files);
         setResult(r);
       } catch (e) {
         setResult({
@@ -37,7 +37,7 @@ export function VisualizerDialog() {
         setLoading(false);
       }
     },
-    [code],
+    [code, files],
   );
 
   useEffect(() => {

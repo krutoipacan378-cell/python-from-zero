@@ -1,0 +1,32 @@
+title: Сумма из файла
+difficulty: 1
+after: 06-files-modules
+task: |
+  В `expenses.txt` по одной трате на строку (целое число), в конце файла может быть пустая строка. Выведи сумму трат.
+code: |
+  total = 0
+  with open("expenses.txt", encoding="utf-8") as f:
+      for line in f:
+          total += int(line)
+  print(total)
+bugs:
+  - lines: [4]
+    category: edge-case
+    explanation: |
+      Пустая строка (`"\n"`) даёт `int("\n")`, а это `ValueError`. `int` прощает перевод строки вокруг числа, но не пустоту. Нужно пропускать пустые строки: `if line.strip(): total += int(line)`.
+fixed: |
+  total = 0
+  with open("expenses.txt", encoding="utf-8") as f:
+      for line in f:
+          if line.strip():
+              total += int(line)
+  print(total)
+tests:
+  - name: обычный
+    files:
+      expenses.txt: "100\n250\n"
+    output: "350"
+  - name: пустые строки
+    files:
+      expenses.txt: "100\n\n250\n\n"
+    output: "350"

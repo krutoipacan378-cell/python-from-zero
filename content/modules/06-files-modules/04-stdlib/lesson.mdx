@@ -1,0 +1,112 @@
+Стандартная библиотека это сотни модулей, которые идут вместе с Python. Половина «самописных» функций в коде от ИИ и новичков уже есть в ней, причём отлаженная. Знать хотя бы основные модули значит писать меньше кода и замечать, где ИИ изобретает велосипед с багом.
+
+## collections.Counter: подсчёт
+
+```python run
+from collections import Counter
+
+words = "кот пёс кот ёж кот пёс".split()
+c = Counter(words)
+print(c)
+print(c["кот"], c["слон"])
+print(c.most_common(2))
+```
+
+`Counter` это словарь-счётчик. Для отсутствующего ключа он возвращает 0, а не `KeyError`. `most_common(n)` даёт n самых частых. Всё, что мы писали вручную через `get(w, 0) + 1`, делается одной строкой.
+
+## collections.defaultdict: группировка
+
+```python run
+from collections import defaultdict
+
+people = [("Аня", "Казань"), ("Борис", "Москва"), ("Вика", "Казань")]
+by_city = defaultdict(list)
+for name, city in people:
+    by_city[city].append(name)
+print(dict(by_city))
+```
+
+`defaultdict(list)` сам создаёт пустой список при первом обращении к новому ключу. Замена `setdefault(city, []).append(...)`.
+
+<Note tone="warn">
+У `defaultdict` есть побочный эффект: даже **чтение** отсутствующего ключа его создаёт. `if by_city["Сочи"]:` добавит `"Сочи": []` в словарь. Для проверки используй `in`.
+</Note>
+
+## datetime: даты и время
+
+```python run
+from datetime import date, datetime, timedelta
+
+d = date(2026, 3, 8)
+print(d, d.weekday(), d.strftime("%d.%m.%Y"))
+
+deadline = datetime(2026, 5, 20, 18, 0)
+start = datetime(2026, 5, 18, 9, 30)
+left = deadline - start
+print(left, left.total_seconds() / 3600, "часов")
+print(start + timedelta(days=1, hours=2))
+
+parsed = datetime.strptime("2026-05-18 09:30", "%Y-%m-%d %H:%M")
+print(parsed == start)
+```
+
+- `date` дата, `datetime` дата и время, `timedelta` промежуток.
+- Разность дат это `timedelta`, к дате можно прибавлять `timedelta`.
+- `strftime` форматирует дату в строку, `strptime` разбирает строку в дату (p = parse).
+- `weekday()`: понедельник это 0.
+
+Даты в формате `ГГГГ-ММ-ДД` можно сравнивать даже как строки, а вот `ДД.ММ.ГГГГ` нельзя: `"09.01.2026" < "10.12.2025"`. Безопаснее всегда разбирать в `date`.
+
+## os.environ: переменные окружения
+
+API-ключи и пароли **не пишут в код**. Их кладут в переменные окружения и читают так:
+
+```python run
+import os
+
+os.environ["APP_MODE"] = "dev"   # обычно задаётся снаружи, не в коде
+mode = os.environ.get("APP_MODE", "prod")
+key = os.environ.get("OPENAI_API_KEY")
+print(mode, key is None)
+if key is None:
+    print("ключ не задан: экспорт OPENAI_API_KEY=... перед запуском")
+```
+
+<Note tone="ai">
+ИИ регулярно вставляет ключи прямо в код (`API_KEY = "sk-..."`) «для примера». Такой код, залитый на GitHub, означает утёкший ключ: боты сканируют репозитории за минуты. Ключи только через `os.environ` или файл `.env`, который добавлен в `.gitignore`. Подробнее в модуле «Ревью кода от ИИ».
+</Note>
+
+## Ещё полезное
+
+```python run
+import math, statistics, itertools, string
+
+print(math.ceil(7 / 2), math.isclose(0.1 + 0.2, 0.3))
+print(statistics.mean([2, 4, 9]), statistics.median([2, 4, 9]))
+print(list(itertools.combinations("abc", 2)))
+print(string.ascii_lowercase[:5], string.digits)
+```
+
+| Модуль | Для чего |
+|---|---|
+| `math` | округления вверх/вниз, корни, `isclose` для дробных |
+| `statistics` | среднее, медиана, мода |
+| `itertools` | комбинации, перестановки, группировки |
+| `string` | наборы символов: буквы, цифры |
+| `re` | регулярные выражения для поиска по шаблону |
+| `time` | паузы (`time.sleep`) и замер времени |
+| `uuid`, `secrets` | уникальные id и криптостойкие токены |
+
+<AiBug task="bug-date-string-compare" />
+
+## Как найти нужный модуль
+
+Перед тем как писать функцию для «очевидной» задачи (подсчёт, даты, перестановки, среднее), спроси себя: наверняка это уже есть? Поищи «python stdlib ...» или спроси Claude «есть ли в стандартной библиотеке функция для...», а затем **проверь в документации docs.python.org**, что она действительно существует.
+
+## Итог
+
+- `Counter` для подсчёта, `defaultdict` для группировки.
+- `datetime`: `date`, `datetime`, `timedelta`, `strftime`/`strptime`.
+- Секреты читай из `os.environ`, никогда не пиши в код.
+- `math`, `statistics`, `itertools`, `string` закрывают много типовых задач.
+- Перед велосипедом проверь стандартную библиотеку.

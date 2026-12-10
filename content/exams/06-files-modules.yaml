@@ -1,0 +1,183 @@
+title: Файлы и модули
+minutes: 50
+pass: 70
+theory:
+  - q: "Что делает `open(\"data.txt\", \"w\")`, если файл уже есть?"
+    options: ["Дописывает в конец", "Стирает содержимое", "Бросает ошибку", "Открывает для чтения"]
+    answer: 1
+    explain: "Для дописывания нужен режим `\"a\"`."
+  - q: Что выведет код, если в файле строки `a` и `b`?
+    code: |
+      with open("f.txt", encoding="utf-8") as f:
+          print(list(f))
+    options: ["`['a', 'b']`", "`['a\\n', 'b\\n']`", "`'a\\nb\\n'`", "Ошибка"]
+    answer: 1
+    explain: "Строки файла приходят с переводом строки."
+  - q: Чем `json.loads` отличается от `json.load`?
+    options: ["Ничем", "`loads` разбирает строку, `load` читает из файла", "`load` разбирает строку", "`loads` записывает"]
+    answer: 1
+    explain: "s значит string."
+  - q: "Какой тип у `row[\"price\"]` из `csv.DictReader`?"
+    options: ["`int`", "`str`", "`float`", "Как в файле"]
+    answer: 1
+    explain: "CSV не хранит типы."
+  - q: Зачем `if __name__ == "__main__":`?
+    options: ["Для скорости", "Чтобы код не выполнялся при импорте модуля", "Так задают имя модуля", "Чтобы импортировать main"]
+    answer: 1
+    explain: "При импорте `__name__` равен имени модуля."
+  - q: "Что значит `ImportError: cannot import name 'read_json' from 'json'`?"
+    options: ["json не установлен", "Модуль json есть, функции read_json в нём нет", "Нет файла", "Ошибка кодировки"]
+    answer: 1
+    explain: "Типичная выдуманная ИИ функция."
+  - q: Где хранить API-ключ?
+    options: ["В коде", "В переменной окружения или в .env вне git", "В комментарии", "В имени файла"]
+    answer: 1
+    explain: "Ключ в коде утекает вместе с репозиторием."
+  - q: Что выведет код?
+    code: |
+      import json
+      print(json.loads(json.dumps({1: "a"})))
+    options: ["`{1: 'a'}`", "`{'1': 'a'}`", "`[1, 'a']`", "Ошибка"]
+    answer: 1
+    explain: "Ключи JSON всегда строки."
+code:
+  - id: inventory-report
+    title: Отчёт по складу
+    difficulty: 2
+    prompt: |
+      В `stock.csv` столбцы `item,qty,min_qty`. Запиши в `order.json` список названий товаров, у которых `qty < min_qty`, в порядке файла (JSON с `ensure_ascii=False`). Выведи `к заказу: N`.
+    starter: |
+      import csv, json
+    solution: |
+      import csv, json
+
+      low = []
+      with open("stock.csv", encoding="utf-8", newline="") as f:
+          for row in csv.DictReader(f):
+              if int(row["qty"]) < int(row["min_qty"]):
+                  low.append(row["item"])
+      with open("order.json", "w", encoding="utf-8") as f:
+          json.dump(low, f, ensure_ascii=False)
+      print(f"к заказу: {len(low)}")
+    hints: ["csv.DictReader и int для чисел.", "Сравнивай числа, не строки.", "json.dump(low, f, ensure_ascii=False)"]
+    tests:
+      - name: склад
+        files:
+          stock.csv: "item,qty,min_qty\nмолоко,3,10\nхлеб,20,5\nсыр,9,10\n"
+        output: "к заказу: 2"
+      - name: order.json
+        files:
+          stock.csv: "item,qty,min_qty\nмолоко,3,10\nхлеб,20,5\nсыр,9,10\n"
+        code: |
+          with open("order.json", encoding="utf-8") as f:
+              expect_eq(json.load(f), ["молоко", "сыр"], "order.json")
+    wrong:
+      - |
+        import csv, json
+
+        low = []
+        with open("stock.csv", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                if row["qty"] < row["min_qty"]:
+                    low.append(row["item"])
+        with open("order.json", "w", encoding="utf-8") as f:
+            json.dump(low, f, ensure_ascii=False)
+        print(f"к заказу: {len(low)}")
+  - id: notes-app
+    title: Заметки в JSON
+    difficulty: 3
+    prompt: |
+      Напиши `add_note(path, text)`: читает список заметок из JSON-файла (если файла нет, пустой список), добавляет `{"id": N, "text": text}`, где `N` на единицу больше максимального id (или 1 для пустого списка), сохраняет и возвращает новый id. Пустой или пробельный текст: `ValueError`.
+    starter: |
+      import json
+
+      def add_note(path, text):
+          pass
+    solution: |
+      import json
+
+      def add_note(path, text):
+          if not text.strip():
+              raise ValueError("пустая заметка")
+          try:
+              with open(path, encoding="utf-8") as f:
+                  notes = json.load(f)
+          except FileNotFoundError:
+              notes = []
+          new_id = max((n["id"] for n in notes), default=0) + 1
+          notes.append({"id": new_id, "text": text.strip()})
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(notes, f, ensure_ascii=False)
+          return new_id
+    hints: ["FileNotFoundError даёт пустой список.", "max(..., default=0) + 1", "Проверь пустой текст до чтения файла."]
+    tests:
+      - name: с нуля
+        code: |
+          expect_eq(add_note("n.json", "купить хлеб"), 1, "первый id")
+          expect_eq(add_note("n.json", "позвонить"), 2, "второй id")
+          with open("n.json", encoding="utf-8") as f:
+              expect_eq(json.load(f), [{"id": 1, "text": "купить хлеб"}, {"id": 2, "text": "позвонить"}], "файл")
+      - name: после удалений
+        files:
+          old.json: '[{"id": 7, "text": "a"}, {"id": 3, "text": "b"}]'
+        code: |
+          expect_eq(add_note("old.json", "c"), 8, "id после максимального")
+      - name: пусто
+        code: |
+          try:
+              add_note("x.json", "   ")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ожидался ValueError")
+    wrong:
+      - |
+        import json
+
+        def add_note(path, text):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    notes = json.load(f)
+            except FileNotFoundError:
+                notes = []
+            new_id = len(notes) + 1
+            notes.append({"id": new_id, "text": text.strip()})
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(notes, f, ensure_ascii=False)
+            return new_id
+  - id: log-by-hour
+    title: Ошибки по часам
+    difficulty: 2
+    prompt: |
+      В `server.log` строки вида `2026-05-18 14:03:22 ERROR текст`. С помощью `Counter` посчитай ошибки (`ERROR`) по часам и выведи часы по возрастанию: `14: 3`. Пустые строки пропускай.
+    starter: |
+      from collections import Counter
+    solution: |
+      from collections import Counter
+
+      hours = Counter()
+      with open("server.log", encoding="utf-8") as f:
+          for line in f:
+              parts = line.split()
+              if len(parts) >= 3 and parts[2] == "ERROR":
+                  hours[parts[1][:2]] += 1
+      for hour in sorted(hours):
+          print(f"{hour}: {hours[hour]}")
+    hints: ["Время это второе слово, час первые два символа.", "Уровень третье слово.", "sorted(hours)"]
+    tests:
+      - name: лог
+        files:
+          server.log: "2026-05-18 14:03:22 ERROR a\n2026-05-18 09:10:00 INFO b\n2026-05-18 14:50:01 ERROR c\n\n2026-05-18 09:59:59 ERROR d\n"
+        output: "09: 1\n14: 2"
+    wrong:
+      - |
+        from collections import Counter
+
+        hours = Counter()
+        with open("server.log", encoding="utf-8") as f:
+            for line in f:
+                if "ERROR" in line:
+                    hours[line.split()[1][:2]] += 1
+        for hour in hours:
+            print(f"{hour}: {hours[hour]}")
+bughunt: [bh-csv-split, bh-env-secret]

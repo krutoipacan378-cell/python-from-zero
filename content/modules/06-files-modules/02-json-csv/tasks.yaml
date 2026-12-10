@@ -1,0 +1,312 @@
+title: JSON и CSV
+minutes: 120
+summary: json.loads/dumps/load/dump, ограничения JSON, csv.DictReader и DictWriter, строковые значения CSV.
+topics: [json, csv]
+
+tasks:
+  - id: api-response
+    kind: code
+    title: Разбор ответа API
+    difficulty: 1
+    topics: [json]
+    prompt: |
+      Через `input()` приходит одна строка с JSON-ответом API вида `{"items": [{"title": ..., "price": ...}, ...]}`. Выведи названия товаров дороже 100 через запятую и пробел, в исходном порядке. Если таких нет, выведи `нет`.
+    starter: |
+      import json
+    solution: |
+      import json
+
+      data = json.loads(input())
+      names = [it["title"] for it in data["items"] if it["price"] > 100]
+      print(", ".join(names) if names else "нет")
+    hints:
+      - "json.loads превратит строку в словарь."
+      - "Перебери data[\"items\"]."
+      - "\", \".join(...)"
+    tests:
+      - name: пример
+        stdin: ['{"items": [{"title": "кофе", "price": 180}, {"title": "чай", "price": 90}, {"title": "торт", "price": 450}]}']
+        output: "кофе, торт"
+      - name: пусто
+        stdin: ['{"items": []}']
+        output: "нет"
+    wrong:
+      - |
+        import json
+
+        data = json.loads(input())
+        names = [it["title"] for it in data["items"] if it["price"] >= 90]
+        print(", ".join(names) if names else "нет")
+
+  - id: save-load-game
+    kind: code
+    title: Сохранение игры
+    difficulty: 2
+    topics: [json, files]
+    prompt: |
+      Напиши `save(state, path)` и `load(path)`. `save` пишет словарь в JSON-файл (с `ensure_ascii=False`). `load` возвращает словарь из файла, а если файла нет, возвращает `{"level": 1, "inventory": []}`.
+    starter: |
+      import json
+
+      def save(state, path):
+          pass
+
+      def load(path):
+          pass
+    solution: |
+      import json
+
+      def save(state, path):
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(state, f, ensure_ascii=False)
+
+      def load(path):
+          try:
+              with open(path, encoding="utf-8") as f:
+                  return json.load(f)
+          except FileNotFoundError:
+              return {"level": 1, "inventory": []}
+    hints:
+      - "json.dump(state, f) пишет в открытый файл."
+      - "json.load(f) читает."
+      - "except FileNotFoundError в load."
+    tests:
+      - name: туда и обратно
+        code: |
+          s = {"level": 4, "inventory": ["меч"]}
+          save(s, "g.json")
+          expect_eq(load("g.json"), s, "load после save")
+      - name: русские буквы
+        code: |
+          save({"name": "Аня"}, "n.json")
+          with open("n.json", encoding="utf-8") as f:
+              assert "Аня" in f.read(), "Используй ensure_ascii=False"
+      - name: нет файла
+        code: |
+          expect_eq(load("nope.json"), {"level": 1, "inventory": []}, "load нет файла")
+    wrong:
+      - |
+        import json
+
+        def save(state, path):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(state, f)
+
+        def load(path):
+            with open(path, encoding="utf-8") as f:
+                return json.load(f)
+
+  - id: csv-average
+    kind: code
+    title: Средний балл по классам
+    difficulty: 2
+    topics: [csv]
+    prompt: |
+      В `grades.csv` столбцы `name,class,score`. Выведи для каждого класса по алфавиту строку `класс: среднее` (среднее с одним знаком).
+    files:
+      grades.csv: |
+        name,class,score
+        Аня,10А,5
+        Борис,10Б,3
+        Вика,10А,4
+        "Иванов, Иван",10Б,4
+    starter: |
+      import csv
+    solution: |
+      import csv
+
+      by_class = {}
+      with open("grades.csv", encoding="utf-8", newline="") as f:
+          for row in csv.DictReader(f):
+              by_class.setdefault(row["class"], []).append(int(row["score"]))
+      for cls in sorted(by_class):
+          scores = by_class[cls]
+          print(f"{cls}: {sum(scores) / len(scores):.1f}")
+    hints:
+      - "csv.DictReader(f) даёт словари по заголовкам."
+      - "Значения строки, нужен int(row[\"score\"])."
+      - "Группируй через setdefault."
+    tests:
+      - name: вывод
+        output: "10А: 4.5\n10Б: 3.5"
+    wrong:
+      - |
+        by_class = {}
+        with open("grades.csv", encoding="utf-8") as f:
+            next(f)
+            for line in f:
+                name, cls, score = line.strip().split(",")
+                by_class.setdefault(cls, []).append(int(score))
+        for cls in sorted(by_class):
+            scores = by_class[cls]
+            print(f"{cls}: {sum(scores) / len(scores):.1f}")
+
+  - id: csv-to-json
+    kind: code
+    title: Из CSV в JSON
+    difficulty: 3
+    topics: [csv, json]
+    prompt: |
+      В `products.csv` столбцы `sku,name,price,tags` (теги через `;`, могут быть пустыми). Создай `products.json`: список объектов с полями `sku` (строка), `name`, `price` (число с плавающей точкой) и `tags` (список строк, пустой если тегов нет). Сохрани с `ensure_ascii=False` и выведи `сохранено: N`.
+    files:
+      products.csv: |
+        sku,name,price,tags
+        A1,Кофе,180.5,напитки;горячее
+        B2,Печенье,90,
+    starter: |
+      import csv, json
+    solution: |
+      import csv, json
+
+      products = []
+      with open("products.csv", encoding="utf-8", newline="") as f:
+          for row in csv.DictReader(f):
+              products.append({
+                  "sku": row["sku"],
+                  "name": row["name"],
+                  "price": float(row["price"]),
+                  "tags": [t for t in row["tags"].split(";") if t],
+              })
+      with open("products.json", "w", encoding="utf-8") as f:
+          json.dump(products, f, ensure_ascii=False)
+      print(f"сохранено: {len(products)}")
+    hints:
+      - "Каждая строка CSV превращается в словарь с нужными типами."
+      - "\"\".split(\";\") даёт [\"\"], отфильтруй пустые."
+      - "json.dump(products, f, ensure_ascii=False)"
+    tests:
+      - name: вывод
+        output: "сохранено: 2"
+      - name: json
+        code: |
+          import json
+          with open("products.json", encoding="utf-8") as f:
+              data = json.load(f)
+          expect_eq(data, [
+              {"sku": "A1", "name": "Кофе", "price": 180.5, "tags": ["напитки", "горячее"]},
+              {"sku": "B2", "name": "Печенье", "price": 90.0, "tags": []},
+          ], "products.json")
+    wrong:
+      - |
+        import csv, json
+
+        with open("products.csv", encoding="utf-8", newline="") as f:
+            products = list(csv.DictReader(f))
+        with open("products.json", "w", encoding="utf-8") as f:
+            json.dump(products, f, ensure_ascii=False)
+        print(f"сохранено: {len(products)}")
+
+  - id: predict-json-keys
+    kind: predict
+    title: Ключи после JSON
+    difficulty: 3
+    topics: [json]
+    code: |
+      import json
+      d = {1: "a", "b": (1, 2), "c": None, "d": True}
+      s = json.dumps(d)
+      print(s)
+      print(json.loads(s)["1"])
+    output: |
+      {"1": "a", "b": [1, 2], "c": null, "d": true}
+      a
+    explanation: |
+      Числовой ключ стал строкой, кортеж списком, `None` стал `null`, `True` стал `true`.
+
+  - id: bug-csv-strings
+    kind: findbug
+    inline: true
+    title: Самый дорогой заказ
+    difficulty: 2
+    topics: [csv, types]
+    prompt: |
+      ИИ ищет самый дорогой заказ в `orders.csv`. Самый дорогой там заказ на 1200, но программа выводит `3 900`. Найди строку.
+    files:
+      orders.csv: |
+        id,amount
+        1,1200
+        2,450
+        3,900
+    code: |
+      import csv
+
+      with open("orders.csv", encoding="utf-8", newline="") as f:
+          orders = list(csv.DictReader(f))
+      best = max(orders, key=lambda o: o["amount"])
+      print(best["id"], best["amount"])
+    bugLines: [5]
+    explanation: |
+      Значения из CSV это строки, и `max` сравнивает их посимвольно: `"900" > "450" > "1200"`, потому что `"9" > "1"`. Нужно сравнивать числа: `key=lambda o: int(o["amount"])`.
+    solution: |
+      import csv
+
+      with open("orders.csv", encoding="utf-8", newline="") as f:
+          orders = list(csv.DictReader(f))
+      best = max(orders, key=lambda o: int(o["amount"]))
+      print(best["id"], best["amount"])
+    hints:
+      - "Какой тип у o[\"amount\"]?"
+      - "Как сравниваются строки \"900\" и \"1200\"?"
+      - "int(o[\"amount\"]) в ключе."
+    tests:
+      - name: вывод
+        output: "1 1200"
+
+  - id: bug-json-int-keys
+    kind: findbug
+    title: Потерянный прогресс
+    difficulty: 3
+    topics: [json]
+    prompt: |
+      Бот хранит очки пользователей в JSON по их числовому id. После сохранения и загрузки очки пользователя 42 не находятся и начинаются заново с 0. Найди строку.
+    code: |
+      import json
+
+      scores = {42: 150, 7: 30}
+      with open("scores.json", "w", encoding="utf-8") as f:
+          json.dump(scores, f)
+      with open("scores.json", encoding="utf-8") as f:
+          scores = json.load(f)
+
+      user_id = 42
+      print(scores.get(user_id, 0) + 10)
+    bugLines: [10]
+    alsoOk: [7]
+    explanation: |
+      JSON хранит ключи только строками: после загрузки ключ `"42"`, а ищем число `42`. `get` молча возвращает 0. Можно искать по `str(user_id)` или после загрузки превратить ключи обратно: `{int(k): v for k, v in json.load(f).items()}`.
+    solution: |
+      import json
+
+      scores = {42: 150, 7: 30}
+      with open("scores.json", "w", encoding="utf-8") as f:
+          json.dump(scores, f)
+      with open("scores.json", encoding="utf-8") as f:
+          scores = {int(k): v for k, v in json.load(f).items()}
+
+      user_id = 42
+      print(scores.get(user_id, 0) + 10)
+    hints:
+      - "Выведи scores после загрузки."
+      - "Какого типа ключи в JSON?"
+      - "Преврати ключи обратно в int или ищи по строке."
+    tests:
+      - name: вывод
+        output: "160"
+
+quiz:
+  - q: Чем json.load отличается от json.loads?
+    options: ["Ничем", "load читает из файла, loads из строки", "loads читает из файла", "load быстрее"]
+    answer: 1
+    explain: s в конце значит string.
+  - q: Что станет с ключом 1 после json.dumps и json.loads?
+    options: ["Останется 1", "Станет строкой \"1\"", "Исчезнет", "Ошибка"]
+    answer: 1
+    explain: Ключи объектов JSON всегда строки.
+  - q: Какого типа значение row["age"] из csv.DictReader?
+    options: ["int", "str", "float", "Зависит от данных"]
+    answer: 1
+    explain: CSV не хранит типы, всё приходит строками.
+  - q: Почему CSV не стоит делить через split(",")?
+    options: ["Медленно", "Значение может содержать запятую в кавычках", "split не работает со строками", "Нельзя читать заголовок"]
+    answer: 1
+    explain: Модуль csv правильно обрабатывает кавычки.

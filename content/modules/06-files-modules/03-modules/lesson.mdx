@@ -1,0 +1,127 @@
+Когда программа вырастает, её делят на файлы. Каждый `.py` файл это **модуль**, и его функции можно использовать в другом файле через `import`. Так же устроены библиотеки: `json`, `csv`, `random` это модули, которые кто-то написал за тебя. Проект на хакатоне от Claude почти всегда состоит из нескольких файлов, и нужно понимать, как они связаны.
+
+## import
+
+```python run
+import math
+print(math.sqrt(16), math.pi)
+
+from math import sqrt, floor
+print(sqrt(25), floor(3.7))
+
+import random as rnd
+rnd.seed(1)
+print(rnd.randint(1, 6))
+```
+
+| Запись | Как обращаться |
+|---|---|
+| `import math` | `math.sqrt(...)` |
+| `from math import sqrt` | `sqrt(...)` |
+| `import random as rnd` | `rnd.randint(...)`, короткий псевдоним |
+| `from math import *` | всё подряд, **не делай так**: непонятно, откуда имя |
+
+Первый вариант самый понятный при чтении: сразу видно, из какого модуля функция.
+
+## Свой модуль
+
+Создадим файл `geometry.py` и импортируем его из основной программы. Здесь пример сам записывает файл, в обычном проекте ты просто создашь его в редакторе.
+
+```python run
+from pathlib import Path
+
+Path("geometry.py").write_text('''
+PI = 3.14159
+
+def circle_area(r):
+    return PI * r * r
+
+def rect_area(w, h):
+    return w * h
+''', encoding="utf-8")
+
+import geometry
+print(geometry.circle_area(2))
+print(geometry.rect_area(3, 4))
+```
+
+Python ищет модуль по имени файла: `import geometry` загружает `geometry.py` из папки программы. Импорт выполняет **весь код модуля** один раз, при первом `import`.
+
+## if __name__ == "__main__"
+
+Раз импорт выполняет код модуля, всё, что написано на верхнем уровне, выполнится при импорте. Это проблема, если в модуле есть «демонстрационный» код:
+
+```python run
+from pathlib import Path
+
+Path("tools.py").write_text('''
+def slugify(text):
+    return text.strip().lower().replace(" ", "-")
+
+if __name__ == "__main__":
+    print("демо:", slugify("  Hello World "))
+''', encoding="utf-8")
+
+import tools
+print(tools.slugify("Мой Пост"))
+```
+
+Демо не напечаталось. Переменная `__name__` равна `"__main__"`, только когда файл запущен **напрямую** (`python tools.py`). При импорте она равна имени модуля (`"tools"`). Так один файл может быть и библиотекой, и программой.
+
+## Где Python ищет модули
+
+1. Встроенные и стандартная библиотека (`math`, `json`, `csv`, `pathlib`...).
+2. Папка запускаемой программы.
+3. Установленные пакеты (`pip install requests`, об этом в модуле «Инструменты»).
+
+Если модуль не найден, будет `ModuleNotFoundError`:
+
+```python run error
+import super_easy_parser
+```
+
+Две частые причины:
+- пакет не установлен (нужен `pip install` в правильное виртуальное окружение);
+- **такого пакета не существует**, его выдумал ИИ.
+
+<Note tone="ai">
+ИИ иногда импортирует несуществующие библиотеки или функции, которых в библиотеке нет: `from json import parse_file`, `import pandas_easy`. Прежде чем ставить незнакомый пакет, проверь, что он существует и это тот самый пакет (есть фальшивые пакеты с похожими именами, это атака на тех, кто слепо копирует). `ImportError: cannot import name 'X' from 'y'` значит, что модуль есть, а такого имени в нём нет.
+</Note>
+
+<AiBug task="bug-hallucinated-import" />
+
+## Ловушка: имя файла как у модуля
+
+Если назвать свой файл `random.py` или `json.py`, Python найдёт **его** вместо стандартного модуля:
+
+```python
+# в папке проекта лежит твой файл json.py
+import json
+print(json.dumps({"a": 1}))
+```
+
+```text
+AttributeError: module 'json' has no attribute 'dumps'
+```
+
+Папка программы проверяется раньше стандартной библиотеки. Твой `json.py` затенил стандартный. Никогда не называй файлы как модули стандартной библиотеки: `random.py`, `json.py`, `csv.py`, `test.py`, `email.py`.
+
+## Структура небольшого проекта
+
+```text
+bot/
+├── main.py        # точка входа: if __name__ == "__main__": ...
+├── config.py      # настройки
+├── storage.py     # работа с файлами и БД
+└── handlers.py    # логика бота
+```
+
+`main.py` импортирует остальное: `from storage import load_users`. Каждый модуль отвечает за одно. Если `storage.py` импортирует `handlers.py`, а `handlers.py` импортирует `storage.py`, получится **циклический импорт** и странные ошибки вида `cannot import name ... (most likely due to a circular import)`.
+
+## Итог
+
+- `import модуль`, `from модуль import имя`, `import модуль as псевдоним`.
+- Свой файл `x.py` импортируется как `import x`, его код выполняется один раз.
+- Демо и запуск прячь под `if __name__ == "__main__":`.
+- `ModuleNotFoundError`: не установлен или не существует. Проверяй пакеты, которые предлагает ИИ.
+- Не называй файлы как стандартные модули.

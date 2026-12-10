@@ -230,16 +230,16 @@ class PythonRuntime {
     });
   }
 
-  run(code: string, owner: string, handlers: RunHandlers = {}): Promise<RunResult> {
-    return this.submit<RunResult>("run", owner, handlers, (id) => ({ type: "run", id, code }));
+  run(code: string, owner: string, handlers: RunHandlers = {}, files?: Record<string, string>): Promise<RunResult> {
+    return this.submit<RunResult>("run", owner, handlers, (id) => ({ type: "run", id, code, files }));
   }
 
   test(code: string, tests: TestSpec[], owner: string): Promise<TestReport> {
     return this.submit<TestReport>("test", owner, {}, (id) => ({ type: "test", id, code, tests }));
   }
 
-  trace(code: string, stdin: string[], owner: string): Promise<TraceResult> {
-    return this.submit<TraceResult>("trace", owner, {}, (id) => ({ type: "trace", id, code, stdin }));
+  trace(code: string, stdin: string[], owner: string, files?: Record<string, string>): Promise<TraceResult> {
+    return this.submit<TraceResult>("trace", owner, {}, (id) => ({ type: "trace", id, code, stdin, files }));
   }
 
   /** Answer a pending input() call. */

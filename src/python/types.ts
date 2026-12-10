@@ -23,6 +23,7 @@ export interface TestSpec {
   output?: string;
   code?: string;
   explain?: string;
+  files?: Record<string, string>;
 }
 
 export interface TestResult {
@@ -78,9 +79,9 @@ export interface TraceResult {
 
 export type ToWorker =
   | { type: "init"; interrupt: SharedArrayBuffer | null; ctrl: SharedArrayBuffer | null; data: SharedArrayBuffer | null }
-  | { type: "run"; id: number; code: string }
+  | { type: "run"; id: number; code: string; files?: Record<string, string> }
   | { type: "test"; id: number; code: string; tests: TestSpec[] }
-  | { type: "trace"; id: number; code: string; stdin: string[] };
+  | { type: "trace"; id: number; code: string; stdin: string[]; files?: Record<string, string> };
 
 export type FromWorker =
   | { type: "ready"; version: string }

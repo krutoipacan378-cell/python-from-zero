@@ -92,8 +92,9 @@ def _describe(v, heap, depth):
     return {"kind": "other", "type": t, "repr": _safe_repr(v)}
 
 
-def trace_code(code, stdin_json, max_steps=1000):
+def trace_code(code, stdin_json, max_steps=1000, files_json="{}"):
     stdin = [str(x) for x in _json.loads(stdin_json)]
+    _fresh_workdir(_json.loads(files_json))  # noqa: F821 - defined in runtime.py
     _register_source(_TRACE_FILE, code)  # noqa: F821 - defined in runtime.py
     try:
         compiled = compile(code, _TRACE_FILE, "exec")

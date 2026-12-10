@@ -1,0 +1,139 @@
+Два формата встречаются везде. **JSON** это язык обмена данными в вебе: ответы API, конфиги, сохранённые состояния. **CSV** это таблицы: выгрузки из Excel и Google Sheets, датасеты для хакатона. Python умеет работать с обоими из коробки.
+
+## JSON
+
+JSON выглядит почти как словари и списки Python:
+
+```json
+{"name": "Аня", "age": 17, "skills": ["python", "git"], "active": true, "team": null}
+```
+
+Отличия от Python: `true`/`false`/`null` вместо `True`/`False`/`None`, строки только в **двойных** кавычках, ключи объектов только строки.
+
+### Строка ↔ данные
+
+```python run
+import json
+
+text = '{"name": "Аня", "age": 17, "skills": ["python"], "active": true, "team": null}'
+data = json.loads(text)
+print(type(data), data["skills"][0], data["active"], data["team"])
+
+back = json.dumps(data, ensure_ascii=False)
+print(back)
+print(json.dumps({"a": 1, "b": [1, 2]}, indent=2))
+```
+
+- `json.loads(строка)` разбирает JSON в словари и списки (`s` в конце значит string).
+- `json.dumps(данные)` превращает данные в строку JSON.
+- `ensure_ascii=False` оставляет русские буквы как есть, без `А`.
+- `indent=2` делает вывод читаемым.
+
+### Файл ↔ данные
+
+```python run
+import json
+
+state = {"level": 3, "inventory": ["меч", "зелье"]}
+with open("save.json", "w", encoding="utf-8") as f:
+    json.dump(state, f, ensure_ascii=False, indent=2)
+
+with open("save.json", encoding="utf-8") as f:
+    loaded = json.load(f)
+print(loaded == state, loaded["inventory"])
+```
+
+`dump`/`load` без `s` работают с файлом. Запомнить просто: **s = string**.
+
+### Что не превращается в JSON
+
+```python run error
+import json
+print(json.dumps({"tags": {"a", "b"}}))
+```
+
+Множества, кортежи (станут списками), даты, объекты своих классов не сериализуются как есть. И ключи-числа превратятся в строки: после `dumps` и `loads` ключ `1` станет `"1"`.
+
+```python run
+import json
+scores = {1: "Аня", 2: "Борис"}
+restored = json.loads(json.dumps(scores))
+print(restored)
+print(restored.get(1), restored.get("1"))
+```
+
+<Note tone="ai">
+Классический баг в коде от ИИ: сохранили словарь с числовыми ключами в JSON, прочитали обратно и ищут по числу. Ключи стали строками, `get(1)` возвращает `None`. Второй частый баг: `json.loads` на ответе, который не JSON (HTML-страница ошибки, пустая строка). Это `JSONDecodeError`, его надо ловить на границе.
+</Note>
+
+## CSV
+
+CSV это текст, где строки это записи, а значения разделены запятыми:
+
+```text
+name,age,city
+Аня,17,Казань
+Борис,22,Москва
+```
+
+Делить строки через `split(",")` нельзя: значение может само содержать запятую в кавычках (`"Иванов, Иван"`). Для этого есть модуль `csv`.
+
+### DictReader: строка как словарь
+
+```python run
+import csv
+
+with open("users.csv", "w", encoding="utf-8") as f:
+    f.write('name,age,city\nАня,17,Казань\n"Иванов, Иван",30,Москва\n')
+
+with open("users.csv", encoding="utf-8", newline="") as f:
+    rows = list(csv.DictReader(f))
+
+for row in rows:
+    print(row["name"], "|", row["age"], type(row["age"]).__name__)
+```
+
+- `csv.DictReader` берёт первую строку как заголовки, каждая следующая становится словарём.
+- **Все значения это строки.** Числа надо превращать самому: `int(row["age"])`.
+- `newline=""` при открытии CSV рекомендуется документацией, чтобы переводы строк внутри значений обрабатывались правильно.
+
+### DictWriter: запись
+
+```python run
+import csv
+
+people = [{"name": "Аня", "score": 95}, {"name": "Борис", "score": 80}]
+with open("out.csv", "w", encoding="utf-8", newline="") as f:
+    writer = csv.DictWriter(f, fieldnames=["name", "score"])
+    writer.writeheader()
+    writer.writerows(people)
+
+with open("out.csv", encoding="utf-8") as f:
+    print(f.read())
+```
+
+## Типичная задача: CSV → анализ → JSON
+
+```python run
+import csv, json
+
+with open("sales.csv", "w", encoding="utf-8") as f:
+    f.write("city,amount\nКазань,100\nМосква,250\nКазань,50\n")
+
+totals = {}
+with open("sales.csv", encoding="utf-8", newline="") as f:
+    for row in csv.DictReader(f):
+        totals[row["city"]] = totals.get(row["city"], 0) + int(row["amount"])
+
+print(json.dumps(totals, ensure_ascii=False))
+```
+
+<AiBug task="bug-csv-strings" />
+
+## Итог
+
+- `json.loads`/`dumps` для строк, `json.load`/`dump` для файлов.
+- `ensure_ascii=False` и `indent=2` для читаемого JSON.
+- Ключи JSON всегда строки, множества не сериализуются.
+- CSV читай через `csv.DictReader`, не через `split(",")`.
+- Значения из CSV всегда строки, числа приводи сам.

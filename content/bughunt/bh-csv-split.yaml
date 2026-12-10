@@ -1,0 +1,38 @@
+title: Выручка по городам
+difficulty: 2
+after: 06-files-modules
+task: |
+  В `sales.csv` столбцы `client,city,amount`. Выведи суммарную выручку по каждому городу в алфавитном порядке: `город: сумма`.
+code: |
+  totals = {}
+  with open("sales.csv", encoding="utf-8") as f:
+      next(f)
+      for line in f:
+          client, city, amount = line.strip().split(",")
+          totals[city] = totals.get(city, 0) + int(amount)
+  for city in sorted(totals):
+      print(f"{city}: {totals[city]}")
+bugs:
+  - lines: [5]
+    category: edge-case
+    also: [types]
+    explanation: |
+      CSV разбирается через `split(",")`. Имя клиента `"ООО Ромашка, филиал"` содержит запятую в кавычках, строка делится на 4 части, и распаковка падает с `ValueError`. Для CSV нужен модуль `csv`, который понимает кавычки.
+fixed: |
+  import csv
+
+  totals = {}
+  with open("sales.csv", encoding="utf-8", newline="") as f:
+      for row in csv.DictReader(f):
+          totals[row["city"]] = totals.get(row["city"], 0) + int(row["amount"])
+  for city in sorted(totals):
+      print(f"{city}: {totals[city]}")
+tests:
+  - name: простые данные
+    files:
+      sales.csv: "client,city,amount\nАня,Казань,100\nБорис,Москва,250\n"
+    output: "Казань: 100\nМосква: 250"
+  - name: запятая в имени
+    files:
+      sales.csv: "client,city,amount\n\"ООО Ромашка, филиал\",Казань,500\nАня,Казань,100\n"
+    output: "Казань: 600"

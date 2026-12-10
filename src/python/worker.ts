@@ -103,7 +103,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   lastFlush = performance.now();
   try {
     if (msg.type === "run") {
-      const res = JSON.parse(call("run_main", msg.code));
+      const res = JSON.parse(call("run_main", msg.code, JSON.stringify(msg.files ?? {})));
       flush();
       post({ type: "run-done", id: msg.id, result: res });
     } else if (msg.type === "test") {
@@ -111,7 +111,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       flush();
       post({ type: "test-done", id: msg.id, report: res });
     } else if (msg.type === "trace") {
-      const res = JSON.parse(call("trace_code", msg.code, JSON.stringify(msg.stdin), 1000));
+      const res = JSON.parse(call("trace_code", msg.code, JSON.stringify(msg.stdin), 1000, JSON.stringify(msg.files ?? {})));
       flush();
       post({ type: "trace-done", id: msg.id, result: res });
     }

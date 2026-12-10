@@ -8,6 +8,8 @@ export const testSchema = z
     output: z.string().optional(),
     code: z.string().optional(),
     explain: z.string().optional(),
+    /** Files created in the working directory before the solution runs. */
+    files: z.record(z.string()).optional(),
   })
   .refine((t) => t.output !== undefined || t.code !== undefined, {
     message: "тест должен содержать output или code",
@@ -32,6 +34,8 @@ export const codeTaskSchema = z.object({
   solution: z.string(),
   hints,
   tests: z.array(testSchema).min(1),
+  /** Files available to Run and to every test (a test's own files win). */
+  files: z.record(z.string()).default({}),
   /** Plausible wrong solutions; verify ensures each fails at least one test. */
   wrong: z.array(z.string()).default([]),
 });
@@ -61,6 +65,7 @@ export const findbugTaskSchema = z.object({
   solution: z.string(),
   hints,
   tests: z.array(testSchema).min(1),
+  files: z.record(z.string()).default({}),
 });
 
 export const taskSchema = z.discriminatedUnion("kind", [codeTaskSchema, predictTaskSchema, findbugTaskSchema]);
@@ -92,7 +97,15 @@ export const lessonFileSchema = z
       if (q.answer >= q.options.length)
         ctx.addIssue({ code: "custom", path: ["quiz", i, "answer"], message: "answer вне диапазона options" });
     });
-  });
+  })
+  .transform((l) => ({
+    ...l,
+    tasks: l.tasks.map((t) =>
+      t.kind === "predict" || Object.keys(t.files).length === 0
+        ? t
+        : { ...t, tests: t.tests.map((x) => ({ ...x, files: { ...t.files, ...x.files } })) },
+    ),
+  }));
 
 export const moduleFileSchema = z.object({
   title: z.string(),

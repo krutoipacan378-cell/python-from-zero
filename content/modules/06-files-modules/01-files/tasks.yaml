@@ -1,0 +1,322 @@
+title: Работа с файлами
+minutes: 110
+summary: open и with, режимы r/w/a, кодировка, чтение по строкам, pathlib, FileNotFoundError.
+topics: [files, pathlib]
+
+tasks:
+  - id: count-lines
+    kind: code
+    title: Статистика файла
+    difficulty: 1
+    topics: [files]
+    prompt: |
+      Рядом с программой лежит файл `poem.txt`. Выведи три числа через пробел: количество строк, количество непустых строк и количество слов.
+    files:
+      poem.txt: |
+        Мороз и солнце
+
+        день чудесный
+        ещё ты дремлешь
+    starter: ""
+    solution: |
+      with open("poem.txt", encoding="utf-8") as f:
+          lines = f.read().splitlines()
+      non_empty = [ln for ln in lines if ln.strip()]
+      words = sum(len(ln.split()) for ln in lines)
+      print(len(lines), len(non_empty), words)
+    hints:
+      - "f.read().splitlines() даст строки без \\n."
+      - "Непустая строка: ln.strip() истинно."
+      - "Слова: сумма len(ln.split()) по строкам."
+    tests:
+      - name: poem.txt
+        output: "4 3 8"
+      - name: другой файл
+        hidden: true
+        files:
+          poem.txt: "один\n"
+        output: "1 1 1"
+    wrong:
+      - |
+        with open("poem.txt", encoding="utf-8") as f:
+            lines = f.readlines()
+        print(len(lines), len(lines), len(" ".join(lines).split()))
+
+  - id: todo-file
+    kind: code
+    title: Список дел в файле
+    difficulty: 2
+    topics: [files, append]
+    prompt: |
+      В файле `todo.txt` по задаче на строку. Прочитай новую задачу через `input()` и **допиши** её в конец файла (без пустых строк). Затем выведи все задачи из файла с номерами: `1. задача`.
+    files:
+      todo.txt: |
+        купить молоко
+        позвонить маме
+    starter: ""
+    solution: |
+      task = input().strip()
+      with open("todo.txt", "a", encoding="utf-8") as f:
+          f.write(task + "\n")
+      with open("todo.txt", encoding="utf-8") as f:
+          tasks = [ln.strip() for ln in f if ln.strip()]
+      for i, t in enumerate(tasks, start=1):
+          print(f"{i}. {t}")
+    hints:
+      - "Режим \"a\" дописывает, \"w\" стирает."
+      - "Не забудь \\n после задачи."
+      - "enumerate(tasks, start=1)"
+    tests:
+      - name: добавить
+        stdin: ["сделать дз"]
+        output: "1. купить молоко\n2. позвонить маме\n3. сделать дз"
+      - name: файл после
+        stdin: ["x"]
+        code: |
+          with open("todo.txt", encoding="utf-8") as f:
+              expect_eq(f.read(), "купить молоко\nпозвонить маме\nx\n", "содержимое todo.txt")
+    wrong:
+      - |
+        task = input().strip()
+        with open("todo.txt", "w", encoding="utf-8") as f:
+            f.write(task + "\n")
+        with open("todo.txt", encoding="utf-8") as f:
+            tasks = [ln.strip() for ln in f if ln.strip()]
+        for i, t in enumerate(tasks, start=1):
+            print(f"{i}. {t}")
+
+  - id: log-errors
+    kind: code
+    title: Выборка из лога
+    difficulty: 2
+    topics: [files, pathlib]
+    prompt: |
+      В `app.log` строки вида `2026-05-01 12:00:03 ERROR текст`. Запиши в новый файл `errors.txt` только строки с уровнем `ERROR` (без изменений, каждая на своей строке) и выведи `найдено: N`. Используй `pathlib.Path`.
+    files:
+      app.log: |
+        2026-05-01 12:00:01 INFO сервер запущен
+        2026-05-01 12:00:03 ERROR нет соединения с БД
+        2026-05-01 12:00:04 WARNING медленный запрос
+        2026-05-01 12:00:09 ERROR таймаут
+    starter: |
+      from pathlib import Path
+    solution: |
+      from pathlib import Path
+
+      lines = Path("app.log").read_text(encoding="utf-8").splitlines()
+      errors = [ln for ln in lines if ln.split()[2:3] == ["ERROR"]]
+      Path("errors.txt").write_text("".join(ln + "\n" for ln in errors), encoding="utf-8")
+      print(f"найдено: {len(errors)}")
+    hints:
+      - "Path(\"app.log\").read_text(encoding=\"utf-8\").splitlines()"
+      - "Уровень это третье слово строки."
+      - "write_text не добавляет переводы строк сам."
+    tests:
+      - name: вывод
+        output: "найдено: 2"
+      - name: errors.txt
+        code: |
+          expect_eq(Path("errors.txt").read_text(encoding="utf-8"), "2026-05-01 12:00:03 ERROR нет соединения с БД\n2026-05-01 12:00:09 ERROR таймаут\n", "errors.txt")
+      - name: слово ERROR в тексте
+        hidden: true
+        files:
+          app.log: "2026-05-01 10:00:00 INFO ERROR в тексте не считается\n"
+        output: "найдено: 0"
+    wrong:
+      - |
+        from pathlib import Path
+
+        lines = Path("app.log").read_text(encoding="utf-8").splitlines()
+        errors = [ln for ln in lines if "ERROR" in ln]
+        Path("errors.txt").write_text("\n".join(errors), encoding="utf-8")
+        print(f"найдено: {len(errors)}")
+
+  - id: safe-open
+    kind: code
+    title: Файла может не быть
+    difficulty: 2
+    topics: [files, exceptions]
+    prompt: |
+      Напиши `read_config(path)`: возвращает словарь из строк `ключ=значение` файла (пробелы вокруг убрать, пустые строки и строки с `#` пропустить). Если файла нет, верни пустой словарь.
+    files:
+      settings.txt: |
+        # настройки
+        theme = dark
+
+        lang=ru
+    starter: |
+      def read_config(path):
+          pass
+    solution: |
+      def read_config(path):
+          try:
+              with open(path, encoding="utf-8") as f:
+                  lines = f.read().splitlines()
+          except FileNotFoundError:
+              return {}
+          config = {}
+          for line in lines:
+              line = line.strip()
+              if not line or line.startswith("#"):
+                  continue
+              key, value = line.split("=", 1)
+              config[key.strip()] = value.strip()
+          return config
+    hints:
+      - "except FileNotFoundError вокруг open."
+      - "split(\"=\", 1) и strip обеих частей."
+      - "В try только открытие и чтение."
+    tests:
+      - name: файл есть
+        code: |
+          expect_eq(read_config("settings.txt"), {"theme": "dark", "lang": "ru"}, 'read_config("settings.txt")')
+      - name: файла нет
+        code: |
+          expect_eq(read_config("missing.txt"), {}, 'read_config("missing.txt")')
+    wrong:
+      - |
+        def read_config(path):
+            config = {}
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    if "=" in line:
+                        key, value = line.split("=", 1)
+                        config[key.strip()] = value.strip()
+            return config
+
+  - id: predict-modes
+    kind: predict
+    title: w или a
+    difficulty: 2
+    topics: [files]
+    code: |
+      with open("t.txt", "w", encoding="utf-8") as f:
+          f.write("A")
+      with open("t.txt", "a", encoding="utf-8") as f:
+          f.write("B")
+      with open("t.txt", "w", encoding="utf-8") as f:
+          f.write("C")
+      with open("t.txt", "a", encoding="utf-8") as f:
+          f.write("D")
+      with open("t.txt", encoding="utf-8") as f:
+          print(f.read())
+    output: |
+      CD
+    explanation: |
+      Второе открытие в режиме `"w"` стёрло `AB`. Затем `"a"` дописал `D`.
+
+  - id: predict-lines
+    kind: predict
+    title: Строки с переводом
+    difficulty: 2
+    topics: [files]
+    code: |
+      with open("a.txt", "w", encoding="utf-8") as f:
+          f.write("x\ny\n")
+      with open("a.txt", encoding="utf-8") as f:
+          lines = list(f)
+      print(lines)
+      print(lines[0] == "x")
+    output: |
+      ['x\n', 'y\n']
+      False
+    explanation: |
+      Каждая строка файла приходит с `\n` на конце, поэтому сравнение без `strip()` ложно.
+
+  - id: bug-newline-compare
+    kind: findbug
+    inline: true
+    title: Пользователь не найден
+    difficulty: 2
+    topics: [files, strip]
+    prompt: |
+      ИИ написал проверку, есть ли пользователь в списке разрешённых. В `allowed.txt` точно есть `anya`, но для ввода `anya` программа пишет `доступ запрещён`. Найди строку.
+    files:
+      allowed.txt: |
+        boris
+        anya
+        vika
+    code: |
+      name = input().strip()
+      with open("allowed.txt", encoding="utf-8") as f:
+          allowed = list(f)
+      if name in allowed:
+          print("доступ разрешён")
+      else:
+          print("доступ запрещён")
+    bugLines: [3]
+    alsoOk: [4]
+    explanation: |
+      Строки файла приходят с `\n`: в списке лежит `'anya\n'`, а не `'anya'`. Сравнение никогда не совпадает. Нужно очистить строки: `allowed = [ln.strip() for ln in f]` (или `f.read().splitlines()`). Удобно также сделать множество для быстрого `in`.
+    solution: |
+      name = input().strip()
+      with open("allowed.txt", encoding="utf-8") as f:
+          allowed = {ln.strip() for ln in f if ln.strip()}
+      if name in allowed:
+          print("доступ разрешён")
+      else:
+          print("доступ запрещён")
+    hints:
+      - "Выведи repr(allowed)."
+      - "Что на конце каждой строки файла?"
+      - "Используй strip для каждой строки."
+    tests:
+      - name: есть
+        stdin: ["anya"]
+        output: "доступ разрешён"
+      - name: нет
+        stdin: ["gleb"]
+        output: "доступ запрещён"
+
+  - id: bug-write-mode
+    kind: findbug
+    title: Пропавшая история
+    difficulty: 2
+    topics: [files]
+    prompt: |
+      Программа сохраняет результат игры в `scores.txt`, где хранится вся история. После каждого запуска в файле только одна, последняя строка. Найди строку.
+    files:
+      scores.txt: |
+        anya 120
+        boris 90
+    code: |
+      name, score = input().split()
+      with open("scores.txt", "w", encoding="utf-8") as f:
+          f.write(f"{name} {score}\n")
+      with open("scores.txt", encoding="utf-8") as f:
+          print(len(f.read().splitlines()), "результатов")
+    bugLines: [2]
+    explanation: |
+      Режим `"w"` стирает файл при открытии, вся история уничтожена. Для добавления нужен режим `"a"`.
+    solution: |
+      name, score = input().split()
+      with open("scores.txt", "a", encoding="utf-8") as f:
+          f.write(f"{name} {score}\n")
+      with open("scores.txt", encoding="utf-8") as f:
+          print(len(f.read().splitlines()), "результатов")
+    hints:
+      - "Что делает режим \"w\" с существующим файлом?"
+      - "Какой режим дописывает в конец?"
+      - "\"a\""
+    tests:
+      - name: третий результат
+        stdin: ["vika 150"]
+        output: "3 результатов"
+
+quiz:
+  - q: Что делает режим "w", если файл уже существует?
+    options: ["Дописывает в конец", "Стирает содержимое и пишет заново", "Ошибка", "Открывает только для чтения"]
+    answer: 1
+    explain: Для дописывания нужен режим "a".
+  - q: Зачем писать with open(...) as f?
+    options: ["Так быстрее", "Файл гарантированно закроется, даже при ошибке", "Без with нельзя читать", "Для кодировки"]
+    answer: 1
+    explain: with закрывает файл автоматически.
+  - q: Почему line == "anya" ложно при чтении файла построчно?
+    options: ["Регистр", "Строка содержит \\n на конце", "Кодировка", "Файл пуст"]
+    answer: 1
+    explain: Строки файла приходят с переводом строки, нужен strip.
+  - q: Программа на твоём компьютере падает с FileNotFoundError для data.csv, который лежит рядом с ней. Вероятная причина?
+    options: ["Файл повреждён", "Программа запущена из другой папки, относительный путь смотрит не туда", "Нужен pip install", "Python устарел"]
+    answer: 1
+    explain: Относительные пути считаются от текущей папки, проверь Path.cwd().

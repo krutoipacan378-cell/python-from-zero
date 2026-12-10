@@ -10,6 +10,7 @@ import { Button } from "@/ui/Button";
 import { Difficulty, StatusDot, type Status } from "@/ui/Dots";
 import { ChevronIcon } from "@/ui/Icon";
 import { Markdown } from "@/ui/Markdown";
+import { TaskFiles } from "@/ui/TaskFiles";
 import { cn } from "@/lib/cn";
 import { HintLadder } from "./HintLadder";
 
@@ -122,6 +123,7 @@ function CodeTaskBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Code
   return (
     <>
       <Markdown text={task.prompt} />
+      <TaskFiles files={task.files} />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <OpenInEditor lesson={lesson} task={task} label="Решать в редакторе" />
         <span className="text-2xs text-subtle">
@@ -260,6 +262,7 @@ export function FindbugBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task
   return (
     <>
       <Markdown text={task.prompt} />
+      <TaskFiles files={task.files} />
       <div className="mt-3 text-2xs text-subtle">
         Шаг 1. Кликни по строкам, где есть баг. Багов: {task.bugLines.length}.
       </div>

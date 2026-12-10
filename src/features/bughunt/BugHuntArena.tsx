@@ -11,6 +11,7 @@ import { CodeEditor } from "@/editor/CodeEditor";
 import { Button } from "@/ui/Button";
 import { CheckIcon, XIcon } from "@/ui/Icon";
 import { Markdown } from "@/ui/Markdown";
+import { TaskFiles } from "@/ui/TaskFiles";
 import { cn } from "@/lib/cn";
 import { BugPicker, MIN_WHY, notesComplete } from "./BugPicker";
 import { eloUpdate, fmtTime, gradeFind, gradeTotal, timeLimit, type Annotation, type FinalGrade, type FindGrade } from "./scoring";
@@ -116,6 +117,7 @@ function Arena({ bh }: { bh: BugHunt }) {
       <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3">
         <div className="mb-1 text-2xs uppercase tracking-wider text-subtle">Что просили у ИИ</div>
         <Markdown text={bh.task} />
+        <TaskFiles files={bh.tests.find((t) => t.files)?.files} />
       </section>
 
       <AnimatePresence mode="wait">

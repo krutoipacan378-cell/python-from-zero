@@ -1,0 +1,53 @@
+title: Регистрация пользователей
+difficulty: 2
+after: 06-files-modules
+task: |
+  В `users.json` лежит список пользователей. Прочитай имя нового пользователя, добавь `{"name": имя}` в список, если такого имени ещё нет, и сохрани файл. Выведи количество пользователей. Если файла ещё нет, начни с пустого списка.
+code: |
+  import json
+
+  name = input().strip()
+  try:
+      with open("users.json", encoding="utf-8") as f:
+          users = json.load(f)
+  except FileNotFoundError:
+      users = []
+  if name not in users:
+      users.append({"name": name})
+  with open("users.json", "w", encoding="utf-8") as f:
+      json.dump(users, f, ensure_ascii=False)
+  print(len(users))
+bugs:
+  - lines: [9]
+    category: logic
+    also: [types]
+    explanation: |
+      В списке лежат словари, а проверяется наличие строки: `"Аня" in [{"name": "Аня"}]` всегда ложно. Дубликаты добавляются при каждом запуске. Сравнивать нужно с полем: `any(u["name"] == name for u in users)`.
+fixed: |
+  import json
+
+  name = input().strip()
+  try:
+      with open("users.json", encoding="utf-8") as f:
+          users = json.load(f)
+  except FileNotFoundError:
+      users = []
+  if not any(u["name"] == name for u in users):
+      users.append({"name": name})
+  with open("users.json", "w", encoding="utf-8") as f:
+      json.dump(users, f, ensure_ascii=False)
+  print(len(users))
+tests:
+  - name: новый
+    stdin: ["Вика"]
+    files:
+      users.json: '[{"name": "Аня"}]'
+    output: "2"
+  - name: уже есть
+    stdin: ["Аня"]
+    files:
+      users.json: '[{"name": "Аня"}]'
+    output: "1"
+  - name: нет файла
+    stdin: ["Аня"]
+    output: "1"

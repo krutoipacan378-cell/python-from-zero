@@ -55,7 +55,7 @@ export function useRunner(owner: string) {
   }, []);
 
   const run = useCallback(
-    async (code: string): Promise<RunResult | null> => {
+    async (code: string, files?: Record<string, string>): Promise<RunResult | null> => {
       if (python.busy) return null;
       setChunks([]);
       setLastRun(null);
@@ -68,7 +68,7 @@ export function useRunner(owner: string) {
           if (p) push("out", p);
           setPrompt(p);
         },
-      });
+      }, files);
       setPrompt(null);
       const ms = Math.round(performance.now() - t0);
       if (res.timedOut) push("sys", `\nОстановлено по таймауту (${ms} мс). Проверь условие выхода из цикла.\n`);

@@ -40,9 +40,12 @@ export function CodePanel({
   const [err, setErr] = useState<{ line: number; message: string } | null>(null);
   const showSteps = useVisualizer((s) => s.show);
 
+  // Files the program expects (Bug Hunt and exam tasks keep them in the tests).
+  const runFiles = tests.find((t) => !t.hidden && t.files)?.files ?? tests.find((t) => t.files)?.files;
+
   const run = async () => {
     setTab("console");
-    const res = await r.run(code);
+    const res = await r.run(code, runFiles);
     if (res?.error?.line) setErr({ line: res.error.line, message: `${res.error.type}: ${res.error.message}` });
   };
   const check = async () => {
@@ -96,7 +99,7 @@ export function CodePanel({
         >
           {checkLabel}
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => showSteps(code, firstStdin)} disabled={r.running || checking}>
+        <Button size="sm" variant="ghost" onClick={() => showSteps(code, firstStdin, runFiles)} disabled={r.running || checking}>
           По шагам
         </Button>
         <div className="flex-1" />

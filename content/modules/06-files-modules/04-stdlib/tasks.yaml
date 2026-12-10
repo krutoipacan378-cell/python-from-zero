@@ -1,0 +1,317 @@
+title: Стандартная библиотека
+minutes: 100
+summary: Counter, defaultdict, datetime и timedelta, os.environ и секреты, math, statistics, itertools.
+topics: [stdlib, collections, datetime, environ]
+
+tasks:
+  - id: top-words-counter
+    kind: code
+    title: Топ слов через Counter
+    difficulty: 1
+    topics: [Counter]
+    prompt: |
+      Прочитай текст. Выведи три самых частых слова (без учёта регистра) в формате `слово: N`, используя `collections.Counter`. При равной частоте порядок первого появления.
+    starter: |
+      from collections import Counter
+    solution: |
+      from collections import Counter
+
+      counts = Counter(input().lower().split())
+      for word, n in counts.most_common(3):
+          print(f"{word}: {n}")
+    hints:
+      - "Counter(список слов)"
+      - "most_common(3)"
+      - "lower() до split()."
+    tests:
+      - name: пример
+        stdin: ["Кот пёс кот ёж кот пёс слон"]
+        output: "кот: 3\nпёс: 2\nёж: 1"
+      - name: Counter
+        hidden: true
+        stdin: ["a"]
+        code: |
+          assert "Counter" in SOURCE and "most_common" in SOURCE, "Используй Counter.most_common"
+    wrong:
+      - |
+        from collections import Counter
+
+        counts = Counter(input().split())
+        for word, n in counts.most_common(3):
+            print(f"{word}: {n}")
+
+  - id: group-defaultdict
+    kind: code
+    title: Группировка по первой букве
+    difficulty: 1
+    topics: [defaultdict]
+    prompt: |
+      Напиши `by_letter(words)`: возвращает обычный словарь (`dict`), где ключ это первая буква слова в нижнем регистре, а значение список слов в исходном порядке. Используй `defaultdict`. Пустые строки пропускай.
+    starter: |
+      from collections import defaultdict
+
+      def by_letter(words):
+          pass
+    solution: |
+      from collections import defaultdict
+
+      def by_letter(words):
+          groups = defaultdict(list)
+          for w in words:
+              if w:
+                  groups[w[0].lower()].append(w)
+          return dict(groups)
+    hints:
+      - "defaultdict(list)"
+      - "w[0].lower() как ключ."
+      - "Верни dict(groups)."
+    tests:
+      - name: пример
+        code: |
+          expect_eq(by_letter(["Арбуз", "банан", "апельсин", ""]), {"а": ["Арбуз", "апельсин"], "б": ["банан"]}, "by_letter")
+      - name: тип
+        code: |
+          assert type(by_letter(["a"])) is dict, "Верни обычный dict"
+    wrong:
+      - |
+        from collections import defaultdict
+
+        def by_letter(words):
+            groups = defaultdict(list)
+            for w in words:
+                groups[w[0]].append(w)
+            return groups
+
+  - id: days-until
+    kind: code
+    title: Дней до дедлайна
+    difficulty: 2
+    topics: [datetime]
+    prompt: |
+      Прочитай две даты в формате `ДД.ММ.ГГГГ`: сегодня и дедлайн. Выведи:
+      - `осталось N дн.`, если дедлайн в будущем;
+      - `сегодня!`, если это сегодня;
+      - `просрочено на N дн.`, если прошёл.
+
+      Затем отдельной строкой день недели дедлайна по-русски (`понедельник`...`воскресенье`).
+    starter: |
+      from datetime import datetime
+
+      DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+    solution: |
+      from datetime import datetime
+
+      DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+      today = datetime.strptime(input().strip(), "%d.%m.%Y").date()
+      deadline = datetime.strptime(input().strip(), "%d.%m.%Y").date()
+      diff = (deadline - today).days
+      if diff > 0:
+          print(f"осталось {diff} дн.")
+      elif diff == 0:
+          print("сегодня!")
+      else:
+          print(f"просрочено на {-diff} дн.")
+      print(DAYS[deadline.weekday()])
+    hints:
+      - "datetime.strptime(текст, \"%d.%m.%Y\").date()"
+      - "Разность дат это timedelta, у неё есть .days."
+      - "DAYS[deadline.weekday()]"
+    tests:
+      - name: будущее
+        stdin: ["18.05.2026", "20.05.2026"]
+        output: "осталось 2 дн.\nсреда"
+      - name: через год
+        stdin: ["30.12.2025", "02.01.2026"]
+        output: "осталось 3 дн.\nпятница"
+      - name: просрочено
+        stdin: ["10.03.2026", "08.03.2026"]
+        output: "просрочено на 2 дн.\nвоскресенье"
+      - name: сегодня
+        hidden: true
+        stdin: ["01.01.2026", "01.01.2026"]
+        output: "сегодня!\nчетверг"
+    wrong:
+      - |
+        from datetime import datetime
+
+        DAYS = ["понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье"]
+        t = input().strip().split(".")
+        d = input().strip().split(".")
+        diff = int(d[0]) - int(t[0])
+        if diff > 0:
+            print(f"осталось {diff} дн.")
+        elif diff == 0:
+            print("сегодня!")
+        else:
+            print(f"просрочено на {-diff} дн.")
+        deadline = datetime.strptime(".".join(d), "%d.%m.%Y")
+        print(DAYS[deadline.weekday()])
+
+  - id: env-config
+    kind: code
+    title: Конфиг из окружения
+    difficulty: 2
+    topics: [environ, secrets]
+    prompt: |
+      Напиши `get_config()`, читающую настройки из переменных окружения:
+      - `API_KEY` обязательна: если её нет или она пустая, брось `RuntimeError` с текстом `не задан API_KEY`;
+      - `PORT` необязательна, по умолчанию `8000`, возвращается целым;
+      - `DEBUG` истинно только если значение `1` или `true` (любой регистр).
+
+      Верни словарь `{"api_key": ..., "port": ..., "debug": ...}`. Никаких ключей в коде.
+    starter: |
+      import os
+
+      def get_config():
+          pass
+    solution: |
+      import os
+
+      def get_config():
+          key = os.environ.get("API_KEY")
+          if not key:
+              raise RuntimeError("не задан API_KEY")
+          port = int(os.environ.get("PORT", "8000"))
+          debug = os.environ.get("DEBUG", "").lower() in ("1", "true")
+          return {"api_key": key, "port": port, "debug": debug}
+    hints:
+      - "os.environ.get(имя, по_умолчанию)"
+      - "Переменные окружения всегда строки: int для порта."
+      - "debug: .lower() in (\"1\", \"true\")"
+    tests:
+      - name: полный
+        code: |
+          import os
+          os.environ.update({"API_KEY": "test-key", "PORT": "9000", "DEBUG": "True"})
+          expect_eq(get_config(), {"api_key": "test-key", "port": 9000, "debug": True}, "get_config")
+      - name: по умолчанию
+        code: |
+          import os
+          os.environ["API_KEY"] = "k"
+          os.environ.pop("PORT", None)
+          os.environ["DEBUG"] = "0"
+          expect_eq(get_config(), {"api_key": "k", "port": 8000, "debug": False}, "значения по умолчанию")
+      - name: нет ключа
+        code: |
+          import os
+          os.environ.pop("API_KEY", None)
+          try:
+              get_config()
+          except RuntimeError as e:
+              expect_eq(str(e), "не задан API_KEY", "сообщение")
+          else:
+              raise AssertionError("ожидался RuntimeError")
+    wrong:
+      - |
+        import os
+
+        def get_config():
+            return {
+                "api_key": os.environ.get("API_KEY", "sk-demo"),
+                "port": os.environ.get("PORT", 8000),
+                "debug": bool(os.environ.get("DEBUG")),
+            }
+
+  - id: predict-counter
+    kind: predict
+    title: Counter и defaultdict
+    difficulty: 2
+    topics: [Counter, defaultdict]
+    code: |
+      from collections import Counter, defaultdict
+      c = Counter("abracadabra")
+      print(c["a"], c["z"], c.most_common(1))
+      d = defaultdict(int)
+      print(d["x"], len(d))
+    output: |
+      5 0 [('a', 5)]
+      0 1
+    explanation: |
+      `Counter` для отсутствующего ключа возвращает 0, не добавляя его. `defaultdict` при чтении `d["x"]` **создаёт** ключ, поэтому длина стала 1.
+
+  - id: bug-date-string-compare
+    kind: findbug
+    inline: true
+    title: Просроченные задачи
+    difficulty: 2
+    topics: [datetime, types]
+    prompt: |
+      ИИ выводит задачи, у которых срок уже прошёл. Сегодня `15.03.2026`. Задача со сроком `02.04.2026` попала в просроченные, а задача со сроком `20.02.2026` нет. Найди строку.
+    code: |
+      tasks = [("отчёт", "02.04.2026"), ("дизайн", "20.02.2026"), ("код", "10.03.2026")]
+      today = "15.03.2026"
+      for name, due in tasks:
+          if due < today:
+              print(name)
+    bugLines: [4]
+    explanation: |
+      Строки сравниваются посимвольно слева направо, а формат `ДД.ММ.ГГГГ` начинается с дня: `"02..." < "15..."` независимо от месяца и года. Даты надо разбирать: `datetime.strptime(due, "%d.%m.%Y")`, и сравнивать уже объекты дат.
+    solution: |
+      from datetime import datetime
+
+      tasks = [("отчёт", "02.04.2026"), ("дизайн", "20.02.2026"), ("код", "10.03.2026")]
+      today = datetime.strptime("15.03.2026", "%d.%m.%Y")
+      for name, due in tasks:
+          if datetime.strptime(due, "%d.%m.%Y") < today:
+              print(name)
+    hints:
+      - "Какие типы сравниваются в строке 4?"
+      - "С какого символа начинается сравнение строк?"
+      - "datetime.strptime(..., \"%d.%m.%Y\")"
+    tests:
+      - name: вывод
+        output: "дизайн\nкод"
+
+  - id: bug-reinvent-wheel
+    kind: findbug
+    title: Самописная медиана
+    difficulty: 3
+    topics: [stdlib, edge-case]
+    prompt: |
+      ИИ написал свою функцию медианы. Для `[3, 1, 2]` правильно выдаёт `2`, а для `[4, 1, 3, 2]` выдаёт `3` вместо `2.5`. Найди строку. Бонус: в стандартной библиотеке уже есть готовая функция.
+    code: |
+      def median(values):
+          s = sorted(values)
+          mid = len(s) // 2
+          return s[mid]
+
+      print(median([int(x) for x in input().split()]))
+    bugLines: [4]
+    explanation: |
+      Для чётного количества медиана это среднее двух центральных элементов, а функция берёт только правый. Самописный велосипед проверили на одном примере. Готовое решение: `statistics.median(values)`, где этот случай учтён.
+    solution: |
+      import statistics
+
+      def median(values):
+          return statistics.median(values)
+
+      print(median([int(x) for x in input().split()]))
+    hints:
+      - "Что такое медиана для чётного числа элементов?"
+      - "Какие элементы нужны для [1, 2, 3, 4]?"
+      - "statistics.median"
+    tests:
+      - name: нечёт
+        stdin: ["3 1 2"]
+        output: "2"
+      - name: чёт
+        stdin: ["4 1 3 2"]
+        output: "2.5"
+
+quiz:
+  - q: Что вернёт Counter(["a", "b", "a"])["z"]?
+    options: ["KeyError", "0", "None", "1"]
+    answer: 1
+    explain: Counter возвращает 0 для отсутствующих ключей.
+  - q: Что получится при вычитании двух объектов datetime?
+    options: ["Число секунд", "timedelta", "Строка", "Ошибка"]
+    answer: 1
+    explain: Разность дат это промежуток времени timedelta.
+  - q: Где хранить API-ключ для бота?
+    options: ["В коде в переменной API_KEY", "В переменной окружения или .env, который не попадает в git", "В README", "В комментарии"]
+    answer: 1
+    explain: Ключ в коде утечёт вместе с репозиторием.
+  - q: Почему "09.01.2026" < "10.12.2025" истинно?
+    options: ["Python так сравнивает даты", "Строки сравниваются посимвольно, первым идёт день", "Ошибка Python", "Ложно"]
+    answer: 1
+    explain: Даты надо разбирать через strptime.

@@ -8,7 +8,10 @@ import builtins
 import io
 import json
 import linecache
+import importlib
 import math
+import os
+import shutil
 import sys
 import traceback
 
@@ -66,6 +69,34 @@ def _error_info(exc, filename):
 
 
 # ----------------------------------------------------------------------
+# Working directory: every run starts in a fresh, empty folder
+# ----------------------------------------------------------------------
+_WORK = "/tmp/work"
+
+
+def _fresh_workdir(files=None):
+    """Recreate the working folder, write task files, forget user modules."""
+    try:
+        os.chdir("/")
+    except OSError:
+        pass
+    shutil.rmtree(_WORK, ignore_errors=True)
+    os.makedirs(_WORK, exist_ok=True)
+    os.chdir(_WORK)
+    stale = [n for n, m in list(sys.modules.items()) if (getattr(m, "__file__", None) or "").startswith(_WORK)]
+    for name in stale:
+        del sys.modules[name]
+    if _WORK not in sys.path:
+        sys.path.insert(0, _WORK)
+    importlib.invalidate_caches()
+    for name, content in (files or {}).items():
+        path = os.path.join(_WORK, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+
+
+# ----------------------------------------------------------------------
 # Interactive run
 # ----------------------------------------------------------------------
 def _interactive_input(prompt=""):
@@ -78,8 +109,9 @@ def _interactive_input(prompt=""):
     return value
 
 
-def run_main(code):
+def run_main(code, files_json="{}"):
     filename = "<main.py>"
+    _fresh_workdir(json.loads(files_json))
     _register_source(filename, code)
     ns = {"__name__": "__main__", "__builtins__": builtins}
     old_input = builtins.input
@@ -196,6 +228,7 @@ def _compare_output(expected_text, got_text):
 
 
 def _run_one(code, test):
+    _fresh_workdir(test.get("files"))
     ns, out, err = _exec_solution(code, test.get("stdin", []))
     if err:
         return {

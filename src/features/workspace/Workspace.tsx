@@ -12,6 +12,7 @@ import { readLocal, writeLocal } from "@/lib/settings";
 import { Button } from "@/ui/Button";
 import { ChevronIcon, PlayIcon, ResetIcon, StopIcon, CheckIcon } from "@/ui/Icon";
 import { Markdown } from "@/ui/Markdown";
+import { TaskFiles } from "@/ui/TaskFiles";
 import { cn } from "@/lib/cn";
 import { useWorkspace } from "./store";
 import { useVisualizer } from "@/features/visualizer/store";
@@ -70,9 +71,11 @@ export function Workspace() {
     [key],
   );
 
+  const taskFiles = active?.task.files;
+
   const run = async () => {
     setTab("console");
-    const res = await r.run(code);
+    const res = await r.run(code, taskFiles);
     if (res?.error?.line) setErrorMark({ line: res.error.line, message: `${res.error.type}: ${res.error.message}` });
   };
 
@@ -143,6 +146,7 @@ export function Workspace() {
           >
             <div className="max-h-48 overflow-auto px-4 py-3">
               <Markdown text={active.task.prompt} className="text-[13px]" />
+              <TaskFiles files={taskFiles} />
             </div>
           </motion.div>
         )}
@@ -195,7 +199,7 @@ export function Workspace() {
             <Button
               size="sm"
               variant="ghost"
-              onClick={() => showSteps(code, exampleInput())}
+              onClick={() => showSteps(code, exampleInput(), taskFiles)}
               disabled={busy || r.blocked}
               title="Пройти код по шагам"
             >
