@@ -1,0 +1,32 @@
+title: Обмен местами
+difficulty: 1
+after: 01-start
+task: |
+  Прочитай два слова, каждое в своей строке, поменяй значения переменных `first` и `second` местами и выведи их через пробел. Для `кот` и `пёс` вывод `пёс кот`.
+code: |
+  first = input()
+  second = input()
+  first = second
+  second = first
+  print(first, second)
+bugs:
+  - lines: [3, 4]
+    category: logic
+    explanation: |
+      После `first = second` старое значение `first` потеряно, и обе переменные указывают на второе слово. Вывод `пёс пёс`. В Python обмен делается одной строкой: `first, second = second, first`.
+fixed: |
+  first = input()
+  second = input()
+  first, second = second, first
+  print(first, second)
+tests:
+  - name: кот и пёс
+    stdin: ["кот", "пёс"]
+    output: "пёс кот"
+  - name: одинаковые
+    stdin: ["а", "а"]
+    output: "а а"
+  - name: числа
+    hidden: true
+    stdin: ["1", "2"]
+    output: "2 1"

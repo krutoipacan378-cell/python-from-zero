@@ -1,0 +1,281 @@
+title: Ввод данных
+minutes: 50
+summary: input, подсказка, преобразование int и float, почему числа склеиваются.
+topics: [input, int, float]
+
+tasks:
+  - id: greet
+    kind: code
+    title: Приветствие
+    difficulty: 1
+    topics: [input]
+    prompt: |
+      Прочитай имя и выведи `Привет, <имя>!`. Для ввода `Аня`:
+      ```
+      Привет, Аня!
+      ```
+      Обрати внимание: между именем и `!` пробела нет. Используй `sep=""` или собери строку через `+`.
+    starter: |
+      name = input()
+    solution: |
+      name = input()
+      print("Привет, " + name + "!")
+    hints:
+      - "print(\"Привет,\", name, \"!\") поставит лишний пробел перед !."
+      - "Строки можно склеить через +."
+      - "print(\"Привет, \" + name + \"!\")"
+    tests:
+      - name: Аня
+        stdin: ["Аня"]
+        output: "Привет, Аня!"
+      - name: другое имя
+        hidden: true
+        stdin: ["Тимур"]
+        output: "Привет, Тимур!"
+    wrong:
+      - |
+        name = input()
+        print("Привет,", name, "!")
+
+  - id: sum-two
+    kind: code
+    title: Сумма двух чисел
+    difficulty: 1
+    topics: [int]
+    prompt: |
+      Прочитай два целых числа, каждое в своей строке, и выведи их сумму.
+    starter: |
+      a = input()
+      b = input()
+      print(a + b)
+    solution: |
+      a = int(input())
+      b = int(input())
+      print(a + b)
+    hints:
+      - "Что вернёт input(), строку или число?"
+      - "Оберни input() в int()."
+      - "a = int(input())"
+    tests:
+      - name: 2 и 3
+        stdin: ["2", "3"]
+        output: "5"
+      - name: отрицательные
+        stdin: ["-10", "4"]
+        output: "-6"
+      - name: большие
+        hidden: true
+        stdin: ["123456", "654321"]
+        output: "777777"
+    wrong:
+      - |
+        a = input()
+        b = input()
+        print(int(a + b))
+
+  - id: next-year
+    kind: code
+    title: Возраст через год
+    difficulty: 1
+    topics: [int]
+    prompt: |
+      Прочитай имя и возраст (каждое в своей строке). Выведи:
+      ```
+      Аня, через год тебе будет 18
+      ```
+      для ввода `Аня` и `17`.
+    starter: ""
+    solution: |
+      name = input()
+      age = int(input())
+      print(name + ", через год тебе будет", age + 1)
+    hints:
+      - "Имя остаётся строкой, возраст превращаем в число."
+      - "Запятая идёт сразу после имени, без пробела. Склей name + \",\"."
+      - "print(name + \", через год тебе будет\", age + 1)"
+    tests:
+      - name: Аня 17
+        stdin: ["Аня", "17"]
+        output: "Аня, через год тебе будет 18"
+      - name: Олег 30
+        hidden: true
+        stdin: ["Олег", "30"]
+        output: "Олег, через год тебе будет 31"
+    wrong:
+      - |
+        name = input()
+        age = input()
+        print(name + ", через год тебе будет", age + "1")
+
+  - id: average-float
+    kind: code
+    title: Средняя оценка
+    difficulty: 2
+    topics: [float]
+    prompt: |
+      Прочитай три оценки (могут быть дробными, например `4.5`) и выведи их среднее арифметическое. Деление в Python записывается `/`.
+
+      Для `4`, `5`, `3` вывод `4.0`.
+    starter: ""
+    solution: |
+      a = float(input())
+      b = float(input())
+      c = float(input())
+      print((a + b + c) / 3)
+    hints:
+      - "Оценки дробные, значит нужен float(), а не int()."
+      - "Среднее: сумма, делённая на количество. Не забудь скобки вокруг суммы."
+      - "print((a + b + c) / 3)"
+    tests:
+      - name: целые оценки
+        stdin: ["4", "5", "3"]
+        output: "4.0"
+      - name: дробные
+        stdin: ["4.5", "5", "4"]
+        output: "4.5"
+      - name: скобки
+        hidden: true
+        stdin: ["3", "3", "3"]
+        output: "3.0"
+        explain: Без скобок a + b + c / 3 делит только c.
+    wrong:
+      - |
+        a = float(input())
+        b = float(input())
+        c = float(input())
+        print(a + b + c / 3)
+      - |
+        a = int(input())
+        b = int(input())
+        c = int(input())
+        print((a + b + c) / 3)
+
+  - id: rectangle
+    kind: code
+    title: Периметр и площадь
+    difficulty: 2
+    topics: [int]
+    prompt: |
+      Прочитай ширину и высоту прямоугольника (целые) и выведи две строки:
+      ```
+      периметр: 14
+      площадь: 12
+      ```
+      для ввода `3` и `4`.
+    starter: ""
+    solution: |
+      w = int(input())
+      h = int(input())
+      print("периметр:", 2 * (w + h))
+      print("площадь:", w * h)
+    hints:
+      - "Периметр это сумма всех четырёх сторон."
+      - "2 * (w + h)"
+      - "Площадь w * h."
+    tests:
+      - name: 3 на 4
+        stdin: ["3", "4"]
+        output: "периметр: 14\nплощадь: 12"
+      - name: квадрат
+        hidden: true
+        stdin: ["5", "5"]
+        output: "периметр: 20\nплощадь: 25"
+    wrong:
+      - |
+        w = int(input())
+        h = int(input())
+        print("периметр:", 2 * w + h)
+        print("площадь:", w * h)
+
+  - id: predict-concat
+    kind: predict
+    title: Строки и числа
+    difficulty: 1
+    topics: [input, int]
+    prompt: Пользователь ввёл `7`. Что выведет код?
+    code: |
+      x = "7"   # так вернул input()
+      print(x * 3)
+      print(int(x) * 3)
+    output: |
+      777
+      21
+    explanation: |
+      Строка, умноженная на число, повторяется: `"7" * 3` это `"777"`. После `int(x)` это уже число 7, и `7 * 3 = 21`.
+
+  - id: bug-concat
+    kind: findbug
+    inline: true
+    title: Склеенные числа
+    difficulty: 1
+    topics: [input, types]
+    prompt: |
+      Просили: «прочитай цену товара и стоимость доставки, выведи итог». Пользователь вводит `500` и `150`, программа выводит `итого: 500150`. Найди строки с причиной.
+    code: |
+      price = input()
+      delivery = input()
+      print("итого:", price + delivery)
+    bugLines: [1, 2]
+    explanation: |
+      `input()` возвращает строки `"500"` и `"150"`, а `+` для строк склеивает их. Исправлять надо там, где строки получаются: обернуть `input()` в `int()`. Строка 3 выглядит верно, она лишь показывает симптом.
+    solution: |
+      price = int(input())
+      delivery = int(input())
+      print("итого:", price + delivery)
+    hints:
+      - "Какой тип у значения, которое вернул input()?"
+      - "Что делает + со строками?"
+      - "Оберни input() в int() в строках 1 и 2."
+    tests:
+      - name: 500 и 150
+        stdin: ["500", "150"]
+        output: "итого: 650"
+      - name: бесплатная доставка
+        stdin: ["990", "0"]
+        output: "итого: 990"
+
+  - id: bug-extra-input
+    kind: findbug
+    title: Лишний input
+    difficulty: 2
+    topics: [input]
+    prompt: |
+      Просили: «прочитай число и выведи его квадрат». На тесте с вводом `4` программа падает: `EOFError: тест не подал больше строк ввода`. Найди строку с проблемой.
+    code: |
+      n = int(input("Число: "))
+      print("Квадрат числа", input(), "равен", n * n)
+    bugLines: [2]
+    explanation: |
+      Во второй строке ИИ снова вызвал `input()`, хотя число уже прочитано в `n`. Каждый вызов `input()` ждёт новую строку ввода. В тестах её нет, поэтому `EOFError`. Нужно использовать переменную `n`.
+    solution: |
+      n = int(input("Число: "))
+      print("Квадрат числа", n, "равен", n * n)
+    hints:
+      - "Сколько раз вызывается input() и сколько строк в тесте?"
+      - "Число уже лежит в переменной."
+      - "Замени второй input() на n."
+    tests:
+      - name: "4"
+        stdin: ["4"]
+        output: "Квадрат числа 4 равен 16"
+      - name: "-3"
+        stdin: ["-3"]
+        output: "Квадрат числа -3 равен 9"
+
+quiz:
+  - q: Пользователь ввёл 42. Какой тип у результата input()?
+    options: ["int", "float", "str", "Зависит от ввода"]
+    answer: 2
+    explain: input() всегда возвращает строку, даже если введены цифры.
+  - q: Что выведет print(input() + input()) при вводе 1 и 2?
+    options: ["3", "12", "TypeError", "1 2"]
+    answer: 1
+    explain: Обе строки склеиваются.
+  - q: Чем int(input()) отличается от input()?
+    options: ["Ничем", "Результат превращается в целое число", "Ввод принимает только цифры", "Подсказка выводится числом"]
+    answer: 1
+    explain: Сначала input() возвращает строку, затем int() превращает её в число.
+  - q: Что произойдёт при int("3.5")?
+    options: ["3", "4", "3.5", "ValueError"]
+    answer: 3
+    explain: int() принимает только запись целого числа. Для "3.5" нужен float(), а затем при желании int().

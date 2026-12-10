@@ -1,0 +1,282 @@
+title: Читаем ошибки
+minutes: 60
+summary: Traceback снизу вверх, частые типы ошибок, «где упало» против «откуда пришло», алгоритм починки.
+topics: [traceback, errors, debugging]
+
+tasks:
+  - id: fix-syntax
+    kind: code
+    title: Почини синтаксис
+    difficulty: 1
+    topics: [SyntaxError]
+    prompt: |
+      В заготовке три синтаксические ошибки. Запусти, прочитай ошибку, исправь, запусти снова, и так пока всё не заработает. Программа должна прочитать имя и вывести:
+      ```
+      Имя: Аня
+      Длина: 3
+      ```
+      `len(name)` возвращает количество символов.
+    starter: |
+      name = input(
+      print("Имя: " + name)
+      print("Длина:", len(name)
+    solution: |
+      name = input()
+      print("Имя: " + name)
+      print("Длина:", len(name))
+    hints:
+      - "Python показывает только первую синтаксическую ошибку. Исправляй по одной."
+      - "Посчитай открывающие и закрывающие скобки в каждой строке."
+      - "Не хватает ) в строке 1 и в строке 3."
+    tests:
+      - name: Аня
+        stdin: ["Аня"]
+        output: "Имя: Аня\nДлина: 3"
+      - name: длинное имя
+        hidden: true
+        stdin: ["Александра"]
+        output: "Имя: Александра\nДлина: 10"
+    wrong:
+      - |
+        name = input()
+        print("Имя: " + name)
+        print("Длина:", len("name"))
+
+  - id: fix-name-error
+    kind: code
+    title: Почини NameError
+    difficulty: 1
+    topics: [NameError]
+    prompt: |
+      Программа должна прочитать ширину и высоту и вывести площадь. Она падает с `NameError`. Исправь заготовку.
+    starter: |
+      width = int(input())
+      height = int(input())
+      area = widht * height
+      print(Area)
+    solution: |
+      width = int(input())
+      height = int(input())
+      area = width * height
+      print(area)
+    hints:
+      - "Прочитай, какого имени не существует."
+      - "Сравни написание имён буква за буквой, учитывая регистр."
+      - "widht → width, Area → area."
+    tests:
+      - name: 3 и 4
+        stdin: ["3", "4"]
+        output: "12"
+      - name: 10 и 0
+        hidden: true
+        stdin: ["10", "0"]
+        output: "0"
+    wrong:
+      - |
+        width = int(input())
+        height = int(input())
+        area = width + height
+        print(area)
+
+  - id: fix-split-bill
+    kind: code
+    title: Делим счёт
+    difficulty: 2
+    topics: [ZeroDivisionError]
+    prompt: |
+      Прочитай сумму счёта и число людей. Выведи, сколько платит каждый, через `round(x, 2)`. Если людей 0, выведи `некому платить` вместо деления (это защищает от `ZeroDivisionError`).
+
+      Проверку «если» мы подробно разберём позже, вот шаблон:
+      ```python
+      if people == 0:
+          print("некому платить")
+      else:
+          print(...)
+      ```
+    starter: |
+      total = float(input())
+      people = int(input())
+      print(round(total / people, 2))
+    solution: |
+      total = float(input())
+      people = int(input())
+      if people == 0:
+          print("некому платить")
+      else:
+          print(round(total / people, 2))
+    hints:
+      - "Деление нужно выполнять только если people не 0."
+      - "Используй шаблон if/else из условия."
+      - "Строка с делением уходит в ветку else с отступом 4 пробела."
+    tests:
+      - name: 1000 на 4
+        stdin: ["1000", "4"]
+        output: "250.0"
+      - name: 100 на 3
+        stdin: ["100", "3"]
+        output: "33.33"
+      - name: ноль людей
+        stdin: ["500", "0"]
+        output: "некому платить"
+    wrong:
+      - |
+        total = float(input())
+        people = int(input())
+        print(round(total / (people + 1), 2))
+
+  - id: predict-which-error
+    kind: predict
+    title: Где остановится
+    difficulty: 2
+    topics: [traceback, order]
+    prompt: Что успеет вывести программа до ошибки? Напиши только вывод до traceback.
+    code: |
+      print("старт")
+      x = int("12")
+      print("x =", x)
+      y = int("12.5")
+      print("y =", y)
+    raises: true
+    output: |
+      старт
+      x = 12
+    explanation: |
+      `int("12")` работает. `int("12.5")` падает с `ValueError`: это не запись целого числа. Всё ниже строки 4 не выполнится.
+
+  - id: predict-syntax-nothing
+    kind: predict
+    title: Синтаксис ломает всё
+    difficulty: 2
+    topics: [SyntaxError]
+    prompt: Что выведет программа до сообщения об ошибке? Если ничего, оставь поле пустым.
+    code: |
+      print("один")
+      print("два"
+      print("три")
+    raises: true
+    output: ""
+    explanation: |
+      Незакрытая скобка в строке 2 это `SyntaxError`. Python проверяет синтаксис всего файла до запуска, поэтому не выполнится даже первая строка.
+
+  - id: bug-where-from
+    kind: findbug
+    inline: true
+    title: Упало не там, где сломалось
+    difficulty: 2
+    topics: [traceback, ZeroDivisionError]
+    prompt: |
+      Задание для ИИ: «прочитай число гостей и бюджет вечеринки, выведи бюджет на гостя». Ввод: `5` и `3000`. Результат:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 4, in <module>
+          print("на гостя:", budget / guests)
+      ZeroDivisionError: division by zero
+      ```
+      Гостей 5, а не 0. Найди строку, где на самом деле ошибка.
+    code: |
+      guests = int(input())
+      budget = int(input())
+      guests = 0
+      print("на гостя:", budget / guests)
+    bugLines: [3]
+    explanation: |
+      Упало на строке 4, но деление тут ни при чём: оно верное. Ноль пришёл из строки 3, где `guests = 0` затёрла прочитанное значение. Это остаток отладки, который ИИ забыл убрать. Классический случай «упало здесь, сломалось выше».
+    solution: |
+      guests = int(input())
+      budget = int(input())
+      print("на гостя:", budget / guests)
+    hints:
+      - "Ноль откуда-то взялся. Где guests получает значение?"
+      - "Пройди код по шагам и следи за guests."
+      - "Удали строку 3."
+    tests:
+      - name: 5 и 3000
+        stdin: ["5", "3000"]
+        output: "на гостя: 600.0"
+      - name: 4 и 1000
+        stdin: ["4", "1000"]
+        output: "на гостя: 250.0"
+
+  - id: bug-symptom-fix
+    kind: findbug
+    inline: true
+    title: Починил симптом
+    difficulty: 2
+    topics: [ValueError, input]
+    prompt: |
+      Код складывал два числа и падал с `ValueError: invalid literal for int() with base 10: '2.5'`, когда вводили дробные. Пользователь попросил ИИ «исправить ошибку», и ИИ выдал версию ниже. Ошибки больше нет, но для ввода `2.5` и `1.5` выводится `3`, а надо `4.0`. Найди строки с проблемой.
+    code: |
+      a = int(float(input()))
+      b = int(float(input()))
+      print(a + b)
+    bugLines: [1, 2]
+    explanation: |
+      ИИ убрал **симптом** (`ValueError`), но не причину. `int(float("2.5"))` молча отбрасывает дробную часть, и сумма получается неверной. Ошибки нет, а результат неправильный. Это хуже падения: такую ошибку заметят не сразу. Правильно читать дробные через `float()`.
+    solution: |
+      a = float(input())
+      b = float(input())
+      print(a + b)
+    hints:
+      - "Что делает int() с числом 2.5?"
+      - "Задача требует дробную сумму. Какой тип нужен?"
+      - "Убери int() и оставь float(input())."
+    tests:
+      - name: 2.5 и 1.5
+        stdin: ["2.5", "1.5"]
+        output: "4.0"
+      - name: целые
+        stdin: ["2", "3"]
+        output: "5.0"
+
+  - id: bug-indent
+    kind: findbug
+    title: Отступ
+    difficulty: 1
+    topics: [IndentationError]
+    prompt: |
+      Код не запускается:
+      ```
+        File "<main.py>", line 2
+          print("скидка:", price // 10)
+      IndentationError: unexpected indent
+      ```
+      Найди строку.
+    code: |
+      price = int(input())
+          print("скидка:", price // 10)
+    bugLines: [2]
+    explanation: |
+      `unexpected indent` значит «отступ, которого не ждали». Отступы в Python часть синтаксиса: они появляются только внутри блоков (`if`, `for`, функции). Здесь блока нет, отступ лишний.
+    solution: |
+      price = int(input())
+      print("скидка:", price // 10)
+    hints:
+      - "Что значит unexpected indent?"
+      - "Есть ли перед строкой 2 конструкция, после которой нужен отступ?"
+      - "Убери пробелы в начале строки 2."
+    tests:
+      - name: "500"
+        stdin: ["500"]
+        output: "скидка: 50"
+
+quiz:
+  - q: С какой строки начинать читать traceback?
+    options: ["С первой, Traceback (most recent call last)", "С последней, где тип ошибки", "С середины", "Неважно"]
+    answer: 1
+    explain: Последняя строка говорит тип ошибки и причину. Дальше смотри, на какой строке кода это случилось.
+  - q: Программа упала с ZeroDivisionError в строке 10. Где ошибка?
+    options: ["Точно в строке 10", "Там, откуда пришёл ноль, возможно выше", "В последней строке файла", "В Python"]
+    answer: 1
+    explain: Строка 10 это место падения. Причина там, где появилось нулевое значение.
+  - q: Чем SyntaxError отличается от остальных ошибок?
+    options: ["Она не останавливает программу", "Python находит её до запуска и не выполняет ни одной строки", "Она бывает только в первой строке", "Её нельзя исправить"]
+    answer: 1
+    explain: Синтаксис проверяется для всего файла до выполнения.
+  - q: ИИ «исправил» ValueError, обернув int(...) так, что ошибки больше нет, но ответ неверный. Как это назвать?
+    options: ["Хорошее исправление", "Починен симптом, а не причина", "Оптимизация", "Рефакторинг"]
+    answer: 1
+    explain: Ошибка исчезла, но поведение неверное. Проверяй исправления на реальных данных.
+  - q: Что лучше всего отправить ИИ, когда просишь исправить ошибку?
+    options: ["«Не работает, почини»", "Полный traceback, код и ожидаемый результат", "Только последнюю строку ошибки", "Скриншот без текста"]
+    answer: 1
+    explain: Полный контекст избавляет модель от угадывания.

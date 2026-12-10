@@ -7,7 +7,7 @@
  *   - every find-the-bug snippet fails at least one test, its fix passes all
  *   - every predict-the-output answer equals the real output
  *   - every ```python run block in lesson.mdx runs without an exception
- *     (use ```python run error for examples that must raise)
+ *     (use ```python run error for examples that must raise, ```python run input for interactive ones)
  *
  * Usage: npm run verify [-- filter]
  */
@@ -77,6 +77,17 @@ async function main() {
         const meta = m[1].trim().split(/\s+/);
         if (!meta.includes("run")) return;
         const expectError = meta.includes("error");
+        if (meta.includes("input")) {
+          // Interactive example: only check that it compiles (input() needs a live user).
+          checks++;
+          try {
+            py.globals.set("__src", m[2]);
+            py.runPython("compile(__src, '<main.py>', 'exec')");
+          } catch (e) {
+            fail(id, `пример #${i + 1} (input) не компилируется: ${String(e).split("\n").slice(-2).join(" ")}`);
+          }
+          return;
+        }
         stdout = "";
         const res = JSON.parse(runMain(m[2]) as string);
         checks++;
@@ -85,7 +96,7 @@ async function main() {
         // The step visualizer must handle every example.
         const tr = JSON.parse(traceCode(m[2], "[]", 1000) as string);
         checks++;
-        if (!tr.steps.length) fail(id, `пример #${i + 1}: визуализатор не записал шагов`);
+        if (!tr.steps.length && !expectError) fail(id, `пример #${i + 1}: визуализатор не записал шагов`);
         if (!expectError && tr.error) fail(id, `пример #${i + 1}: ошибка в визуализаторе: ${tr.error.message}`);
       });
       console.log(`  ${dim("примеры:")} ${blocks.filter((b) => b[1].includes("run")).length}`);
@@ -112,15 +123,26 @@ async function main() {
           for (const l of [...t.bugLines, ...t.alsoOk]) if (l > lines) errs.push(`строка ${l} вне кода (${lines} строк)`);
           const bug = test(t.code, t.tests);
           checks++;
-          if (bug.results.every((x) => x.passed)) errs.push("код с багом проходит все тесты");
+          if (!bug.compileError && bug.results.every((x) => x.passed)) errs.push("код с багом проходит все тесты");
           const fix = test(t.solution, t.tests);
           checks++;
           for (const x of fix.results) if (!x.passed) errs.push(`исправление не прошло «${x.name}»: ${x.message}`);
         } else if (t.kind === "predict") {
-          const r = test(t.code, [{ name: "predict", output: t.output }]);
           checks++;
-          if (r.compileError) errs.push(`код не компилируется`);
-          for (const x of r.results) if (!x.passed) errs.push(`ответ не совпадает с реальным выводом: ${x.message}`);
+          if (t.raises) {
+            stdout = "";
+            const res = JSON.parse(runMain(t.code) as string);
+            const norm = (x: string) => x.split("\n").map((l) => l.trimEnd()).join("\n").trim();
+            if (res.ok) errs.push("помечен raises, но код не упал");
+            const before = res.error?.text ? stdout.split(res.error.text)[0] : stdout;
+            if (res.ok) {
+              /* reported above */
+            } else if (norm(before) !== norm(t.output)) errs.push(`вывод до ошибки другой: ${JSON.stringify(stdout)}`);
+          } else {
+            const r = test(t.code, [{ name: "predict", output: t.output }]);
+            if (r.compileError) errs.push(`код не компилируется`);
+            for (const x of r.results) if (!x.passed) errs.push(`ответ не совпадает с реальным выводом: ${x.message}`);
+          }
         }
         if (errs.length) {
           console.log(`  ${red("FAIL")} ${t.id}`);
@@ -153,7 +175,7 @@ async function main() {
       for (const l of b.bugs.flatMap((x) => x.lines)) if (l > lines) errs.push(`строка ${l} вне кода (${lines} строк)`);
       const bug = test(b.code, b.tests);
       checks++;
-      if (bug.results.length && bug.results.every((x) => x.passed)) errs.push("код с багами проходит все тесты");
+      if (!bug.compileError && bug.results.length && bug.results.every((x) => x.passed)) errs.push("код с багами проходит все тесты");
       const fix = test(b.fixed, b.tests);
       checks++;
       if (fix.compileError) errs.push("исправление не компилируется");

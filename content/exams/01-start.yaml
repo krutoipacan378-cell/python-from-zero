@@ -1,0 +1,110 @@
+title: Старт
+minutes: 30
+pass: 70
+theory:
+  - q: Что выведет код?
+    code: |
+      print("a", "b", sep="")
+      print("c", end="")
+      print("d")
+    options: ["`ab` и `cd` на разных строках", "`a b` и `c d`", "`abcd`", "`ab`, `c`, `d` на трёх строках"]
+    answer: 0
+    explain: "`sep=\"\"` склеивает значения без пробела, `end=\"\"` не переводит строку после `c`."
+  - q: Что окажется в `y`?
+    code: |
+      x = 3
+      y = x
+      x = x + 10
+    options: ["`13`", "`3`", "`10`", "`NameError`"]
+    answer: 1
+    explain: "`y` получил значение 3. Последующее изменение `x` на `y` не влияет."
+  - q: Пользователь ввёл `4`. Что выведет `print(input() * 2)`?
+    options: ["`8`", "`44`", "`4 4`", "`TypeError`"]
+    answer: 1
+    explain: "`input()` вернул строку `\"4\"`, строка умножается повтором."
+  - q: Какая ошибка будет у `int("10.5")`?
+    options: ["`TypeError`", "`ValueError`", "`SyntaxError`", "Ошибки не будет, получится 10"]
+    answer: 1
+    explain: "Тип аргумента правильный (строка), но значение не является записью целого числа."
+  - q: "Traceback заканчивается так: `NameError: name 'totl' is not defined`. Что вероятнее всего?"
+    options: ["Деление на ноль", "Опечатка в имени переменной", "Забыта кавычка", "Неверный тип"]
+    answer: 1
+    explain: "`NameError` значит, что такого имени нет. Обычно это опечатка или использование до присваивания."
+  - q: Что даст `round(2.7)` и `int(2.7)`?
+    options: ["`3` и `3`", "`3` и `2`", "`2` и `2`", "`2.7` и `2`"]
+    answer: 1
+    explain: "`round` округляет, `int` отбрасывает дробную часть."
+  - q: Программа упала с `SyntaxError` в строке 5. Что успело выполниться?
+    options: ["Строки 1–4", "Ничего", "Только строка 5", "Вся программа, кроме строки 5"]
+    answer: 1
+    explain: "Синтаксис проверяется до запуска, поэтому не выполняется ни одна строка."
+  - q: "Что выведет `print(type(5 / 5))`?"
+    options: ["`<class 'int'>`", "`<class 'float'>`", "`1`", "`1.0`"]
+    answer: 1
+    explain: "Оператор `/` всегда даёт `float`."
+code:
+  - id: minutes-hours
+    title: Время в пути
+    difficulty: 1
+    prompt: |
+      Прочитай расстояние в километрах и скорость в км/ч (целые числа). Выведи время в пути в часах, округлённое через `round(x, 1)`. Для `150` и `60` вывод `2.5`.
+    starter: ""
+    solution: |
+      distance = int(input())
+      speed = int(input())
+      print(round(distance / speed, 1))
+    hints: ["Время это расстояние, делённое на скорость.", "Не забудь превратить ввод в числа.", "print(round(distance / speed, 1))"]
+    tests:
+      - name: 150 и 60
+        stdin: ["150", "60"]
+        output: "2.5"
+      - name: 100 и 30
+        stdin: ["100", "30"]
+        output: "3.3"
+      - name: ровно
+        hidden: true
+        stdin: ["120", "60"]
+        output: "2.0"
+    wrong:
+      - |
+        distance = int(input())
+        speed = int(input())
+        print(round(speed / distance, 1))
+      - |
+        distance = input()
+        speed = input()
+        print(distance, speed)
+  - id: business-card
+    title: Визитка
+    difficulty: 2
+    prompt: |
+      Прочитай имя, фамилию и год рождения. Выведи две строки:
+      ```
+      Фамилия: Петров, имя: Иван
+      Возраст в 2030: 25
+      ```
+      для ввода `Иван`, `Петров`, `2005`. После двоеточия и запятой один пробел.
+    starter: ""
+    solution: |
+      name = input()
+      surname = input()
+      year = int(input())
+      print("Фамилия: " + surname + ", имя: " + name)
+      print("Возраст в 2030:", 2030 - year)
+    hints: ["Порядок ввода: имя, фамилия, год. Порядок вывода другой.", "Год нужно превратить в int.", "Первую строку удобно собрать через +."]
+    tests:
+      - name: Иван Петров
+        stdin: ["Иван", "Петров", "2005"]
+        output: "Фамилия: Петров, имя: Иван\nВозраст в 2030: 25"
+      - name: другие данные
+        hidden: true
+        stdin: ["Мария", "Ли", "2010"]
+        output: "Фамилия: Ли, имя: Мария\nВозраст в 2030: 20"
+    wrong:
+      - |
+        name = input()
+        surname = input()
+        year = int(input())
+        print("Фамилия: " + name + ", имя: " + surname)
+        print("Возраст в 2030:", 2030 - year)
+bughunt: [bh-input-sum, bh-shadow-input]

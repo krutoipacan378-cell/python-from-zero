@@ -43,6 +43,8 @@ export const predictTaskSchema = z.object({
   code: z.string(),
   /** Filled in and checked by `npm run verify` against the real interpreter. */
   output: z.string(),
+  /** The code ends with an exception; `output` is what is printed before it. */
+  raises: z.boolean().default(false),
   explanation: z.string(),
 });
 

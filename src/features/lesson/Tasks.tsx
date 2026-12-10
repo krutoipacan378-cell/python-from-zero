@@ -197,7 +197,8 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
           <div>
             <div className="mb-1 text-2xs font-medium uppercase tracking-wider text-subtle">Реальный вывод</div>
             <pre className="rounded-md border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg">
-              {normOut(task.output)}
+              {normOut(task.output) || <span className="text-subtle">(ничего)</span>}
+              {task.raises && <div className="mt-1 text-err">…и дальше программа падает с ошибкой</div>}
             </pre>
           </div>
           <Markdown text={task.explanation} className="text-muted" />

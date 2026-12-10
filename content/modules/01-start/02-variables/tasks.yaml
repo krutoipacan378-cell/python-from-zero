@@ -1,0 +1,284 @@
+title: Переменные
+minutes: 50
+summary: Присваивание, перезапись, +=, правила имён, NameError и обмен значений.
+topics: [variables, assignment, naming]
+
+tasks:
+  - id: order-total
+    kind: code
+    title: Сумма заказа
+    difficulty: 1
+    topics: [variables]
+    prompt: |
+      В заготовке есть цена пиццы и количество. Создай переменную `total`, равную цене, умноженной на количество, и выведи:
+      ```
+      к оплате: 1470
+      ```
+      Число не пиши руками, считай через переменные.
+    starter: |
+      price = 490
+      count = 3
+    solution: |
+      price = 490
+      count = 3
+      total = price * count
+      print("к оплате:", total)
+    hints:
+      - "Умножение в Python записывается звёздочкой *."
+      - "total = price * count"
+      - "print(\"к оплате:\", total)"
+    tests:
+      - name: вывод
+        output: "к оплате: 1470"
+      - name: есть переменная total
+        code: |
+          expect_eq(total, 1470, "значение total")
+      - name: без чисел руками
+        hidden: true
+        code: |
+          assert "1470" not in SOURCE, "Посчитай 1470 через переменные"
+    wrong:
+      - |
+        price = 490
+        count = 3
+        print("к оплате:", 1470)
+
+  - id: swap
+    kind: code
+    title: Поменять местами
+    difficulty: 1
+    topics: [swap]
+    prompt: |
+      Поменяй значения переменных `left` и `right` местами, не используя чисел (только имена переменных), и выведи их через пробел. Должно получиться `правый левый`.
+    starter: |
+      left = "левый"
+      right = "правый"
+    solution: |
+      left = "левый"
+      right = "правый"
+      left, right = right, left
+      print(left, right)
+    hints:
+      - "Если сначала написать left = right, старое значение left потеряется."
+      - "В Python можно присвоить две переменные сразу: a, b = ..."
+      - "left, right = right, left"
+    tests:
+      - name: вывод
+        output: "правый левый"
+      - name: значения поменялись
+        code: |
+          expect_eq(left, "правый", "left")
+          expect_eq(right, "левый", "right")
+      - name: строки не переписаны руками
+        hidden: true
+        code: |
+          assert SOURCE.count('"левый"') + SOURCE.count("'левый'") == 1, "Не задавай значения заново, поменяй переменные местами"
+    wrong:
+      - |
+        left = "левый"
+        right = "правый"
+        left = right
+        right = left
+        print(left, right)
+
+  - id: lives
+    kind: code
+    title: Счётчик жизней
+    difficulty: 1
+    topics: [augmented-assignment]
+    prompt: |
+      У игрока 5 жизней. Он дважды теряет по одной жизни и один раз находит аптечку (+3). Используя `-=` и `+=`, измени переменную `lives` и выведи итог:
+      ```
+      жизни: 6
+      ```
+    starter: |
+      lives = 5
+    solution: |
+      lives = 5
+      lives -= 1
+      lives -= 1
+      lives += 3
+      print("жизни:", lives)
+    hints:
+      - "lives -= 1 уменьшает значение на 1."
+      - "Нужно два вычитания и одно прибавление."
+      - "lives -= 1; lives -= 1; lives += 3, затем print."
+    tests:
+      - name: вывод
+        output: "жизни: 6"
+      - name: используются += и -=
+        hidden: true
+        code: |
+          assert "-=" in SOURCE and "+=" in SOURCE, "Используй операторы -= и +="
+    wrong:
+      - |
+        lives = 5
+        lives -= 1
+        lives += 3
+        print("жизни:", lives)
+
+  - id: seconds
+    kind: code
+    title: Минуты в секунды
+    difficulty: 2
+    topics: [variables]
+    prompt: |
+      Фильм идёт `minutes = 125` минут. Создай переменную `seconds` и выведи:
+      ```
+      125 мин = 7500 сек
+      ```
+      Используй переменные, а не числа 7500 и 125 в `print`.
+    starter: |
+      minutes = 125
+    solution: |
+      minutes = 125
+      seconds = minutes * 60
+      print(minutes, "мин =", seconds, "сек")
+    hints:
+      - "В минуте 60 секунд."
+      - "seconds = minutes * 60"
+      - "print(minutes, \"мин =\", seconds, \"сек\")"
+    tests:
+      - name: вывод
+        output: "125 мин = 7500 сек"
+      - name: переменная seconds
+        code: |
+          expect_eq(seconds, 7500, "seconds")
+    wrong:
+      - |
+        minutes = 125
+        seconds = minutes * 100
+        print(minutes, "мин =", seconds, "сек")
+
+  - id: predict-reassign
+    kind: predict
+    title: Перезапись
+    difficulty: 1
+    topics: [assignment]
+    code: |
+      x = 4
+      y = x
+      x = 10
+      print(x, y)
+    output: |
+      10 4
+    explanation: |
+      `y = x` кладёт в `y` текущее значение `x`, то есть 4. Потом `x` переклеили на 10, но `y` от этого не меняется: он указывает на своё значение 4.
+
+  - id: predict-update
+    kind: predict
+    title: Цепочка обновлений
+    difficulty: 2
+    topics: [augmented-assignment]
+    code: |
+      n = 2
+      n *= 3
+      n += n
+      n -= 1
+      print(n)
+    output: |
+      11
+    explanation: |
+      `n *= 3` даёт 6. `n += n` это `n = 6 + 6`, получается 12. Минус 1 даёт 11.
+
+  - id: predict-swap-naive
+    kind: predict
+    title: Наивный обмен
+    difficulty: 2
+    topics: [swap]
+    code: |
+      a = "кот"
+      b = "пёс"
+      a = b
+      b = a
+      print(a, b)
+    output: |
+      пёс пёс
+    explanation: |
+      После `a = b` в обеих переменных `"пёс"`, значение `"кот"` уже потеряно. Вторая строка присваивает `b` то же самое. Правильно: `a, b = b, a`.
+
+  - id: bug-typo-name
+    kind: findbug
+    inline: true
+    title: Опечатка в имени
+    difficulty: 1
+    topics: [NameError, traceback]
+    prompt: |
+      ИИ написал расчёт скидки. При запуске:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 4, in <module>
+          print("к оплате:", finall_price)
+      NameError: name 'finall_price' is not defined. Did you mean: 'final_price'?
+      ```
+      Найди строку с ошибкой.
+    code: |
+      price = 1000
+      discount = 150
+      final_price = price - discount
+      print("к оплате:", finall_price)
+    bugLines: [4]
+    explanation: |
+      `NameError` значит: такого имени нет. Переменная создана как `final_price`, а используется `finall_price` с двумя `l`. Python даже подсказывает: `Did you mean: 'final_price'?`. Эти подсказки в конце ошибки стоит читать всегда.
+    solution: |
+      price = 1000
+      discount = 150
+      final_price = price - discount
+      print("к оплате:", final_price)
+    hints:
+      - "Что значит is not defined?"
+      - "Сравни имя в строке 4 с именем в строке 3 буква за буквой."
+      - "Исправь finall_price на final_price."
+    tests:
+      - name: вывод
+        output: "к оплате: 850"
+
+  - id: bug-order
+    kind: findbug
+    title: Использование до создания
+    difficulty: 2
+    topics: [NameError, order]
+    prompt: |
+      Код должен вывести `площадь: 24`. Он падает с `NameError: name 'area' is not defined` в строке 3. Найди строку, которая стоит не на своём месте.
+    code: |
+      width = 4
+      height = 6
+      print("площадь:", area)
+      area = width * height
+    bugLines: [3, 4]
+    explanation: |
+      Python выполняет строки сверху вниз. В строке 3 переменной `area` ещё нет: она появится только в строке 4. Вычисление должно стоять раньше вывода.
+    solution: |
+      width = 4
+      height = 6
+      area = width * height
+      print("площадь:", area)
+    hints:
+      - "В каком порядке выполняются строки?"
+      - "Где создаётся area и где она используется?"
+      - "Поменяй строки 3 и 4 местами."
+    tests:
+      - name: вывод
+        output: "площадь: 24"
+
+quiz:
+  - q: Что означает x = x + 1?
+    options: ["x равен x + 1, что невозможно", "Взять текущий x, прибавить 1 и сохранить результат в x", "Синтаксическая ошибка", "Сравнить x и x + 1"]
+    answer: 1
+    explain: Знак = это присваивание. Сначала вычисляется правая часть, потом результат получает имя слева.
+  - q: Какое имя переменной недопустимо?
+    options: ["user_name", "name2", "2name", "_tmp"]
+    answer: 2
+    explain: Имя не может начинаться с цифры.
+  - q: Что выведет код?
+    code: |
+      Total = 5
+      total = 7
+      print(Total)
+    options: ["7", "5", "12", "NameError"]
+    answer: 1
+    explain: Регистр важен, Total и total это разные переменные.
+  - q: После a, b = b, a при a = 1 и b = 2 значения будут
+    options: ["a = 1, b = 2", "a = 2, b = 1", "a = 2, b = 2", "a = 1, b = 1"]
+    answer: 1
+    explain: Правая часть вычисляется целиком до присваивания, поэтому значения честно меняются местами.

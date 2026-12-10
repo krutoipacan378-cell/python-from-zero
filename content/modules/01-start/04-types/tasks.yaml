@@ -1,0 +1,301 @@
+title: Типы данных
+minutes: 55
+summary: int, float, str, bool, type(), преобразования, TypeError и неточность float.
+topics: [types, int, float, str, bool, conversion]
+
+tasks:
+  - id: type-names
+    kind: code
+    title: Какой это тип
+    difficulty: 1
+    topics: [type]
+    prompt: |
+      Прочитай строку и выведи три строки: тип самой строки, тип результата `int()` от неё и тип результата `float()` от неё. Для ввода `12`:
+      ```
+      <class 'str'>
+      <class 'int'>
+      <class 'float'>
+      ```
+    starter: |
+      s = input()
+    solution: |
+      s = input()
+      print(type(s))
+      print(type(int(s)))
+      print(type(float(s)))
+    hints:
+      - "type(x) возвращает тип значения, print его выводит."
+      - "Сначала преобразуй, потом спроси тип: type(int(s))."
+      - "Три print: type(s), type(int(s)), type(float(s))."
+    tests:
+      - name: "12"
+        stdin: ["12"]
+        output: "<class 'str'>\n<class 'int'>\n<class 'float'>"
+    wrong:
+      - |
+        s = input()
+        print(type(s))
+        print(type(s))
+        print(type(s))
+
+  - id: age-sentence
+    kind: code
+    title: Фраза через +
+    difficulty: 1
+    topics: [str, conversion]
+    prompt: |
+      Прочитай год рождения и выведи **одной строкой через `+`** (без запятых в `print`):
+      ```
+      В 2030 году тебе будет 22
+      ```
+      для ввода `2008`.
+    starter: |
+      year = int(input())
+    solution: |
+      year = int(input())
+      age = 2030 - year
+      print("В 2030 году тебе будет " + str(age))
+    hints:
+      - "Сначала посчитай возраст как число."
+      - "Склеить строку с числом нельзя, переведи число в строку через str()."
+      - "print(\"В 2030 году тебе будет \" + str(2030 - year))"
+    tests:
+      - name: "2008"
+        stdin: ["2008"]
+        output: "В 2030 году тебе будет 22"
+      - name: "1990"
+        hidden: true
+        stdin: ["1990"]
+        output: "В 2030 году тебе будет 40"
+    wrong:
+      - |
+        year = int(input())
+        print("В 2030 году тебе будет " + str(2030) + str(-year))
+
+  - id: truncate-round
+    kind: code
+    title: Отбросить или округлить
+    difficulty: 2
+    topics: [int, round]
+    prompt: |
+      Прочитай дробное число и выведи две строки: целую часть через `int()` и округлённое значение через `round()`. Для `7.6`:
+      ```
+      7
+      8
+      ```
+    starter: ""
+    solution: |
+      x = float(input())
+      print(int(x))
+      print(round(x))
+    hints:
+      - "Ввод дробный, читай через float()."
+      - "int() отбрасывает дробную часть, round() округляет."
+      - "print(int(x)) и print(round(x))"
+    tests:
+      - name: "7.6"
+        stdin: ["7.6"]
+        output: "7\n8"
+      - name: "2.2"
+        stdin: ["2.2"]
+        output: "2\n2"
+      - name: отрицательное
+        hidden: true
+        stdin: ["-1.7"]
+        output: "-1\n-2"
+    wrong:
+      - |
+        x = float(input())
+        print(round(x))
+        print(round(x))
+
+  - id: price-total
+    kind: code
+    title: Цена с копейками
+    difficulty: 2
+    topics: [float, round]
+    prompt: |
+      Прочитай цену одной штуки (дробное число) и количество (целое). Выведи стоимость, округлённую до 2 знаков через `round(x, 2)`. Для `19.99` и `3` вывод `59.97`.
+    starter: ""
+    solution: |
+      price = float(input())
+      count = int(input())
+      print(round(price * count, 2))
+    hints:
+      - "Цена дробная (float), количество целое (int)."
+      - "19.99 * 3 даёт 59.97000000000001. Это неточность float."
+      - "print(round(price * count, 2))"
+    tests:
+      - name: 19.99 x 3
+        stdin: ["19.99", "3"]
+        output: "59.97"
+      - name: 0.1 x 3
+        stdin: ["0.1", "3"]
+        output: "0.3"
+      - name: целая цена
+        hidden: true
+        stdin: ["50", "2"]
+        output: "100.0"
+    wrong:
+      - |
+        price = float(input())
+        count = int(input())
+        print(price * count)
+
+  - id: is-empty
+    kind: code
+    title: Пустой ли ввод
+    difficulty: 2
+    topics: [bool]
+    prompt: |
+      Прочитай строку и выведи `True`, если в ней есть хотя бы один символ, иначе `False`. Используй `bool()`.
+    starter: ""
+    solution: |
+      s = input()
+      print(bool(s))
+    hints:
+      - "Пустая строка при преобразовании в bool даёт False."
+      - "Любая непустая строка, даже \"0\" или пробел, даёт True."
+      - "print(bool(input()))"
+    tests:
+      - name: слово
+        stdin: ["кот"]
+        output: "True"
+      - name: пусто
+        stdin: [""]
+        output: "False"
+      - name: строка "0"
+        hidden: true
+        stdin: ["0"]
+        output: "True"
+    wrong:
+      - |
+        s = input()
+        print(bool(int(s)))
+
+  - id: predict-types
+    kind: predict
+    title: Угадай результат
+    difficulty: 2
+    topics: [types]
+    code: |
+      print(7 / 7)
+      print("7" * 2)
+      print(int("7") * 2)
+      print(int(7.99))
+    output: |
+      1.0
+      77
+      14
+      7
+    explanation: |
+      Деление `/` всегда возвращает float, поэтому `1.0`. Строка, умноженная на 2, повторяется. `int("7") * 2` это 14. `int(7.99)` отбрасывает дробную часть.
+
+  - id: predict-bool
+    kind: predict
+    title: Истина или ложь
+    difficulty: 2
+    topics: [bool]
+    code: |
+      print(bool("False"))
+      print(bool(0.0))
+      print(bool(" "))
+    output: |
+      True
+      False
+      True
+    explanation: |
+      `"False"` это непустая строка, значит `True`. `0.0` ноль, значит `False`. Пробел тоже символ, строка не пустая.
+
+  - id: bug-type-concat
+    kind: findbug
+    inline: true
+    title: TypeError в сообщении
+    difficulty: 1
+    topics: [TypeError, traceback]
+    prompt: |
+      ИИ написал вывод заказа. При запуске с вводом `3`:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 3, in <module>
+          print("Заказано пицц: " + count + ", к оплате " + str(total))
+      TypeError: can only concatenate str (not "int") to str
+      ```
+      Найди строку с ошибкой.
+    code: |
+      count = int(input())
+      total = count * 490
+      print("Заказано пицц: " + count + ", к оплате " + str(total))
+    bugLines: [3]
+    explanation: |
+      В строке 3 к строке прибавляется `count`, а это `int`. Причём `total` ИИ обернул в `str()`, а `count` забыл. Нужно `str(count)`. Читай сообщение буквально: «склеивать можно только str, а не int, со str».
+    solution: |
+      count = int(input())
+      total = count * 490
+      print("Заказано пицц: " + str(count) + ", к оплате " + str(total))
+    hints:
+      - "Какие значения склеиваются через + в строке 3?"
+      - "Какой тип у count?"
+      - "Оберни count в str()."
+    tests:
+      - name: "3"
+        stdin: ["3"]
+        output: "Заказано пицц: 3, к оплате 1470"
+      - name: "1"
+        stdin: ["1"]
+        output: "Заказано пицц: 1, к оплате 490"
+
+  - id: bug-float-equal
+    kind: findbug
+    title: Сравнение дробных
+    difficulty: 2
+    topics: [float]
+    prompt: |
+      Просили: «прочитай два дробных числа, выведи `True`, если их сумма равна `0.3` (с точностью до сотых)». Для ввода `0.1` и `0.2` код выводит `False`. Найди строку с ошибкой.
+    code: |
+      a = float(input())
+      b = float(input())
+      print(a + b == 0.3)
+    bugLines: [3]
+    explanation: |
+      `0.1 + 0.2` в float это `0.30000000000000004`, и сравнение через `==` с `0.3` даёт `False`. Сравнивать надо округлённое значение: `round(a + b, 2) == 0.3`.
+    solution: |
+      a = float(input())
+      b = float(input())
+      print(round(a + b, 2) == 0.3)
+    hints:
+      - "Выведи a + b отдельно. Что получилось?"
+      - "float хранит дроби приблизительно."
+      - "Сравни round(a + b, 2) с 0.3."
+    tests:
+      - name: 0.1 и 0.2
+        stdin: ["0.1", "0.2"]
+        output: "True"
+      - name: 0.15 и 0.15
+        stdin: ["0.15", "0.15"]
+        output: "True"
+      - name: не равно
+        stdin: ["0.1", "0.1"]
+        output: "False"
+
+quiz:
+  - q: Какой тип у значения 7 / 7?
+    options: ["int", "float", "str", "bool"]
+    answer: 1
+    explain: Оператор / всегда возвращает float, даже если делится нацело.
+  - q: Что даст int(9.99)?
+    options: ["10", "9", "9.99", "ValueError"]
+    answer: 1
+    explain: int() отбрасывает дробную часть.
+  - q: Что выведет "5" + 5?
+    options: ["10", "55", "TypeError", "5 5"]
+    answer: 2
+    explain: Строку и число нельзя сложить через +.
+  - q: Почему 0.1 + 0.2 == 0.3 даёт False?
+    options: ["Ошибка Python", "float хранит десятичные дроби приблизительно", "== не работает с дробными", "0.3 это строка"]
+    answer: 1
+    explain: Двоичная запись не может точно хранить 0.1 и 0.2, сумма отличается в последнем знаке.
+  - q: Чему равно bool("0")?
+    options: ["False", "True", "0", "Ошибка"]
+    answer: 1
+    explain: Строка "0" не пустая, поэтому True.

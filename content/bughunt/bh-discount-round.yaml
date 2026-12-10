@@ -1,0 +1,30 @@
+title: Цена со скидкой
+difficulty: 2
+after: 01-start
+task: |
+  Прочитай цену (целое число рублей) и выведи цену со скидкой 15%, **округлённую до целого рубля** по обычным правилам округления.
+code: |
+  price = int(input())
+  discounted = price * 0.85
+  print(int(discounted))
+bugs:
+  - lines: [3]
+    category: types
+    also: [float]
+    explanation: |
+      `int()` не округляет, а отбрасывает дробную часть. Для цены 101 скидочная цена `85.85`, и `int` даёт 85 вместо 86. На круглых ценах вроде 1000 баг не виден, поэтому тестируй на «неудобных» числах. Нужен `round()`.
+fixed: |
+  price = int(input())
+  discounted = price * 0.85
+  print(round(discounted))
+tests:
+  - name: "1000"
+    stdin: ["1000"]
+    output: "850"
+  - name: "101"
+    stdin: ["101"]
+    output: "86"
+  - name: "99"
+    hidden: true
+    stdin: ["99"]
+    output: "84"

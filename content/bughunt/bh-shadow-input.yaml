@@ -1,0 +1,27 @@
+title: Имя, которое сломало input
+difficulty: 2
+after: 01-start
+task: |
+  Прочитай имя, затем город. Выведи `<имя> из <город>`.
+code: |
+  input = input("Имя: ")
+  city = input("Город: ")
+  print(input, "из", city)
+bugs:
+  - lines: [1, 3]
+    category: scope
+    also: [types]
+    explanation: |
+      Переменная названа `input`, и после строки 1 это имя указывает на строку с именем, а не на функцию. Вторая строка пытается вызвать строку: `TypeError: 'str' object is not callable`. Никогда не называй переменные именами встроенных функций (`input`, `print`, `list`, `str`, `sum`).
+fixed: |
+  name = input("Имя: ")
+  city = input("Город: ")
+  print(name, "из", city)
+tests:
+  - name: Аня из Казани
+    stdin: ["Аня", "Казани"]
+    output: "Аня из Казани"
+  - name: другие данные
+    hidden: true
+    stdin: ["Лёва", "Томска"]
+    output: "Лёва из Томска"
