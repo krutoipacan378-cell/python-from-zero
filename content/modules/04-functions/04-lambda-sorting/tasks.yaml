@@ -1,0 +1,243 @@
+title: lambda и сортировка по ключу
+minutes: 90
+summary: Функции как значения, lambda, key в sorted/min/max, сортировка по нескольким полям, map и filter.
+topics: [lambda, key, sorted, higher-order]
+
+tasks:
+  - id: sort-by-length
+    kind: code
+    title: По длине, затем по алфавиту
+    difficulty: 1
+    topics: [key, sorted]
+    prompt: |
+      Напиши `sort_words(words)`, возвращающую новый список слов, отсортированных по длине, а при равной длине по алфавиту.
+    starter: |
+      def sort_words(words):
+          pass
+    solution: |
+      def sort_words(words):
+          return sorted(words, key=lambda w: (len(w), w))
+    hints:
+      - "Ключ может быть кортежем."
+      - "Сначала длина, потом само слово."
+      - "sorted(words, key=lambda w: (len(w), w))"
+    tests:
+      - name: пример
+        code: |
+          expect_eq(sort_words(["слон", "ёж", "кот", "бык"]), ["ёж", "бык", "кот", "слон"], "sort_words")
+      - name: пусто
+        code: |
+          expect_eq(sort_words([]), [], "sort_words([])")
+    wrong:
+      - |
+        def sort_words(words):
+            return sorted(words, key=len)
+
+  - id: cheapest
+    kind: code
+    title: Самый дешёвый в наличии
+    difficulty: 2
+    topics: [key, min]
+    prompt: |
+      Напиши `cheapest(products)`. `products` это список словарей с ключами `name`, `price`, `stock`. Верни **имя** самого дешёвого товара, у которого `stock > 0`, или `None`, если таких нет.
+    starter: |
+      def cheapest(products):
+          pass
+    solution: |
+      def cheapest(products):
+          available = [p for p in products if p["stock"] > 0]
+          if not available:
+              return None
+          return min(available, key=lambda p: p["price"])["name"]
+    hints:
+      - "Сначала отфильтруй товары в наличии."
+      - "min с key=lambda p: p[\"price\"]."
+      - "Пустой список проверь до min."
+    tests:
+      - name: обычный
+        code: |
+          items = [
+              {"name": "A", "price": 50, "stock": 0},
+              {"name": "B", "price": 80, "stock": 3},
+              {"name": "C", "price": 70, "stock": 1},
+          ]
+          expect_eq(cheapest(items), "C", "cheapest")
+      - name: нет в наличии
+        code: |
+          expect_eq(cheapest([{"name": "A", "price": 1, "stock": 0}]), None, "всё раскуплено")
+    wrong:
+      - |
+        def cheapest(products):
+            return min(products, key=lambda p: p["price"])["name"]
+
+  - id: rank-teams
+    kind: code
+    title: Турнирная таблица
+    difficulty: 2
+    topics: [key, sorting]
+    prompt: |
+      Напиши `rank(teams)`, где `teams` это список кортежей `(название, очки, разница_мячей)`. Верни список названий: по очкам по убыванию, при равенстве по разнице мячей по убыванию, затем по названию по алфавиту.
+    starter: |
+      def rank(teams):
+          pass
+    solution: |
+      def rank(teams):
+          ordered = sorted(teams, key=lambda t: (-t[1], -t[2], t[0]))
+          return [t[0] for t in ordered]
+    hints:
+      - "Ключ это кортеж из трёх значений."
+      - "Минус перед числом даёт убывание."
+      - "(-t[1], -t[2], t[0])"
+    tests:
+      - name: пример
+        code: |
+          teams = [("Бета", 6, 2), ("Альфа", 6, 2), ("Гамма", 9, -1), ("Дельта", 6, 5)]
+          expect_eq(rank(teams), ["Гамма", "Дельта", "Альфа", "Бета"], "rank")
+    wrong:
+      - |
+        def rank(teams):
+            ordered = sorted(teams, key=lambda t: (t[1], t[2], t[0]), reverse=True)
+            return [t[0] for t in ordered]
+
+  - id: apply-pipeline
+    kind: code
+    title: Конвейер функций
+    difficulty: 3
+    topics: [higher-order]
+    prompt: |
+      Напиши `pipeline(value, *funcs)`: применяет функции к значению по очереди слева направо и возвращает результат. Без функций возвращает значение как есть.
+
+      `pipeline("  Привет ", str.strip, str.lower, len)` → `6`.
+    starter: |
+      def pipeline(value, *funcs):
+          pass
+    solution: |
+      def pipeline(value, *funcs):
+          for f in funcs:
+              value = f(value)
+          return value
+    hints:
+      - "funcs это кортеж функций."
+      - "Каждая следующая функция получает результат предыдущей."
+      - "for f in funcs: value = f(value)"
+    tests:
+      - name: строка
+        code: |
+          expect_eq(pipeline("  Привет ", str.strip, str.lower, len), 6, "pipeline со strip, lower, len")
+      - name: lambda
+        code: |
+          expect_eq(pipeline(3, lambda x: x + 1, lambda x: x * 10), 40, "pipeline(3, +1, *10)")
+      - name: без функций
+        code: |
+          expect_eq(pipeline(5), 5, "pipeline(5)")
+    wrong:
+      - |
+        def pipeline(value, *funcs):
+            for f in reversed(funcs):
+                value = f(value)
+            return value
+
+  - id: predict-lambda
+    kind: predict
+    title: Что вернёт lambda
+    difficulty: 2
+    topics: [lambda, key]
+    code: |
+      pairs = [(1, "b"), (3, "a"), (2, "c")]
+      print(sorted(pairs, key=lambda p: p[1]))
+      print(max(pairs, key=lambda p: p[0])[1])
+      print(list(map(lambda p: p[0] * 2, pairs)))
+    output: |
+      [(3, 'a'), (1, 'b'), (2, 'c')]
+      a
+      [2, 6, 4]
+    explanation: |
+      Сортировка по второму элементу. Максимум по первому это `(3, "a")`, берём его букву. `map` удваивает первые элементы.
+
+  - id: predict-late-binding
+    kind: predict
+    title: lambda в цикле
+    difficulty: 3
+    topics: [lambda, closures]
+    code: |
+      fs = [lambda: i * 10 for i in range(3)]
+      gs = [lambda i=i: i * 10 for i in range(3)]
+      print([f() for f in fs], [g() for g in gs])
+    output: |
+      [20, 20, 20] [0, 10, 20]
+    explanation: |
+      Первые lambda читают `i` в момент вызова, когда оно уже 2. Вторые зафиксировали значение через параметр по умолчанию.
+
+  - id: bug-sort-key-str
+    kind: findbug
+    inline: true
+    title: Рейтинг по строкам
+    difficulty: 2
+    topics: [key, types]
+    prompt: |
+      ИИ сортирует игроков по очкам по убыванию. Очки пришли из CSV строками. Результат: `Вика` с 9 очками выше `Ани` с 120. Найди строку.
+    code: |
+      rows = [("Аня", "120"), ("Борис", "45"), ("Вика", "9")]
+      ranked = sorted(rows, key=lambda r: r[1], reverse=True)
+      for name, score in ranked:
+          print(name, score)
+    bugLines: [2]
+    explanation: |
+      Ключ сравнивает **строки** `"120"`, `"45"`, `"9"`, а строки сравниваются посимвольно: `"9" > "45" > "120"`. Нужно сравнивать числа: `key=lambda r: int(r[1])`.
+    solution: |
+      rows = [("Аня", "120"), ("Борис", "45"), ("Вика", "9")]
+      ranked = sorted(rows, key=lambda r: int(r[1]), reverse=True)
+      for name, score in ranked:
+          print(name, score)
+    hints:
+      - "Какой тип у r[1]?"
+      - "Как сравниваются строки \"9\" и \"120\"?"
+      - "key=lambda r: int(r[1])"
+    tests:
+      - name: вывод
+        output: "Аня 120\nБорис 45\nВика 9"
+
+  - id: bug-map-lazy
+    kind: findbug
+    title: Пустой второй проход
+    difficulty: 3
+    topics: [map, iterators]
+    prompt: |
+      Задание: «прочитай числа через пробел, выведи их сумму и затем максимум». Для `3 9 4` код выводит `16`, а затем падает `ValueError: max() arg is an empty sequence`. Найди строку.
+    code: |
+      numbers = map(int, input().split())
+      print(sum(numbers))
+      print(max(numbers))
+    bugLines: [1]
+    explanation: |
+      `map` возвращает ленивый итератор, который можно пройти **только один раз**. `sum` его исчерпал, и `max` получил пустую последовательность. Нужен список: `list(map(...))` или включение.
+    solution: |
+      numbers = [int(x) for x in input().split()]
+      print(sum(numbers))
+      print(max(numbers))
+    hints:
+      - "Что возвращает map: список или что-то другое?"
+      - "Сколько раз можно пройти по результату map?"
+      - "Оберни в list() или используй включение."
+    tests:
+      - name: числа
+        stdin: ["3 9 4"]
+        output: "16\n9"
+
+quiz:
+  - q: Чем отличается f от f()?
+    options: ["Ничем", "f это сама функция, f() её вызов и результат", "f() это функция, f результат", "f() создаёт функцию"]
+    answer: 1
+    explain: Скобки вызывают функцию.
+  - q: Что делает key в sorted(words, key=len)?
+    options: ["Ограничивает длину", "Сравнивает слова по длине", "Удаляет короткие слова", "Сортирует ключи словаря"]
+    answer: 1
+    explain: key задаёт, по какому значению сравнивать элементы.
+  - q: Как отсортировать пары (имя, очки) по очкам по убыванию, при равенстве по имени?
+    options: ["key=lambda p: (p[1], p[0]), reverse=True", "key=lambda p: (-p[1], p[0])", "key=lambda p: p[0]", "key=-p[1]"]
+    answer: 1
+    explain: Минус даёт убывание только по очкам, имя остаётся по алфавиту.
+  - q: Что вернёт map(int, ["1", "2"]) без list?
+    options: ["[1, 2]", "Ленивый объект map", "(1, 2)", "Ошибку"]
+    answer: 1
+    explain: map вычисляет значения по требованию и проходится один раз.

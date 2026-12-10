@@ -1,0 +1,359 @@
+title: Функции и return
+minutes: 110
+summary: def, параметры и аргументы, return, None, print против return, все ветки возвращают значение.
+topics: [def, return, None]
+
+tasks:
+  - id: is-even
+    kind: code
+    title: Функция is_even
+    difficulty: 1
+    topics: [def, return]
+    prompt: |
+      Напиши функцию `is_even(n)`, которая **возвращает** `True` для чётных чисел и `False` для нечётных. Печатать ничего не нужно, тесты вызывают функцию сами.
+    starter: |
+      def is_even(n):
+          pass
+    solution: |
+      def is_even(n):
+          return n % 2 == 0
+    hints:
+      - "Результат сравнения n % 2 == 0 уже True или False."
+      - "Не print, а return."
+      - "return n % 2 == 0"
+    tests:
+      - name: чётное
+        code: |
+          expect_eq(is_even(4), True, "is_even(4)")
+      - name: нечётное
+        code: |
+          expect_eq(is_even(7), False, "is_even(7)")
+      - name: ноль и отрицательные
+        hidden: true
+        code: |
+          expect_eq(is_even(0), True, "is_even(0)")
+          expect_eq(is_even(-3), False, "is_even(-3)")
+    wrong:
+      - |
+        def is_even(n):
+            print(n % 2 == 0)
+      - |
+        def is_even(n):
+            if n % 2 == 0:
+                return True
+
+  - id: clamp
+    kind: code
+    title: Ограничить диапазоном
+    difficulty: 1
+    topics: [return]
+    prompt: |
+      Напиши `clamp(x, low, high)`: возвращает `low`, если `x < low`, `high`, если `x > high`, иначе `x`.
+    starter: |
+      def clamp(x, low, high):
+          pass
+    solution: |
+      def clamp(x, low, high):
+          if x < low:
+              return low
+          if x > high:
+              return high
+          return x
+    hints:
+      - "Три случая, три return."
+      - "return сразу завершает функцию, elif можно не писать."
+      - "Последней строкой return x."
+    tests:
+      - name: внутри
+        code: |
+          expect_eq(clamp(5, 0, 10), 5, "clamp(5, 0, 10)")
+      - name: снизу
+        code: |
+          expect_eq(clamp(-3, 0, 10), 0, "clamp(-3, 0, 10)")
+      - name: сверху
+        code: |
+          expect_eq(clamp(99, 0, 10), 10, "clamp(99, 0, 10)")
+      - name: на границе
+        hidden: true
+        code: |
+          expect_eq(clamp(10, 0, 10), 10, "clamp(10, 0, 10)")
+    wrong:
+      - |
+        def clamp(x, low, high):
+            if x < low:
+                return low
+            elif x > high:
+                return high
+
+  - id: count-vowels-fn
+    kind: code
+    title: Сколько гласных
+    difficulty: 1
+    topics: [def, loops]
+    prompt: |
+      Напиши `count_vowels(text)`, возвращающую число русских гласных (`аеёиоуыэюя`) в строке без учёта регистра.
+    starter: |
+      def count_vowels(text):
+          pass
+    solution: |
+      def count_vowels(text):
+          count = 0
+          for ch in text.lower():
+              if ch in "аеёиоуыэюя":
+                  count += 1
+          return count
+    hints:
+      - "Обойди строку в нижнем регистре."
+      - "Проверяй ch in \"аеёиоуыэюя\"."
+      - "return count после цикла, не внутри."
+    tests:
+      - name: привет
+        code: |
+          expect_eq(count_vowels("Привет"), 2, 'count_vowels("Привет")')
+      - name: пусто
+        code: |
+          expect_eq(count_vowels(""), 0, 'count_vowels("")')
+      - name: заглавные
+        hidden: true
+        code: |
+          expect_eq(count_vowels("ЁЖ И ЯК"), 3, 'count_vowels("ЁЖ И ЯК")')
+    wrong:
+      - |
+        def count_vowels(text):
+            count = 0
+            for ch in text.lower():
+                if ch in "аеёиоуыэюя":
+                    count += 1
+                return count
+      - |
+        def count_vowels(text):
+            count = 0
+            for ch in text:
+                if ch in "аеёиоуыэюя":
+                    count += 1
+            return count
+
+  - id: stats-tuple
+    kind: code
+    title: Три значения сразу
+    difficulty: 2
+    topics: [return, tuple]
+    prompt: |
+      Напиши `stats(numbers)`, возвращающую кортеж `(минимум, максимум, среднее)` для непустого списка. Для пустого списка верни `None`.
+    starter: |
+      def stats(numbers):
+          pass
+    solution: |
+      def stats(numbers):
+          if not numbers:
+              return None
+          return min(numbers), max(numbers), sum(numbers) / len(numbers)
+    hints:
+      - "Сначала проверь пустой список."
+      - "Через запятую можно вернуть несколько значений."
+      - "return min(...), max(...), sum(...) / len(...)"
+    tests:
+      - name: обычный
+        code: |
+          expect_eq(stats([2, 8, 5]), (2, 8, 5.0), "stats([2, 8, 5])")
+      - name: пустой
+        code: |
+          expect_eq(stats([]), None, "stats([])")
+      - name: распаковка
+        hidden: true
+        code: |
+          lo, hi, avg = stats([1, 2])
+          expect_eq(avg, 1.5, "среднее для [1, 2]")
+    wrong:
+      - |
+        def stats(numbers):
+            return min(numbers), max(numbers), sum(numbers) / len(numbers)
+
+  - id: fizzbuzz-fn
+    kind: code
+    title: FizzBuzz функцией
+    difficulty: 2
+    topics: [return, if]
+    prompt: |
+      Напиши `fizzbuzz(n)`, которая **возвращает** строку: `FizzBuzz`, если `n` делится на 15, `Fizz` на 3, `Buzz` на 5, иначе само число строкой. Затем используй её, чтобы вывести значения для чисел от 1 до 15 через пробел.
+    starter: |
+      def fizzbuzz(n):
+          pass
+    solution: |
+      def fizzbuzz(n):
+          if n % 15 == 0:
+              return "FizzBuzz"
+          if n % 3 == 0:
+              return "Fizz"
+          if n % 5 == 0:
+              return "Buzz"
+          return str(n)
+
+      print(" ".join(fizzbuzz(i) for i in range(1, 16)))
+    hints:
+      - "Проверку на 15 ставь первой."
+      - "В конце return str(n), чтобы всегда была строка."
+      - "\" \".join(fizzbuzz(i) for i in range(1, 16))"
+    tests:
+      - name: вывод
+        output: "1 2 Fizz 4 Buzz Fizz 7 8 Fizz Buzz 11 Fizz 13 14 FizzBuzz"
+      - name: функция
+        code: |
+          expect_eq(fizzbuzz(30), "FizzBuzz", "fizzbuzz(30)")
+          expect_eq(fizzbuzz(7), "7", "fizzbuzz(7)")
+    wrong:
+      - |
+        def fizzbuzz(n):
+            if n % 3 == 0:
+                return "Fizz"
+            if n % 5 == 0:
+                return "Buzz"
+            if n % 15 == 0:
+                return "FizzBuzz"
+            return str(n)
+
+        print(" ".join(fizzbuzz(i) for i in range(1, 16)))
+
+  - id: predict-none
+    kind: predict
+    title: Что вернула функция
+    difficulty: 2
+    topics: [None, return]
+    code: |
+      def double(x):
+          print(x * 2)
+
+      def triple(x):
+          return x * 3
+
+      a = double(2)
+      b = triple(2)
+      print(a, b)
+    output: |
+      4
+      None 6
+    explanation: |
+      `double` печатает 4, но возвращает `None`. `triple` ничего не печатает, но возвращает 6.
+
+  - id: predict-early-return
+    kind: predict
+    title: Ранний выход
+    difficulty: 2
+    topics: [return]
+    code: |
+      def find(items, target):
+          for i, x in enumerate(items):
+              if x == target:
+                  return i
+          return -1
+
+      print(find([5, 7, 7], 7), find([1], 9))
+    output: |
+      1 -1
+    explanation: |
+      `return` внутри цикла завершает функцию на первом найденном элементе. Если цикл закончился, срабатывает `return -1`.
+
+  - id: bug-missing-return
+    kind: findbug
+    inline: true
+    title: Скидка, которая None
+    difficulty: 2
+    topics: [return, None]
+    prompt: |
+      ИИ написал расчёт итоговой цены. Запуск:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 9, in <module>
+          print(final_price(1000) + 50)
+      TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'
+      ```
+      Найди строку с причиной.
+    code: |
+      def discount(price):
+          if price >= 500:
+              return price * 0.1
+          return 0
+
+      def final_price(price):
+          print(price - discount(price))
+
+      print(final_price(1000) + 50)
+    bugLines: [7]
+    explanation: |
+      `final_price` **печатает** результат, но ничего не возвращает. Её значение `None`, и `None + 50` падает. Упало на строке 9, а причина в строке 7: нужен `return`.
+    solution: |
+      def discount(price):
+          if price >= 500:
+              return price * 0.1
+          return 0
+
+      def final_price(price):
+          return price - discount(price)
+
+      print(final_price(1000) + 50)
+    hints:
+      - "Что означает NoneType в ошибке?"
+      - "Что возвращает final_price?"
+      - "Замени print на return."
+    tests:
+      - name: вывод
+        output: "950.0"
+
+  - id: bug-branch-none
+    kind: findbug
+    title: Неполные ветки
+    difficulty: 2
+    topics: [return, None]
+    prompt: |
+      Функция `category(age)` должна возвращать `ребёнок` до 14 лет, `подросток` с 14 до 17 включительно и `взрослый` с 18. Тест показывает, что для 18 она возвращает `None`. Найди строку.
+    code: |
+      def category(age):
+          if age < 14:
+              return "ребёнок"
+          elif age < 18:
+              return "подросток"
+          elif age > 18:
+              return "взрослый"
+    bugLines: [6]
+    explanation: |
+      Для 18 ни одно условие не подошло (`18 > 18` ложно), функция дошла до конца и вернула `None`. Классическая граница, которую забыли. Последняя ветка должна быть `else` (или `>= 18`), тогда функция всегда что-то вернёт.
+    solution: |
+      def category(age):
+          if age < 14:
+              return "ребёнок"
+          elif age < 18:
+              return "подросток"
+          else:
+              return "взрослый"
+    hints:
+      - "Проверь граничное значение 18."
+      - "Что вернёт функция, если ни одна ветка не сработала?"
+      - "Последнюю ветку сделай else."
+    tests:
+      - name: 10
+        code: |
+          expect_eq(category(10), "ребёнок", "category(10)")
+      - name: 16
+        code: |
+          expect_eq(category(16), "подросток", "category(16)")
+      - name: ровно 18
+        code: |
+          expect_eq(category(18), "взрослый", "category(18)")
+
+quiz:
+  - q: Что вернёт функция без return?
+    options: ["0", "None", "Пустую строку", "Ошибку"]
+    answer: 1
+    explain: Без return функция возвращает None.
+  - q: Что произойдёт с кодом после return внутри функции?
+    options: ["Выполнится после return", "Не выполнится, функция завершилась", "Выполнится при следующем вызове", "Ошибка"]
+    answer: 1
+    explain: return сразу выходит из функции.
+  - q: Чем параметр отличается от аргумента?
+    options: ["Ничем", "Параметр это имя в def, аргумент это значение при вызове", "Аргумент это имя в def", "Параметры бывают только числами"]
+    answer: 1
+    explain: def f(x) задаёт параметр x, вызов f(5) передаёт аргумент 5.
+  - q: Ошибка 'NoneType' and 'int' в выражении f(x) + 1 скорее всего значит
+    options: ["x равно None", "f в какой-то ветке не возвращает значение", "1 это строка", "Опечатка в имени f"]
+    answer: 1
+    explain: Функция вернула None, проверь все пути до return.

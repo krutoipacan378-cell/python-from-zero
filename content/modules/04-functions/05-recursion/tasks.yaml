@@ -1,0 +1,323 @@
+title: Рекурсия
+minutes: 100
+summary: Базовый случай и рекурсивный шаг, стек вызовов, обход вложенных данных, RecursionError, когда лучше цикл.
+topics: [recursion]
+
+tasks:
+  - id: power-rec
+    kind: code
+    title: Степень рекурсией
+    difficulty: 1
+    topics: [recursion]
+    prompt: |
+      Напиши рекурсивную `power(base, exp)` для целого `exp >= 0` без `**` и `pow`.
+    starter: |
+      def power(base, exp):
+          pass
+    solution: |
+      def power(base, exp):
+          if exp == 0:
+              return 1
+          return base * power(base, exp - 1)
+    hints:
+      - "Чему равно любое число в степени 0?"
+      - "base в степени exp это base умножить на base в степени exp - 1."
+      - "return base * power(base, exp - 1)"
+    tests:
+      - name: 2 в 10
+        code: |
+          expect_eq(power(2, 10), 1024, "power(2, 10)")
+      - name: степень 0
+        code: |
+          expect_eq(power(7, 0), 1, "power(7, 0)")
+      - name: без **
+        hidden: true
+        code: |
+          assert "**" not in SOURCE and "pow(" not in SOURCE, "Без ** и pow"
+    wrong:
+      - |
+        def power(base, exp):
+            if exp == 1:
+                return base
+            return base * power(base, exp - 1)
+
+  - id: sum-digits-rec
+    kind: code
+    title: Сумма цифр
+    difficulty: 1
+    topics: [recursion]
+    prompt: |
+      Напиши рекурсивную `digit_sum(n)` для `n >= 0`: сумма цифр числа. Без строк: используй `% 10` и `// 10`.
+    starter: |
+      def digit_sum(n):
+          pass
+    solution: |
+      def digit_sum(n):
+          if n < 10:
+              return n
+          return n % 10 + digit_sum(n // 10)
+    hints:
+      - "Однозначное число это и есть его сумма цифр."
+      - "Последняя цифра n % 10, остальное n // 10."
+      - "return n % 10 + digit_sum(n // 10)"
+    tests:
+      - name: 472
+        code: |
+          expect_eq(digit_sum(472), 13, "digit_sum(472)")
+      - name: 0
+        code: |
+          expect_eq(digit_sum(0), 0, "digit_sum(0)")
+      - name: большое
+        hidden: true
+        code: |
+          expect_eq(digit_sum(999999), 54, "digit_sum(999999)")
+    wrong:
+      - |
+        def digit_sum(n):
+            if n < 10:
+                return 0
+            return n % 10 + digit_sum(n // 10)
+
+  - id: flatten
+    kind: code
+    title: Расплющить список
+    difficulty: 2
+    topics: [recursion, nested]
+    prompt: |
+      Напиши `flatten(data)`: возвращает плоский список всех не-списковых элементов из вложенных списков любой глубины, в порядке появления.
+
+      `flatten([1, [2, [3, 4]], 5])` → `[1, 2, 3, 4, 5]`.
+    starter: |
+      def flatten(data):
+          pass
+    solution: |
+      def flatten(data):
+          result = []
+          for item in data:
+              if isinstance(item, list):
+                  result.extend(flatten(item))
+              else:
+                  result.append(item)
+          return result
+    hints:
+      - "Обойди элементы: список обработай рекурсивно, остальное добавь."
+      - "isinstance(item, list)"
+      - "result.extend(flatten(item))"
+    tests:
+      - name: пример
+        code: |
+          expect_eq(flatten([1, [2, [3, 4]], 5]), [1, 2, 3, 4, 5], "flatten")
+      - name: пустые списки
+        code: |
+          expect_eq(flatten([[], [[]], "a"]), ["a"], 'flatten([[], [[]], "a"])')
+    wrong:
+      - |
+        def flatten(data):
+            result = []
+            for item in data:
+                if isinstance(item, list):
+                    result.extend(item)
+                else:
+                    result.append(item)
+            return result
+
+  - id: count-files
+    kind: code
+    title: Файлы в дереве папок
+    difficulty: 2
+    topics: [recursion, nested, dict]
+    prompt: |
+      Дерево папок задано словарём: ключи это имена, значение `None` означает файл, а словарь означает папку. Напиши `count_files(tree)`, возвращающую число файлов на всех уровнях.
+    starter: |
+      def count_files(tree):
+          pass
+
+      project = {
+          "README.md": None,
+          "src": {"main.py": None, "utils": {"io.py": None, "text.py": None}},
+          "tests": {},
+      }
+      print(count_files(project))
+    solution: |
+      def count_files(tree):
+          total = 0
+          for name, value in tree.items():
+              if value is None:
+                  total += 1
+              else:
+                  total += count_files(value)
+          return total
+
+      project = {
+          "README.md": None,
+          "src": {"main.py": None, "utils": {"io.py": None, "text.py": None}},
+          "tests": {},
+      }
+      print(count_files(project))
+    hints:
+      - "Обойди items()."
+      - "None это файл, словарь это папка, в неё зайди рекурсивно."
+      - "Пустая папка даёт 0."
+    tests:
+      - name: вывод
+        output: "4"
+      - name: пусто
+        code: |
+          expect_eq(count_files({}), 0, "count_files({})")
+    wrong:
+      - |
+        def count_files(tree):
+            return len(tree)
+
+        project = {
+            "README.md": None,
+            "src": {"main.py": None, "utils": {"io.py": None, "text.py": None}},
+            "tests": {},
+        }
+        print(count_files(project))
+
+  - id: predict-rec-order
+    kind: predict
+    title: Порядок печати
+    difficulty: 3
+    topics: [recursion, call-stack]
+    code: |
+      def show(n):
+          if n == 0:
+              return
+          print("до", n)
+          show(n - 1)
+          print("после", n)
+
+      show(2)
+    output: |
+      до 2
+      до 1
+      после 1
+      после 2
+    explanation: |
+      «до» печатается при спуске. «после» выполняется только когда внутренний вызов вернулся, поэтому в обратном порядке.
+
+  - id: predict-rec-value
+    kind: predict
+    title: Что вернёт
+    difficulty: 2
+    topics: [recursion]
+    code: |
+      def f(n):
+          if n <= 1:
+              return n
+          return f(n - 1) + f(n - 2)
+
+      print([f(i) for i in range(7)])
+    output: |
+      [0, 1, 1, 2, 3, 5, 8]
+    explanation: |
+      Это числа Фибоначчи: каждое равно сумме двух предыдущих.
+
+  - id: bug-recursion-base
+    kind: findbug
+    inline: true
+    title: Недостижимое дно
+    difficulty: 2
+    topics: [recursion, RecursionError]
+    prompt: |
+      ИИ написал рекурсивный обратный отсчёт до нуля включительно. На `3` работает, а на `-1` падает:
+      ```
+      RecursionError: maximum recursion depth exceeded
+      ```
+      Найди строку.
+    code: |
+      def countdown(n):
+          if n == 0:
+              print("Старт!")
+              return
+          print(n)
+          countdown(n - 1)
+
+      countdown(int(input()))
+    bugLines: [2]
+    explanation: |
+      Базовый случай `n == 0` недостижим для отрицательных: `-1, -2, -3...` уходят вниз бесконечно. Условие остановки должно ловить всё, что «ниже дна»: `n <= 0`.
+    solution: |
+      def countdown(n):
+          if n <= 0:
+              print("Старт!")
+              return
+          print(n)
+          countdown(n - 1)
+
+      countdown(int(input()))
+    hints:
+      - "Какие значения примет n, если начать с -1?"
+      - "Достигнет ли n когда-нибудь 0?"
+      - "if n <= 0"
+    tests:
+      - name: 3
+        stdin: ["3"]
+        output: "3\n2\n1\nСтарт!"
+      - name: отрицательное
+        stdin: ["-1"]
+        output: "Старт!"
+
+  - id: bug-recursion-return
+    kind: findbug
+    title: Потерянный результат
+    difficulty: 3
+    topics: [recursion, return, None]
+    prompt: |
+      Функция ищет значение по пути ключей во вложенном словаре. `get_path(cfg, ["db", "host"])` должна вернуть `localhost`, а возвращает `None`. Найди строку.
+    code: |
+      def get_path(data, keys):
+          if not keys:
+              return data
+          first = keys[0]
+          if first not in data:
+              return None
+          get_path(data[first], keys[1:])
+
+      cfg = {"db": {"host": "localhost", "port": 5432}}
+      print(get_path(cfg, ["db", "host"]))
+    bugLines: [7]
+    explanation: |
+      Рекурсивный вызов вычисляет правильный ответ, но результат никуда не передаётся: внешний вызов доходит до конца и возвращает `None`. Каждый уровень должен **вернуть** то, что вернул уровень ниже: `return get_path(...)`.
+    solution: |
+      def get_path(data, keys):
+          if not keys:
+              return data
+          first = keys[0]
+          if first not in data:
+              return None
+          return get_path(data[first], keys[1:])
+
+      cfg = {"db": {"host": "localhost", "port": 5432}}
+      print(get_path(cfg, ["db", "host"]))
+    hints:
+      - "Что возвращает внешний вызов get_path?"
+      - "Куда девается результат вложенного вызова?"
+      - "return перед рекурсивным вызовом."
+    tests:
+      - name: host
+        output: "localhost"
+      - name: нет ключа
+        code: |
+          expect_eq(get_path(cfg, ["db", "user"]), None, 'get_path(cfg, ["db", "user"])')
+          expect_eq(get_path(cfg, ["db", "port"]), 5432, 'get_path(cfg, ["db", "port"])')
+
+quiz:
+  - q: Что обязательно должно быть в рекурсивной функции?
+    options: ["Цикл", "Базовый случай и шаг, приближающий к нему", "global", "Два параметра"]
+    answer: 1
+    explain: Без базового случая рекурсия не остановится.
+  - q: Что означает RecursionError?
+    options: ["Синтаксическая ошибка", "Слишком глубокая или бесконечная рекурсия", "Деление на ноль", "Нет return"]
+    answer: 1
+    explain: Python ограничивает глубину вызовов примерно тысячей.
+  - q: Сколько разных переменных n существует во время вызова factorial(3)?
+    options: ["Одна", "До трёх, у каждого вызова своя", "Ни одной", "Бесконечно"]
+    answer: 1
+    explain: Каждый вызов имеет свои локальные переменные.
+  - q: Когда рекурсия лучше цикла?
+    options: ["Всегда", "Когда данные вложены: деревья, папки, JSON", "Для суммы списка", "Никогда"]
+    answer: 1
+    explain: Для простых повторов цикл проще и не ограничен глубиной.

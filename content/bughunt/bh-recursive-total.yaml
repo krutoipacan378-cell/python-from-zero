@@ -1,0 +1,37 @@
+title: Сумма вложенного заказа
+difficulty: 2
+after: 04-functions
+task: |
+  Заказ это дерево: у позиции есть `price` и, возможно, список `parts` (комплект из частей). Цена комплекта равна его собственной `price` плюс цены всех частей на любой глубине. Выведи полную стоимость заказа `order`.
+code: |
+  def total(item):
+      s = item["price"]
+      for part in item.get("parts", []):
+          s += part["price"]
+      return s
+
+  order = {"price": 0, "parts": [
+      {"price": 1000, "parts": [{"price": 200}, {"price": 300, "parts": [{"price": 50}]}]},
+      {"price": 400},
+  ]}
+  print(total(order))
+bugs:
+  - lines: [4]
+    category: logic
+    explanation: |
+      Функция складывает только цены прямых частей и не заходит глубже: части частей потеряны (200, 300, 50). Для каждой части нужно вызвать `total(part)` рекурсивно.
+fixed: |
+  def total(item):
+      s = item["price"]
+      for part in item.get("parts", []):
+          s += total(part)
+      return s
+
+  order = {"price": 0, "parts": [
+      {"price": 1000, "parts": [{"price": 200}, {"price": 300, "parts": [{"price": 50}]}]},
+      {"price": 400},
+  ]}
+  print(total(order))
+tests:
+  - name: итог
+    output: "1950"

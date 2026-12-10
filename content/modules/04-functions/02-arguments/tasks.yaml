@@ -1,0 +1,305 @@
+title: Аргументы функций
+minutes: 110
+summary: Позиционные и именованные аргументы, значения по умолчанию, изменяемый default, *args, **kwargs, передача объектов.
+topics: [arguments, defaults, args, kwargs, mutable-default]
+
+tasks:
+  - id: format-price
+    kind: code
+    title: Цена с валютой
+    difficulty: 1
+    topics: [defaults]
+    prompt: |
+      Напиши `format_price(amount, currency="руб.", digits=2)`, возвращающую строку вида `199.90 руб.`: число с `digits` знаками после точки, пробел, валюта.
+    starter: |
+      def format_price(amount, currency="руб.", digits=2):
+          pass
+    solution: |
+      def format_price(amount, currency="руб.", digits=2):
+          return f"{amount:.{digits}f} {currency}"
+    hints:
+      - "Внутри f-строки формат тоже может быть переменным: {amount:.{digits}f}."
+      - "Или round и затем форматирование, но проще вложенные скобки."
+      - "return f\"{amount:.{digits}f} {currency}\""
+    tests:
+      - name: по умолчанию
+        code: |
+          expect_eq(format_price(199.9), "199.90 руб.", "format_price(199.9)")
+      - name: валюта
+        code: |
+          expect_eq(format_price(5, "$"), "5.00 $", 'format_price(5, "$")')
+      - name: по имени
+        code: |
+          expect_eq(format_price(3.14159, digits=3), "3.142 руб.", "format_price(3.14159, digits=3)")
+    wrong:
+      - |
+        def format_price(amount, currency="руб.", digits=2):
+            return f"{round(amount, digits)} {currency}"
+
+  - id: safe-append
+    kind: code
+    title: Без общей корзины
+    difficulty: 2
+    topics: [mutable-default]
+    prompt: |
+      Напиши `add_tag(tag, tags=None)`: добавляет `tag` в список `tags` и возвращает список. Если список не передан, создаётся **новый** при каждом вызове.
+    starter: |
+      def add_tag(tag, tags=[]):
+          tags.append(tag)
+          return tags
+    solution: |
+      def add_tag(tag, tags=None):
+          if tags is None:
+              tags = []
+          tags.append(tag)
+          return tags
+    hints:
+      - "Значение по умолчанию создаётся один раз при def."
+      - "Используй None по умолчанию."
+      - "if tags is None: tags = []"
+    tests:
+      - name: два вызова
+        code: |
+          add_tag("a")
+          expect_eq(add_tag("b"), ["b"], 'второй вызов add_tag("b")')
+      - name: свой список
+        code: |
+          mine = ["x"]
+          add_tag("y", mine)
+          expect_eq(mine, ["x", "y"], "переданный список")
+    wrong:
+      - |
+        def add_tag(tag, tags=[]):
+            tags.append(tag)
+            return tags
+
+  - id: average-args
+    kind: code
+    title: Среднее любого числа значений
+    difficulty: 1
+    topics: [args]
+    prompt: |
+      Напиши `average(*numbers)`, возвращающую среднее всех переданных чисел, или `0`, если ничего не передали.
+    starter: |
+      def average(*numbers):
+          pass
+    solution: |
+      def average(*numbers):
+          if not numbers:
+              return 0
+          return sum(numbers) / len(numbers)
+    hints:
+      - "numbers это кортеж."
+      - "Пустой кортеж ложен."
+      - "sum(numbers) / len(numbers)"
+    tests:
+      - name: три числа
+        code: |
+          expect_eq(average(1, 2, 3), 2.0, "average(1, 2, 3)")
+      - name: ничего
+        code: |
+          expect_eq(average(), 0, "average()")
+      - name: распаковка списка
+        hidden: true
+        code: |
+          expect_eq(average(*[10, 20]), 15.0, "average(*[10, 20])")
+    wrong:
+      - |
+        def average(*numbers):
+            return sum(numbers) / len(numbers)
+
+  - id: build-url
+    kind: code
+    title: Ссылка с параметрами
+    difficulty: 2
+    topics: [kwargs]
+    prompt: |
+      Напиши `build_url(base, **params)`. Она возвращает `base`, а если есть параметры, добавляет `?` и пары `ключ=значение` через `&` в порядке передачи.
+
+      `build_url("https://api.x/search", q="python", page=2)` → `https://api.x/search?q=python&page=2`.
+    starter: |
+      def build_url(base, **params):
+          pass
+    solution: |
+      def build_url(base, **params):
+          if not params:
+              return base
+          query = "&".join(f"{k}={v}" for k, v in params.items())
+          return f"{base}?{query}"
+    hints:
+      - "params это словарь."
+      - "Склей пары через \"&\".join(...)."
+      - "Без параметров вопросительный знак не нужен."
+    tests:
+      - name: с параметрами
+        code: |
+          expect_eq(build_url("https://api.x/search", q="python", page=2), "https://api.x/search?q=python&page=2", "build_url с q и page")
+      - name: без параметров
+        code: |
+          expect_eq(build_url("https://api.x"), "https://api.x", "build_url без параметров")
+    wrong:
+      - |
+        def build_url(base, **params):
+            query = "&".join(f"{k}={v}" for k, v in params.items())
+            return f"{base}?{query}"
+
+  - id: no-mutation
+    kind: code
+    title: Не портить вход
+    difficulty: 2
+    topics: [mutation]
+    prompt: |
+      Напиши `normalized(names)`, которая **возвращает новый** список имён без пробелов по краям и с заглавной первой буквой. Исходный список меняться не должен.
+    starter: |
+      def normalized(names):
+          for i in range(len(names)):
+              names[i] = names[i].strip().capitalize()
+          return names
+    solution: |
+      def normalized(names):
+          return [n.strip().capitalize() for n in names]
+    hints:
+      - "Заготовка меняет переданный список."
+      - "Создай новый список."
+      - "Включение: [n.strip().capitalize() for n in names]"
+    tests:
+      - name: результат
+        code: |
+          expect_eq(normalized([" аня", "БОРИС "]), ["Аня", "Борис"], "normalized")
+      - name: вход не изменён
+        code: |
+          data = [" аня"]
+          normalized(data)
+          expect_eq(data, [" аня"], "исходный список после вызова")
+    wrong:
+      - |
+        def normalized(names):
+            for i in range(len(names)):
+                names[i] = names[i].strip().capitalize()
+            return names
+
+  - id: predict-default
+    kind: predict
+    title: Общий список
+    difficulty: 3
+    topics: [mutable-default]
+    code: |
+      def log(msg, history=[]):
+          history.append(msg)
+          return len(history)
+
+      print(log("a"), log("b"), log("c", []), log("d"))
+    output: |
+      1 2 1 3
+    explanation: |
+      Вызовы без `history` пишут в один общий список: 1, 2, затем 3. Вызов с явным `[]` получил свой новый список, там 1 элемент.
+
+  - id: predict-star
+    kind: predict
+    title: Звёздочки
+    difficulty: 2
+    topics: [args, kwargs]
+    code: |
+      def f(a, *rest, **opts):
+          return a, rest, opts
+
+      print(f(1, 2, 3, x=4))
+      print(f(*"ab"))
+    output: |
+      (1, (2, 3), {'x': 4})
+      ('a', ('b',), {})
+    explanation: |
+      Первый позиционный идёт в `a`, остальные в кортеж `rest`, именованные в словарь `opts`. `*"ab"` раскладывает строку на два аргумента.
+
+  - id: bug-mutable-default-cart
+    kind: findbug
+    inline: true
+    title: Корзина на всех
+    difficulty: 3
+    topics: [mutable-default]
+    prompt: |
+      ИИ написал создание заказа. Каждый новый заказ должен начинаться с пустой корзины, но второй покупатель видит товары первого. Найди строку.
+    code: |
+      def new_order(customer, items=[]):
+          order = {"customer": customer, "items": items}
+          return order
+
+      first = new_order("Аня")
+      first["items"].append("ноутбук")
+      second = new_order("Борис")
+      print(second["items"])
+    bugLines: [1]
+    explanation: |
+      Список `[]` в значении по умолчанию создан один раз при определении функции. Оба заказа ссылаются на него, и `ноутбук` Ани попал в заказ Бориса. В продакшене это утечка данных между пользователями. Решение: `items=None` и `if items is None: items = []`.
+    solution: |
+      def new_order(customer, items=None):
+          if items is None:
+              items = []
+          order = {"customer": customer, "items": items}
+          return order
+
+      first = new_order("Аня")
+      first["items"].append("ноутбук")
+      second = new_order("Борис")
+      print(second["items"])
+    hints:
+      - "Когда создаётся список [] из строки 1?"
+      - "Сколько разных списков items существует? Проверь «По шагам»."
+      - "items=None и создание списка внутри."
+    tests:
+      - name: пустая корзина
+        output: "[]"
+
+  - id: bug-positional-order
+    kind: findbug
+    title: Перепутанные аргументы
+    difficulty: 2
+    topics: [arguments]
+    prompt: |
+      Функция `transfer(amount, from_acc, to_acc)` переводит деньги. ИИ вызвал её, чтобы перевести 500 со счёта `A` на счёт `B`, но деньги ушли не туда. Найди строку.
+    code: |
+      balances = {"A": 1000, "B": 0}
+
+      def transfer(amount, from_acc, to_acc):
+          balances[from_acc] -= amount
+          balances[to_acc] += amount
+
+      transfer(500, "B", "A")
+      print(balances)
+    bugLines: [7]
+    explanation: |
+      Позиционные аргументы раскладываются строго по порядку: `from_acc = "B"`, `to_acc = "A"`. Деньги ушли в обратную сторону, и баланс B стал отрицательным. Для функций с несколькими похожими параметрами безопаснее вызывать по именам: `transfer(500, from_acc="A", to_acc="B")`.
+    solution: |
+      balances = {"A": 1000, "B": 0}
+
+      def transfer(amount, from_acc, to_acc):
+          balances[from_acc] -= amount
+          balances[to_acc] += amount
+
+      transfer(500, from_acc="A", to_acc="B")
+      print(balances)
+    hints:
+      - "Какое значение попадёт в from_acc?"
+      - "Сравни порядок параметров в def и аргументов в вызове."
+      - "Вызови с именованными аргументами."
+    tests:
+      - name: балансы
+        output: "{'A': 500, 'B': 500}"
+
+quiz:
+  - q: Почему def f(x=[]) опасно?
+    options: ["Синтаксическая ошибка", "Список создаётся один раз и общий для всех вызовов", "Список каждый раз новый", "x нельзя менять"]
+    answer: 1
+    explain: Значение по умолчанию вычисляется при def, а не при каждом вызове.
+  - q: Что окажется в args при def f(*args) и вызове f(1, 2)?
+    options: ["[1, 2]", "(1, 2)", "{1, 2}", "1"]
+    answer: 1
+    explain: "*args собирает позиционные аргументы в кортеж."
+  - q: Функция получила список и сделала lst.append(1). Что со списком снаружи?
+    options: ["Не изменился", "Изменился: это тот же объект", "Стал None", "Ошибка"]
+    answer: 1
+    explain: Функция получает ссылку на тот же объект.
+  - q: Какой вызов правильный для def f(a, b=2)?
+    options: ["f(b=3, 1)", "f(1, b=3)", "f()", "f(a=1, 3)"]
+    answer: 1
+    explain: Позиционные аргументы идут до именованных, a обязателен.

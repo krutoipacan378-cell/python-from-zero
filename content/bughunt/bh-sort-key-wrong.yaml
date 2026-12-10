@@ -1,0 +1,33 @@
+title: Свежие задачи первыми
+difficulty: 2
+after: 04-functions
+task: |
+  Прочитай `n` и затем `n` строк `название ГГГГ-ММ-ДД`. Выведи названия задач от самой новой даты к самой старой. При одинаковой дате по алфавиту.
+code: |
+  n = int(input())
+  tasks = []
+  for _ in range(n):
+      name, date = input().split()
+      tasks.append((name, date))
+  tasks.sort(key=lambda t: (t[0], t[1]), reverse=True)
+  for name, date in tasks:
+      print(name)
+bugs:
+  - lines: [6]
+    category: logic
+    explanation: |
+      Ключ сортирует сначала по названию, а не по дате, и `reverse=True` переворачивает ещё и алфавит. Даты в формате ГГГГ-ММ-ДД можно сравнивать как строки, но они должны быть первым элементом ключа. Чтобы убывание по дате не переворачивало алфавит, удобно отсортировать дважды: сначала по имени, затем стабильно по дате с `reverse=True`.
+fixed: |
+  n = int(input())
+  tasks = []
+  for _ in range(n):
+      name, date = input().split()
+      tasks.append((name, date))
+  tasks.sort(key=lambda t: t[0])
+  tasks.sort(key=lambda t: t[1], reverse=True)
+  for name, date in tasks:
+      print(name)
+tests:
+  - name: пример
+    stdin: ["4", "bugfix 2026-03-01", "deploy 2026-05-10", "api 2026-03-01", "docs 2025-12-31"]
+    output: "deploy\napi\nbugfix\ndocs"

@@ -1,0 +1,263 @@
+title: Область видимости
+minutes: 80
+summary: Локальные и глобальные переменные, затенение, UnboundLocalError, global и почему лучше return.
+topics: [scope, global, shadowing]
+
+tasks:
+  - id: counter-pure
+    kind: code
+    title: Счётчик без global
+    difficulty: 1
+    topics: [return, scope]
+    prompt: |
+      Заготовка использует `global`. Перепиши `add_points` так, чтобы она принимала текущий счёт и очки и **возвращала** новый счёт, без `global`. Вызовы внизу поправь соответственно, итог должен быть `25`.
+    starter: |
+      score = 0
+
+      def add_points(points):
+          global score
+          score += points
+
+      add_points(10)
+      add_points(15)
+      print(score)
+    solution: |
+      def add_points(score, points):
+          return score + points
+
+      score = 0
+      score = add_points(score, 10)
+      score = add_points(score, 15)
+      print(score)
+    hints:
+      - "Функция получает score параметром."
+      - "Возвращает новое значение, а вызывающий код его сохраняет."
+      - "score = add_points(score, 10)"
+    tests:
+      - name: вывод
+        output: "25"
+      - name: функция чистая
+        code: |
+          expect_eq(add_points(5, 3), 8, "add_points(5, 3)")
+          assert "global" not in SOURCE, "Обойдись без global"
+    wrong:
+      - |
+        score = 0
+
+        def add_points(points):
+            global score
+            score += points
+
+        add_points(10)
+        add_points(15)
+        print(score)
+
+  - id: fix-unbound
+    kind: code
+    title: Почини UnboundLocalError
+    difficulty: 2
+    topics: [scope]
+    prompt: |
+      Функция `apply_discount(prices)` должна вернуть новый список цен со скидкой `DISCOUNT` (доля) и счётчик изменённых цен, кортежем. Сейчас она падает с `UnboundLocalError`. Исправь без `global`.
+    starter: |
+      DISCOUNT = 0.1
+      changed = 0
+
+      def apply_discount(prices):
+          result = []
+          for p in prices:
+              if p > 100:
+                  result.append(round(p * (1 - DISCOUNT), 2))
+                  changed += 1
+              else:
+                  result.append(p)
+          return result, changed
+    solution: |
+      DISCOUNT = 0.1
+
+      def apply_discount(prices):
+          changed = 0
+          result = []
+          for p in prices:
+              if p > 100:
+                  result.append(round(p * (1 - DISCOUNT), 2))
+                  changed += 1
+              else:
+                  result.append(p)
+          return result, changed
+    hints:
+      - "Прочитай ошибку: какой переменной нет значения?"
+      - "changed += 1 делает changed локальной во всей функции."
+      - "Заведи счётчик внутри функции: changed = 0."
+    tests:
+      - name: пример
+        code: |
+          expect_eq(apply_discount([50, 200, 150]), ([50, 180.0, 135.0], 2), "apply_discount([50, 200, 150])")
+      - name: повторный вызов
+        code: |
+          apply_discount([500])
+          expect_eq(apply_discount([500]), ([450.0], 1), "второй вызов apply_discount([500])")
+    wrong:
+      - |
+        DISCOUNT = 0.1
+        changed = 0
+
+        def apply_discount(prices):
+            global changed
+            result = []
+            for p in prices:
+                if p > 100:
+                    result.append(round(p * (1 - DISCOUNT), 2))
+                    changed += 1
+                else:
+                    result.append(p)
+            return result, changed
+
+  - id: rename-shadow
+    kind: code
+    title: Верни встроенные имена
+    difficulty: 1
+    topics: [shadowing]
+    prompt: |
+      Код читает числа через пробел и выводит сумму и максимум. Он даже работает, но затирает встроенные `list`, `sum` и `max`: любая строка ниже, которая вызовет `sum(...)` или `max(...)`, упадёт с `TypeError: 'int' object is not callable`. Переименуй переменные, сохранив вывод.
+    starter: |
+      list = [int(x) for x in input().split()]
+      sum = 0
+      for n in list:
+          sum += n
+      max = max(list)
+      print(sum, max)
+    solution: |
+      numbers = [int(x) for x in input().split()]
+      total = 0
+      for n in numbers:
+          total += n
+      biggest = max(numbers)
+      print(total, biggest)
+    hints:
+      - "Какие имена в коде совпадают со встроенными функциями?"
+      - "list, sum и max лучше переименовать."
+      - "numbers, total, biggest"
+    tests:
+      - name: числа
+        stdin: ["3 9 4"]
+        output: "16 9"
+      - name: без затенения
+        hidden: true
+        stdin: ["1"]
+        code: |
+          for bad in ("list =", "sum =", "max ="):
+              assert bad not in SOURCE, f"Не используй имя переменной {bad.split()[0]}"
+    wrong:
+      - |
+        list = [int(x) for x in input().split()]
+        total = 0
+        for n in list:
+            total += n
+        print(total, max(list))
+
+  - id: predict-scope
+    kind: predict
+    title: Чья переменная
+    difficulty: 2
+    topics: [scope, shadowing]
+    code: |
+      x = 10
+
+      def f():
+          x = 20
+          return x
+
+      def g():
+          return x + 1
+
+      print(f(), g(), x)
+    output: |
+      20 11 10
+    explanation: |
+      `f` создала свою локальную `x`. `g` читает глобальную `x`, равную 10. Глобальная не менялась.
+
+  - id: predict-mutate-global
+    kind: predict
+    title: Метод против присваивания
+    difficulty: 3
+    topics: [scope]
+    code: |
+      items = [1]
+
+      def a():
+          items.append(2)
+
+      def b():
+          items = [99]
+
+      a()
+      b()
+      print(items)
+    output: |
+      [1, 2]
+    explanation: |
+      `a` изменила существующий глобальный список через метод. `b` создала локальную переменную с тем же именем, глобальная не затронута.
+
+  - id: bug-shadow-builtin
+    kind: findbug
+    inline: true
+    title: Затёртый input
+    difficulty: 2
+    topics: [shadowing]
+    prompt: |
+      ИИ написал регистрацию. На втором вопросе падает:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 6, in <module>
+          email = ask("Email: ")
+        File "<main.py>", line 3, in ask
+          return input(prompt).strip()
+      TypeError: 'str' object is not callable
+      ```
+      Найди строку с причиной.
+    code: |
+      def ask(prompt):
+          global input
+          return input(prompt).strip()
+
+      input = ask("Имя: ")
+      email = ask("Email: ")
+      print(input, email)
+    bugLines: [5]
+    alsoOk: [2]
+    explanation: |
+      В строке 5 результат сохраняется в переменную с именем `input`, и встроенная функция затёрта строкой. На втором вызове `input(prompt)` пытается вызвать строку. Traceback указывает на строку 3, но причина в строке 5. `global input` в строке 2 вообще лишний. Нужно нормальное имя переменной, например `name`.
+    solution: |
+      def ask(prompt):
+          return input(prompt).strip()
+
+      name = ask("Имя: ")
+      email = ask("Email: ")
+      print(name, email)
+    hints:
+      - "Traceback из двух кадров: читай снизу вверх и смотри оба места."
+      - "Почему input стал строкой?"
+      - "Переименуй переменную в строке 5 и убери global."
+    tests:
+      - name: регистрация
+        stdin: [" Аня ", "a@b.ru"]
+        output: "Аня a@b.ru"
+
+quiz:
+  - q: Что будет, если вывести локальную переменную функции после её вызова снаружи?
+    options: ["Последнее значение", "NameError", "None", "0"]
+    answer: 1
+    explain: Локальные переменные не существуют вне функции.
+  - q: Почему count = count + 1 внутри функции падает с UnboundLocalError?
+    options: ["count не число", "Присваивание делает count локальной, и при чтении у неё ещё нет значения", "Нельзя прибавлять 1", "Нужен print"]
+    answer: 1
+    explain: Python решает, что имя локальное, ещё до выполнения функции.
+  - q: Чем плох global?
+    options: ["Медленно", "Функция тайно зависит от внешнего состояния и её трудно тестировать", "Это ошибка синтаксиса", "Ничем"]
+    answer: 1
+    explain: Параметр и return делают зависимость явной.
+  - q: Что произойдёт после строки sum = 10 при вызове sum([1, 2])?
+    options: ["3", "TypeError: 'int' object is not callable", "10", "13"]
+    answer: 1
+    explain: Имя sum теперь указывает на число.

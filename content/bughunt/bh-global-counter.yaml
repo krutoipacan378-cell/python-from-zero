@@ -1,0 +1,52 @@
+title: Счётчик попыток входа
+difficulty: 2
+after: 04-functions
+task: |
+  Прочитай `n` и затем `n` паролей. Правильный пароль `qwerty`. Функция `check(password)` возвращает `True` или `False`. Если подряд введено 3 неверных пароля, выведи `заблокировано` и прекрати чтение. Иначе для каждой попытки выведи `ок` или `нет`. Правильный пароль сбрасывает счётчик неудач.
+code: |
+  failures = 0
+
+  def check(password):
+      if password == "qwerty":
+          failures = 0
+          return True
+      failures += 1
+      return False
+
+  n = int(input())
+  for _ in range(n):
+      if check(input()):
+          print("ок")
+      else:
+          print("нет")
+      if failures >= 3:
+          print("заблокировано")
+          break
+bugs:
+  - lines: [5, 7]
+    category: scope
+    explanation: |
+      Присваивания `failures = 0` и `failures += 1` делают `failures` локальной во всей функции. На первом же неверном пароле `failures += 1` падает с `UnboundLocalError`. А правильный пароль сбрасывал бы только локальную копию. Чище всего вести счётчик снаружи, а функция пусть только проверяет пароль.
+fixed: |
+  def check(password):
+      return password == "qwerty"
+
+  failures = 0
+  n = int(input())
+  for _ in range(n):
+      if check(input()):
+          print("ок")
+          failures = 0
+      else:
+          print("нет")
+          failures += 1
+      if failures >= 3:
+          print("заблокировано")
+          break
+tests:
+  - name: блокировка
+    stdin: ["4", "a", "b", "c", "qwerty"]
+    output: "нет\nнет\nнет\nзаблокировано"
+  - name: сброс
+    stdin: ["5", "a", "b", "qwerty", "c", "d"]
+    output: "нет\nнет\nок\nнет\nнет"

@@ -1,0 +1,220 @@
+title: Docstring и аннотации типов
+minutes: 70
+summary: Документирование функций, аннотации параметров и результата, Optional, почему Python не проверяет типы.
+topics: [docstring, type-hints]
+
+tasks:
+  - id: annotate-parse
+    kind: code
+    title: Честная сигнатура
+    difficulty: 1
+    topics: [type-hints, None]
+    prompt: |
+      Напиши `parse_age(text: str) -> int | None` с docstring. Она возвращает целое из строки (пробелы по краям игнорируются), если это неотрицательное целое не больше 150, иначе `None`.
+    starter: |
+      def parse_age(text: str) -> int | None:
+          """..."""
+          pass
+    solution: |
+      def parse_age(text: str) -> int | None:
+          """Возраст из строки или None, если это не целое от 0 до 150."""
+          text = text.strip()
+          if not text.isdigit():
+              return None
+          age = int(text)
+          if age > 150:
+              return None
+          return age
+    hints:
+      - "isdigit() отсечёт буквы, минус и точку."
+      - "Проверь верхнюю границу после int."
+      - "Все ветки должны вернуть int или None."
+    tests:
+      - name: число
+        code: |
+          expect_eq(parse_age(" 17 "), 17, 'parse_age(" 17 ")')
+      - name: мусор
+        code: |
+          expect_eq(parse_age("abc"), None, 'parse_age("abc")')
+          expect_eq(parse_age("-5"), None, 'parse_age("-5")')
+      - name: граница
+        code: |
+          expect_eq(parse_age("150"), 150, 'parse_age("150")')
+          expect_eq(parse_age("151"), None, 'parse_age("151")')
+      - name: docstring
+        hidden: true
+        code: |
+          assert parse_age.__doc__ and parse_age.__doc__.strip() != "...", "Напиши docstring"
+    wrong:
+      - |
+        def parse_age(text: str) -> int | None:
+            """Возраст."""
+            return int(text)
+
+  - id: word-freq-typed
+    kind: code
+    title: Частоты с типами
+    difficulty: 2
+    topics: [type-hints, dict]
+    prompt: |
+      Напиши `word_freq(text: str) -> dict[str, int]` с docstring: частоты слов без учёта регистра. Затем `top_word(freq: dict[str, int]) -> str | None`: самое частое слово (при равенстве первое по порядку появления) или `None` для пустого словаря.
+    starter: |
+      def word_freq(text: str) -> dict[str, int]:
+          pass
+
+      def top_word(freq: dict[str, int]) -> str | None:
+          pass
+    solution: |
+      def word_freq(text: str) -> dict[str, int]:
+          """Сколько раз встречается каждое слово, без учёта регистра."""
+          freq: dict[str, int] = {}
+          for w in text.lower().split():
+              freq[w] = freq.get(w, 0) + 1
+          return freq
+
+      def top_word(freq: dict[str, int]) -> str | None:
+          """Самое частое слово или None для пустого словаря."""
+          if not freq:
+              return None
+          return max(freq, key=freq.get)
+    hints:
+      - "get(w, 0) + 1 для подсчёта."
+      - "max(freq, key=freq.get) вернёт первое при равенстве."
+      - "Пустой словарь проверь до max."
+    tests:
+      - name: частоты
+        code: |
+          expect_eq(word_freq("Кот кот пёс"), {"кот": 2, "пёс": 1}, "word_freq")
+      - name: топ
+        code: |
+          expect_eq(top_word({"a": 1, "b": 3}), "b", "top_word")
+          expect_eq(top_word({}), None, "top_word({})")
+    wrong:
+      - |
+        def word_freq(text: str) -> dict[str, int]:
+            freq = {}
+            for w in text.split():
+                freq[w] = freq.get(w, 0) + 1
+            return freq
+
+        def top_word(freq: dict[str, int]) -> str | None:
+            return max(freq, key=freq.get)
+
+  - id: predict-hints-ignored
+    kind: predict
+    title: Типы не проверяются
+    difficulty: 2
+    topics: [type-hints]
+    code: |
+      def add(a: int, b: int) -> int:
+          return a + b
+
+      print(add("1", "2"))
+      print(add([1], [2]))
+    output: |
+      12
+      [1, 2]
+    explanation: |
+      Python игнорирует аннотации при запуске. Строки склеились, списки объединились. Ошибку покажет только внешняя проверка типов (mypy, редактор).
+
+  - id: bug-type-lies
+    kind: findbug
+    inline: true
+    title: Обещание -> int
+    difficulty: 2
+    topics: [type-hints, None]
+    prompt: |
+      ИИ написал функцию с аккуратной сигнатурой. Вызывающий код ей поверил и упал:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 9, in <module>
+          print(total + 100)
+      TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'
+      ```
+      Найди строку, где функция нарушает своё обещание.
+    code: |
+      def find_price(prices: dict[str, int], item: str) -> int:
+          """Возвращает цену товара. Для неизвестного товара цена 0."""
+          if item in prices:
+              return prices[item]
+          print("товар не найден")
+
+      prices = {"кофе": 180}
+      total = find_price(prices, "чай")
+      print(total + 100)
+    bugLines: [5]
+    explanation: |
+      Сигнатура обещает `int`, docstring обещает 0 для неизвестного товара, но ветка «не найден» только печатает и возвращает `None`. Аннотации Python не проверяет, поэтому обещание ничего не гарантирует. Нужно `return 0`.
+    solution: |
+      def find_price(prices: dict[str, int], item: str) -> int:
+          """Возвращает цену товара. Для неизвестного товара цена 0."""
+          if item in prices:
+              return prices[item]
+          print("товар не найден")
+          return 0
+
+      prices = {"кофе": 180}
+      total = find_price(prices, "чай")
+      print(total + 100)
+    hints:
+      - "Что обещают -> int и docstring?"
+      - "Что возвращает ветка, где товара нет?"
+      - "Добавь return 0."
+    tests:
+      - name: неизвестный
+        output: "товар не найден\n100"
+      - name: известный
+        code: |
+          expect_eq(find_price({"кофе": 180}, "кофе"), 180, "find_price кофе")
+
+  - id: bug-doc-sorted
+    kind: findbug
+    title: Docstring против кода
+    difficulty: 3
+    topics: [docstring, mutation]
+    prompt: |
+      Docstring обещает новый список и неизменный вход. После вызова исходный список `scores` оказался отсортированным, а `top` равен `None`. Найди строку.
+    code: |
+      def sorted_desc(values: list[int]) -> list[int]:
+          """Возвращает новый список по убыванию. Исходный не меняется."""
+          return values.sort(reverse=True)
+
+      scores = [3, 9, 1]
+      top = sorted_desc(scores)
+      print(top, scores)
+    bugLines: [3]
+    explanation: |
+      `list.sort()` сортирует **на месте** и возвращает `None`. Обе части обещания нарушены: вход изменён, результата нет. Новый список создаёт `sorted(values, reverse=True)`.
+    solution: |
+      def sorted_desc(values: list[int]) -> list[int]:
+          """Возвращает новый список по убыванию. Исходный не меняется."""
+          return sorted(values, reverse=True)
+
+      scores = [3, 9, 1]
+      top = sorted_desc(scores)
+      print(top, scores)
+    hints:
+      - "Что возвращает list.sort()?"
+      - "Меняет ли sort() исходный список?"
+      - "sorted(values, reverse=True)"
+    tests:
+      - name: вывод
+        output: "[9, 3, 1] [3, 9, 1]"
+
+quiz:
+  - q: Где пишется docstring?
+    options: ["Комментарием перед def", "Строкой в тройных кавычках сразу после def", "В конце функции", "В отдельном файле"]
+    answer: 1
+    explain: Первая строка тела функции в тройных кавычках.
+  - q: 'Что сделает Python при вызове f("a"), если def f(x: int) -> int?'
+    options: ["TypeError", "Выполнит функцию: аннотации не проверяются", "SyntaxError", "Превратит a в число"]
+    answer: 1
+    explain: Аннотации это подсказки для людей и инструментов, не для интерпретатора.
+  - q: Что означает -> str | None?
+    options: ["Возвращает строку None", "Возвращает строку или None, проверь результат", "Ничего не возвращает", "Ошибка синтаксиса"]
+    answer: 1
+    explain: Вызывающий код должен обработать None.
+  - q: Сигнатура обещает -> int. Как проверить, что это правда?
+    options: ["Поверить", "Проверить, что каждая ветка заканчивается return с числом", "Запустить один раз", "Удалить аннотацию"]
+    answer: 1
+    explain: Ветка без return вернёт None, несмотря на аннотацию.

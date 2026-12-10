@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const testSchema = z
   .object({
-    name: z.string().min(1),
+    name: z.coerce.string().min(1),
     hidden: z.boolean().optional(),
     stdin: z.array(z.coerce.string()).optional(),
     output: z.string().optional(),

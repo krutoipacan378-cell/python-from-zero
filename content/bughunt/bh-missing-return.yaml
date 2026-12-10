@@ -1,0 +1,39 @@
+title: Налог, который None
+difficulty: 1
+after: 04-functions
+task: |
+  Функция `tax(income)` считает налог: 0 для дохода до 10000 включительно, 13% от всего дохода, если он больше. Прочитай доход и выведи доход после налога.
+code: |
+  def tax(income):
+      if income > 10000:
+          return income * 0.13
+      elif income < 10000:
+          return 0
+
+  income = int(input())
+  print(income - tax(income))
+bugs:
+  - lines: [4]
+    category: none
+    also: [off-by-one]
+    explanation: |
+      Для дохода ровно 10000 ни одна ветка не срабатывает, функция возвращает `None`, и вычитание падает с `TypeError`. Граница выпала из обоих условий. Последняя ветка должна быть `else` (или `<=`).
+fixed: |
+  def tax(income):
+      if income > 10000:
+          return income * 0.13
+      else:
+          return 0
+
+  income = int(input())
+  print(income - tax(income))
+tests:
+  - name: маленький
+    stdin: ["5000"]
+    output: "5000"
+  - name: большой
+    stdin: ["20000"]
+    output: "17400.0"
+  - name: граница
+    stdin: ["10000"]
+    output: "10000"
