@@ -1,0 +1,235 @@
+title: f-строки и форматирование
+minutes: 70
+summary: Подстановка значений в строку, форматы чисел, выравнивание и отладочный вывод.
+topics: [f-strings, formatting]
+
+tasks:
+  - id: fstring-greet
+    kind: code
+    title: Карточка участника
+    difficulty: 1
+    topics: [f-strings]
+    prompt: |
+      Прочитай имя, команду и номер стола (число). Выведи одной f-строкой:
+      ```
+      Аня (команда Bugbusters), стол 7
+      ```
+    starter: ""
+    solution: |
+      name = input()
+      team = input()
+      table = int(input())
+      print(f"{name} (команда {team}), стол {table}")
+    hints:
+      - "f перед кавычками, переменные в фигурных скобках."
+      - "Скобки ( ) внутри строки это обычный текст."
+      - "f\"{name} (команда {team}), стол {table}\""
+    tests:
+      - name: пример
+        stdin: ["Аня", "Bugbusters", "7"]
+        output: "Аня (команда Bugbusters), стол 7"
+      - name: f-строка
+        hidden: true
+        stdin: ["Аня", "Bugbusters", "7"]
+        code: |
+          assert 'f"' in SOURCE or "f'" in SOURCE, "Используй f-строку"
+    wrong:
+      - |
+        name = input()
+        team = input()
+        table = int(input())
+        print("{name} (команда {team}), стол {table}")
+
+  - id: price-format
+    kind: code
+    title: Ровно две копейки
+    difficulty: 1
+    topics: [format-spec]
+    prompt: |
+      Прочитай цену (дробное число) и выведи её с ровно двумя знаками после точки и словом `руб.`. Для `5` вывод `5.00 руб.`, для `19.999` вывод `20.00 руб.`.
+    starter: ""
+    solution: |
+      price = float(input())
+      print(f"{price:.2f} руб.")
+    hints:
+      - "Формат .2f внутри фигурных скобок."
+      - "round(5.0, 2) даст 5.0, а нужно 5.00."
+      - "f\"{price:.2f} руб.\""
+    tests:
+      - name: "5"
+        stdin: ["5"]
+        output: "5.00 руб."
+      - name: "19.999"
+        stdin: ["19.999"]
+        output: "20.00 руб."
+      - name: "0.5"
+        hidden: true
+        stdin: ["0.5"]
+        output: "0.50 руб."
+    wrong:
+      - |
+        price = float(input())
+        print(f"{round(price, 2)} руб.")
+
+  - id: percent
+    kind: code
+    title: Процент выполнения
+    difficulty: 2
+    topics: [format-spec]
+    prompt: |
+      Прочитай число пройденных тестов и общее число тестов. Выведи `пройдено 7 из 9 (77.8%)`: процент с одним знаком после точки. Если тестов 0, выведи `тестов нет`.
+    starter: ""
+    solution: |
+      passed = int(input())
+      total = int(input())
+      if total == 0:
+          print("тестов нет")
+      else:
+          print(f"пройдено {passed} из {total} ({passed / total:.1%})")
+    hints:
+      - "Формат .1% сам умножит на 100 и добавит знак %."
+      - "Деление на ноль надо обойти через if."
+      - "f\"... ({passed / total:.1%})\""
+    tests:
+      - name: 7 из 9
+        stdin: ["7", "9"]
+        output: "пройдено 7 из 9 (77.8%)"
+      - name: все
+        stdin: ["4", "4"]
+        output: "пройдено 4 из 4 (100.0%)"
+      - name: ноль тестов
+        stdin: ["0", "0"]
+        output: "тестов нет"
+    wrong:
+      - |
+        passed = int(input())
+        total = int(input())
+        if total == 0:
+            print("тестов нет")
+        else:
+            print(f"пройдено {passed} из {total} ({passed / total:.1f}%)")
+
+  - id: table
+    kind: code
+    title: Таблица результатов
+    difficulty: 2
+    topics: [alignment]
+    prompt: |
+      Прочитай 3 строки вида `имя очки` и выведи таблицу: имя выровнено влево в поле ширины 8, очки вправо в поле ширины 5. Между ними `|`.
+      ```
+      Аня     |   42
+      Борис   |  108
+      Ю       |    7
+      ```
+    starter: ""
+    solution: |
+      for _ in range(3):
+          parts = input().split()
+          name = parts[0]
+          score = int(parts[1])
+          print(f"{name:<8}|{score:>5}")
+    hints:
+      - "split() разделит строку на имя и очки."
+      - "Формат :<8 для имени и :>5 для очков."
+      - "print(f\"{name:<8}|{score:>5}\") в цикле на 3 строки."
+    tests:
+      - name: пример
+        stdin: ["Аня 42", "Борис 108", "Ю 7"]
+        output: "Аня     |   42\nБорис   |  108\nЮ       |    7"
+    wrong:
+      - |
+        for _ in range(3):
+            parts = input().split()
+            print(f"{parts[0]:>8}|{parts[1]:<5}")
+
+  - id: predict-fmt
+    kind: predict
+    title: Форматы
+    difficulty: 2
+    topics: [format-spec]
+    code: |
+      x = 2.5
+      n = 7
+      print(f"{x:.2f}|{n:03}|{n:<3}|")
+      print("{n}", f"{n * 2}")
+    output: |
+      2.50|007|7  |
+      {n} 14
+    explanation: |
+      `.2f` даёт два знака. `03` дополняет нулями до ширины 3. `<3` выравнивает влево и добивает пробелами. Без `f` скобки остаются текстом.
+
+  - id: bug-missing-f
+    kind: findbug
+    inline: true
+    title: Скобки без f
+    difficulty: 1
+    topics: [f-strings]
+    prompt: |
+      ИИ написал уведомление о заказе. Для ввода `Аня` и `3` пользователь видит `Аня, заказ на {count} пиццы принят`. Найди строку.
+    code: |
+      name = input()
+      count = int(input())
+      print(f"{name}, заказ на " + "{count} пиццы принят")
+    bugLines: [3]
+    explanation: |
+      Строка склеена из двух частей, и `f` стоит только у первой. Во второй части `{count}` остался текстом. Решение: одна f-строка целиком.
+    solution: |
+      name = input()
+      count = int(input())
+      print(f"{name}, заказ на {count} пиццы принят")
+    hints:
+      - "Какая часть строки выводится буквально?"
+      - "Буква f действует только на свою строку в кавычках."
+      - "Сделай одну f-строку."
+    tests:
+      - name: Аня 3
+        stdin: ["Аня", "3"]
+        output: "Аня, заказ на 3 пиццы принят"
+
+  - id: bug-round-display
+    kind: findbug
+    title: Цена с одной копейкой
+    difficulty: 2
+    topics: [format-spec, round]
+    prompt: |
+      Задание: «выведи цену со скидкой 10% в формате `X.XX руб.`». Для цены `25` код выводит `22.5 руб.` вместо `22.50 руб.`. Найди строку.
+    code: |
+      price = float(input())
+      final = price * 0.9
+      print(f"{round(final, 2)} руб.")
+    bugLines: [3]
+    explanation: |
+      `round(x, 2)` округляет значение, но не задаёт, как его показывать: `22.5` выводится с одним знаком. Для отображения нужен формат `:.2f`, он всегда показывает два знака.
+    solution: |
+      price = float(input())
+      final = price * 0.9
+      print(f"{final:.2f} руб.")
+    hints:
+      - "Чем отличается округление значения от формата вывода?"
+      - "Какой формат даёт ровно два знака?"
+      - "f\"{final:.2f} руб.\""
+    tests:
+      - name: "25"
+        stdin: ["25"]
+        output: "22.50 руб."
+      - name: "100"
+        stdin: ["100"]
+        output: "90.00 руб."
+
+quiz:
+  - q: Что выведет print("{1 + 1}")?
+    options: ["2", "{1 + 1}", "{2}", "Ошибка"]
+    answer: 1
+    explain: Без f перед кавычками фигурные скобки это обычный текст.
+  - q: Как вывести 3.14159 с двумя знаками после точки?
+    options: ["f\"{x:2}\"", "f\"{x:.2f}\"", "f\"{x.2}\"", "f\"{round(x)}\""]
+    answer: 1
+    explain: Формат .2f означает два знака после точки у дробного числа.
+  - q: Что выведет f"{0.5:.0%}"?
+    options: ["0.5%", "50%", "5%", "0%"]
+    answer: 1
+    explain: Формат % умножает на 100 и добавляет знак процента.
+  - q: Чем удобен f"{x=}"?
+    options: ["Присваивает x", "Выводит и имя выражения, и значение", "Проверяет равенство", "Ничем"]
+    answer: 1
+    explain: Это быстрый отладочный вывод, например x=42.

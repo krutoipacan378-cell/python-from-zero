@@ -1,0 +1,366 @@
+title: Числа и арифметика
+minutes: 90
+summary: Операторы, // и %, порядок действий, abs, round, max, min.
+topics: [arithmetic, floor-division, modulo, precedence]
+
+tasks:
+  - id: hours-minutes
+    kind: code
+    title: Часы и минуты
+    difficulty: 1
+    topics: [floor-division, modulo]
+    prompt: |
+      Прочитай количество минут и выведи его в формате `Ч ч М мин`. Для `135` вывод `2 ч 15 мин`.
+    starter: |
+      total = int(input())
+    solution: |
+      total = int(input())
+      print(total // 60, "ч", total % 60, "мин")
+    hints:
+      - "В часе 60 минут."
+      - "Целые часы это total // 60."
+      - "Остаток минут это total % 60."
+    tests:
+      - name: "135"
+        stdin: ["135"]
+        output: "2 ч 15 мин"
+      - name: меньше часа
+        stdin: ["45"]
+        output: "0 ч 45 мин"
+      - name: ровно 3 часа
+        hidden: true
+        stdin: ["180"]
+        output: "3 ч 0 мин"
+    wrong:
+      - |
+        total = int(input())
+        print(total / 60, "ч", total % 60, "мин")
+
+  - id: last-digit
+    kind: code
+    title: Последняя цифра
+    difficulty: 1
+    topics: [modulo]
+    prompt: |
+      Прочитай целое неотрицательное число и выведи две строки: его последнюю цифру и число без последней цифры. Для `4096`:
+      ```
+      6
+      409
+      ```
+    starter: ""
+    solution: |
+      n = int(input())
+      print(n % 10)
+      print(n // 10)
+    hints:
+      - "Остаток от деления на 10 это последняя цифра."
+      - "Целочисленное деление на 10 отрезает последнюю цифру."
+      - "print(n % 10) и print(n // 10)"
+    tests:
+      - name: "4096"
+        stdin: ["4096"]
+        output: "6\n409"
+      - name: однозначное
+        stdin: ["7"]
+        output: "7\n0"
+      - name: ноль в конце
+        hidden: true
+        stdin: ["1230"]
+        output: "0\n123"
+    wrong:
+      - |
+        n = int(input())
+        print(n % 10)
+        print(n / 10)
+
+  - id: even-check
+    kind: code
+    title: Чётное или нет
+    difficulty: 1
+    topics: [modulo, bool]
+    prompt: |
+      Прочитай целое число и выведи `True`, если оно чётное, иначе `False`. Без `if`: выведи результат сравнения.
+    starter: ""
+    solution: |
+      n = int(input())
+      print(n % 2 == 0)
+    hints:
+      - "Чётное число делится на 2 без остатка."
+      - "Сравнение n % 2 == 0 само даёт True или False."
+      - "print(n % 2 == 0)"
+    tests:
+      - name: "10"
+        stdin: ["10"]
+        output: "True"
+      - name: "7"
+        stdin: ["7"]
+        output: "False"
+      - name: отрицательное чётное
+        hidden: true
+        stdin: ["-4"]
+        output: "True"
+      - name: ноль
+        hidden: true
+        stdin: ["0"]
+        output: "True"
+    wrong:
+      - |
+        n = int(input())
+        print(n % 2 == 1)
+      - |
+        n = int(input())
+        print(n // 2 == 0)
+
+  - id: boxes
+    kind: code
+    title: Сколько коробок
+    difficulty: 2
+    topics: [floor-division]
+    prompt: |
+      В коробку помещается 6 банок. Прочитай количество банок и выведи, сколько **коробок** нужно, чтобы упаковать все (неполная коробка тоже считается). Для `13` ответ `3`, для `12` ответ `2`, для `0` ответ `0`.
+    starter: ""
+    solution: |
+      n = int(input())
+      print((n + 5) // 6)
+    hints:
+      - "n // 6 считает только полные коробки."
+      - "Если есть остаток, нужна ещё одна коробка."
+      - "Приём округления вверх: (n + 5) // 6."
+    tests:
+      - name: "13"
+        stdin: ["13"]
+        output: "3"
+      - name: "12"
+        stdin: ["12"]
+        output: "2"
+      - name: "0"
+        hidden: true
+        stdin: ["0"]
+        output: "0"
+      - name: "1"
+        hidden: true
+        stdin: ["1"]
+        output: "1"
+    wrong:
+      - |
+        n = int(input())
+        print(n // 6 + 1)
+      - |
+        n = int(input())
+        print(n // 6)
+
+  - id: digit-sum3
+    kind: code
+    title: Сумма цифр трёхзначного
+    difficulty: 2
+    topics: [modulo, floor-division]
+    prompt: |
+      Прочитай трёхзначное число и выведи сумму его цифр, используя только `//` и `%` (без строк). Для `472` ответ `13`.
+    starter: ""
+    solution: |
+      n = int(input())
+      a = n // 100
+      b = n // 10 % 10
+      c = n % 10
+      print(a + b + c)
+    hints:
+      - "Сотни: n // 100."
+      - "Десятки: сначала отрежь последнюю цифру (n // 10), потом возьми последнюю цифру результата (% 10)."
+      - "Единицы: n % 10."
+    tests:
+      - name: "472"
+        stdin: ["472"]
+        output: "13"
+      - name: "100"
+        stdin: ["100"]
+        output: "1"
+      - name: "999"
+        hidden: true
+        stdin: ["999"]
+        output: "27"
+      - name: без строк
+        hidden: true
+        stdin: ["472"]
+        code: |
+          assert "str(" not in SOURCE and "for " not in SOURCE, "Реши через // и %, без строк и циклов"
+    wrong:
+      - |
+        n = int(input())
+        print(n // 100 + n // 10 + n % 10)
+
+  - id: distance
+    kind: code
+    title: Расстояние между точками
+    difficulty: 2
+    topics: [abs, power]
+    prompt: |
+      Прочитай `x1`, `x2` (точки на прямой) и выведи расстояние между ними. Затем прочитай ещё `y1`, `y2` и выведи расстояние между точками `(x1, y1)` и `(x2, y2)` на плоскости, округлённое через `round(d, 2)`. Корень это степень `0.5`.
+
+      Ввод `1`, `4`, `1`, `5`, вывод:
+      ```
+      3
+      5.0
+      ```
+    starter: ""
+    solution: |
+      x1 = int(input())
+      x2 = int(input())
+      print(abs(x2 - x1))
+      y1 = int(input())
+      y2 = int(input())
+      d = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+      print(round(d, 2))
+    hints:
+      - "Расстояние на прямой это модуль разности: abs()."
+      - "На плоскости: корень из суммы квадратов разностей."
+      - "((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5 и не забудь скобки."
+    tests:
+      - name: пример
+        stdin: ["1", "4", "1", "5"]
+        output: "3\n5.0"
+      - name: обратный порядок
+        stdin: ["4", "1", "5", "1"]
+        output: "3\n5.0"
+      - name: дробный ответ
+        hidden: true
+        stdin: ["0", "1", "0", "1"]
+        output: "1\n1.41"
+    wrong:
+      - |
+        x1 = int(input())
+        x2 = int(input())
+        print(x2 - x1)
+        y1 = int(input())
+        y2 = int(input())
+        d = ((x2 - x1) ** 2 + (y2 - y1) ** 2) ** 0.5
+        print(round(d, 2))
+      - |
+        x1 = int(input())
+        x2 = int(input())
+        print(abs(x2 - x1))
+        y1 = int(input())
+        y2 = int(input())
+        d = (x2 - x1) ** 2 + (y2 - y1) ** 2 ** 0.5
+        print(round(d, 2))
+
+  - id: predict-ops
+    kind: predict
+    title: Операторы
+    difficulty: 1
+    topics: [arithmetic]
+    code: |
+      print(17 // 5, 17 % 5)
+      print(2 + 3 * 4 ** 2)
+      print(9 / 3)
+    output: |
+      3 2
+      50
+      3.0
+    explanation: |
+      17 = 5 * 3 + 2. Во второй строке сначала `4 ** 2 = 16`, потом `3 * 16 = 48`, потом `+ 2`. Деление `/` даёт float.
+
+  - id: predict-negative
+    kind: predict
+    title: Отрицательные
+    difficulty: 3
+    topics: [floor-division, precedence]
+    code: |
+      print(-7 // 2)
+      print(-2 ** 2)
+      print(round(2.5), round(3.5))
+    output: |
+      -4
+      -4
+      2 4
+    explanation: |
+      `//` округляет вниз: -3.5 вниз это -4. `-2 ** 2` это `-(2 ** 2)`. `round` округляет `.5` к чётному: 2.5 к 2, 3.5 к 4.
+
+  - id: bug-average-precedence
+    kind: findbug
+    inline: true
+    title: Среднее без скобок
+    difficulty: 1
+    topics: [precedence]
+    prompt: |
+      Задание для ИИ: «прочитай три оценки и выведи среднее». Для `5`, `4`, `3` код выводит `10.0` вместо `4.0`. Найди строку.
+    code: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      average = a + b + c / 3
+      print(average)
+    bugLines: [4]
+    explanation: |
+      Деление выполняется раньше сложения, поэтому на 3 делится только `c`: `5 + 4 + 1.0 = 10.0`. Нужны скобки: `(a + b + c) / 3`. Ошибка не падает с исключением, её видно только по неверному числу.
+    solution: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      average = (a + b + c) / 3
+      print(average)
+    hints:
+      - "Посчитай вручную, что вычисляет строка 4."
+      - "Что выполняется раньше, + или /?"
+      - "Поставь скобки вокруг суммы."
+    tests:
+      - name: 5 4 3
+        stdin: ["5", "4", "3"]
+        output: "4.0"
+      - name: все пятёрки
+        stdin: ["5", "5", "5"]
+        output: "5.0"
+
+  - id: bug-weekday
+    kind: findbug
+    title: День недели
+    difficulty: 2
+    topics: [modulo]
+    prompt: |
+      Задание: «дни недели пронумерованы от 0 (понедельник) до 6 (воскресенье). Прочитай номер сегодняшнего дня и сколько дней пройдёт, выведи номер дня недели, который наступит». Для `5` и `3` код выводит `8`. Найди строку.
+    code: |
+      today = int(input())
+      days = int(input())
+      print(today + days)
+    bugLines: [3]
+    explanation: |
+      Номер дня недели должен «заворачиваться» после 6. Для этого берут остаток от деления на 7: `(today + days) % 7`. ИИ забыл про цикличность, и на маленьких числах (`1` и `2`) баг не виден.
+    solution: |
+      today = int(input())
+      days = int(input())
+      print((today + days) % 7)
+    hints:
+      - "Какие значения может принимать ответ?"
+      - "Что делает % 7 с числом 8?"
+      - "print((today + days) % 7)"
+    tests:
+      - name: 5 и 3
+        stdin: ["5", "3"]
+        output: "1"
+      - name: без перехода
+        stdin: ["1", "2"]
+        output: "3"
+      - name: 100 дней
+        stdin: ["0", "100"]
+        output: "2"
+
+quiz:
+  - q: Чему равно 23 % 4?
+    options: ["5", "3", "5.75", "0"]
+    answer: 1
+    explain: 23 = 4 * 5 + 3, остаток 3.
+  - q: Как проверить, что n нечётное?
+    options: ["n / 2 == 1", "n % 2 == 1 или n % 2 != 0", "n // 2 == 1", "n ** 2 == 1"]
+    answer: 1
+    explain: Нечётное число даёт остаток 1 при делении на 2. Надёжнее n % 2 != 0.
+  - q: Что выведет print(10 / 2)?
+    options: ["5", "5.0", "5.00", "Ошибка"]
+    answer: 1
+    explain: Деление / всегда даёт float.
+  - q: Чему равно 2 ** 3 ** 2?
+    options: ["64", "512", "36", "12"]
+    answer: 1
+    explain: Степень вычисляется справа налево, 3 ** 2 = 9, затем 2 ** 9 = 512. Ставь скобки, чтобы не гадать.
+  - q: Как получить число без последней цифры?
+    options: ["n % 10", "n // 10", "n / 10", "n - 10"]
+    answer: 1
+    explain: Целочисленное деление на 10 отбрасывает последнюю цифру.

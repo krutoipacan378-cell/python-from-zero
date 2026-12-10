@@ -1,0 +1,384 @@
+title: Условия
+minutes: 110
+summary: Сравнения, if/elif/else, порядок веток, and/or/not и ловушка «x == a or b».
+topics: [if, elif, else, bool, and, or, not]
+
+tasks:
+  - id: sign
+    kind: code
+    title: Знак числа
+    difficulty: 1
+    topics: [if, elif]
+    prompt: |
+      Прочитай целое число и выведи `положительное`, `отрицательное` или `ноль`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      if n > 0:
+          print("положительное")
+      elif n < 0:
+          print("отрицательное")
+      else:
+          print("ноль")
+    hints:
+      - "Три варианта: if, elif, else."
+      - "Ноль не положительный и не отрицательный."
+      - "if n > 0 ... elif n < 0 ... else ..."
+    tests:
+      - name: "5"
+        stdin: ["5"]
+        output: "положительное"
+      - name: "-3"
+        stdin: ["-3"]
+        output: "отрицательное"
+      - name: "0"
+        stdin: ["0"]
+        output: "ноль"
+    wrong:
+      - |
+        n = int(input())
+        if n >= 0:
+            print("положительное")
+        else:
+            print("отрицательное")
+
+  - id: max-of-three
+    kind: code
+    title: Наибольшее из трёх
+    difficulty: 2
+    topics: [if, and]
+    prompt: |
+      Прочитай три целых числа и выведи наибольшее. Функцию `max` не используй.
+    starter: ""
+    solution: |
+      a = int(input())
+      b = int(input())
+      c = int(input())
+      if a >= b and a >= c:
+          print(a)
+      elif b >= c:
+          print(b)
+      else:
+          print(c)
+    hints:
+      - "a наибольшее, если оно не меньше b и не меньше c."
+      - "Если не a, то сравни между собой b и c."
+      - "Проверь случай, когда первое больше второго, но меньше третьего."
+    tests:
+      - name: первое
+        stdin: ["9", "2", "5"]
+        output: "9"
+      - name: третье
+        stdin: ["1", "2", "3"]
+        output: "3"
+      - name: равные
+        stdin: ["4", "4", "1"]
+        output: "4"
+      - name: отрицательные
+        hidden: true
+        stdin: ["-5", "-1", "-9"]
+        output: "-1"
+      - name: первое больше второго, но не третьего
+        hidden: true
+        stdin: ["3", "1", "5"]
+        output: "5"
+      - name: без max
+        hidden: true
+        stdin: ["1", "2", "3"]
+        code: |
+          assert "max(" not in SOURCE, "Реши без функции max"
+    wrong:
+      - |
+        a = int(input())
+        b = int(input())
+        c = int(input())
+        if a > b:
+            print(a)
+        elif b > c:
+            print(b)
+        else:
+            print(c)
+
+  - id: leap-year
+    kind: code
+    title: Високосный год
+    difficulty: 2
+    topics: [and, or]
+    prompt: |
+      Год високосный, если он делится на 4, но не на 100, **или** делится на 400. Прочитай год и выведи `да` или `нет`.
+    starter: ""
+    solution: |
+      y = int(input())
+      if (y % 4 == 0 and y % 100 != 0) or y % 400 == 0:
+          print("да")
+      else:
+          print("нет")
+    hints:
+      - "«Делится на» значит остаток 0."
+      - "Две части условия соединены через or."
+      - "(y % 4 == 0 and y % 100 != 0) or y % 400 == 0"
+    tests:
+      - name: "2024"
+        stdin: ["2024"]
+        output: "да"
+      - name: "2023"
+        stdin: ["2023"]
+        output: "нет"
+      - name: "1900"
+        stdin: ["1900"]
+        output: "нет"
+      - name: "2000"
+        hidden: true
+        stdin: ["2000"]
+        output: "да"
+    wrong:
+      - |
+        y = int(input())
+        if y % 4 == 0:
+            print("да")
+        else:
+            print("нет")
+      - |
+        y = int(input())
+        if y % 4 == 0 and y % 100 != 0:
+            print("да")
+        else:
+            print("нет")
+
+  - id: weekend
+    kind: code
+    title: Выходной
+    difficulty: 1
+    topics: [or]
+    prompt: |
+      Прочитай сокращение дня недели (`пн`, `вт`, ... `вс`) и выведи `выходной` для `сб` и `вс`, иначе `рабочий`.
+    starter: ""
+    solution: |
+      day = input()
+      if day == "сб" or day == "вс":
+          print("выходной")
+      else:
+          print("рабочий")
+    hints:
+      - "Каждое сравнение пишется полностью."
+      - "day == \"сб\" or \"вс\" всегда истинно."
+      - "day == \"сб\" or day == \"вс\""
+    tests:
+      - name: сб
+        stdin: ["сб"]
+        output: "выходной"
+      - name: вс
+        stdin: ["вс"]
+        output: "выходной"
+      - name: пн
+        stdin: ["пн"]
+        output: "рабочий"
+    wrong:
+      - |
+        day = input()
+        if day == "сб" or "вс":
+            print("выходной")
+        else:
+            print("рабочий")
+
+  - id: password-check
+    kind: code
+    title: Проверка пароля
+    difficulty: 3
+    topics: [if, and, string-methods]
+    prompt: |
+      Прочитай пароль. Выведи первую подходящую причину отказа:
+      - `короткий`, если меньше 8 символов;
+      - `нет цифр`, если нет ни одной цифры;
+      - `ok` иначе.
+
+      Проверить, есть ли цифра, можно так: `any(ch.isdigit() for ch in p)`. Или циклом `for`.
+    starter: ""
+    solution: |
+      p = input()
+      has_digit = False
+      for ch in p:
+          if ch.isdigit():
+              has_digit = True
+      if len(p) < 8:
+          print("короткий")
+      elif not has_digit:
+          print("нет цифр")
+      else:
+          print("ok")
+    hints:
+      - "Сначала проверь длину: это первая причина."
+      - "Флаг has_digit = False, в цикле ставь True, если встретилась цифра."
+      - "if len(p) < 8 ... elif not has_digit ... else ok"
+    tests:
+      - name: короткий
+        stdin: ["abc1"]
+        output: "короткий"
+      - name: без цифр
+        stdin: ["password"]
+        output: "нет цифр"
+      - name: хороший
+        stdin: ["hackathon2026"]
+        output: "ok"
+      - name: ровно 8
+        hidden: true
+        stdin: ["abcdefg1"]
+        output: "ok"
+      - name: короткий без цифр
+        hidden: true
+        stdin: ["abc"]
+        output: "короткий"
+    wrong:
+      - |
+        p = input()
+        if len(p) <= 8:
+            print("короткий")
+        else:
+            print("ok")
+
+  - id: predict-elif
+    kind: predict
+    title: Какая ветка
+    difficulty: 1
+    topics: [elif]
+    code: |
+      x = 15
+      if x > 10:
+          print("A")
+      if x > 5:
+          print("B")
+      elif x > 0:
+          print("C")
+      else:
+          print("D")
+    output: |
+      A
+      B
+    explanation: |
+      Здесь два независимых `if`. Первый выводит `A`. Второй `if` начинает новую цепочку, и в ней срабатывает `B`. `elif` и `else` относятся только ко второму `if`.
+
+  - id: predict-or-trap
+    kind: predict
+    title: Ловушка с or
+    difficulty: 3
+    topics: [or, truthiness]
+    code: |
+      color = "синий"
+      if color == "красный" or "зелёный":
+          print("тёплый или зелёный")
+      else:
+          print("другой")
+      print(bool(""), bool("0"))
+    output: |
+      тёплый или зелёный
+      False True
+    explanation: |
+      `"зелёный"` непустая строка, она истинна, поэтому всё условие истинно для любого цвета. Пустая строка ложна, `"0"` нет.
+
+  - id: bug-branch-order
+    kind: findbug
+    inline: true
+    title: Скидка, которая не срабатывает
+    difficulty: 2
+    topics: [elif, logic]
+    prompt: |
+      Задание для ИИ: «скидка 20% от 5000 рублей, 10% от 1000, иначе без скидки. Выведи итоговую сумму как целое число через `int()`». Для `6000` код выводит `5400` вместо `4800`. Найди строки.
+    code: |
+      total = int(input())
+      if total >= 1000:
+          total = total * 0.9
+      elif total >= 5000:
+          total = total * 0.8
+      print(int(total))
+    bugLines: [2, 4]
+    explanation: |
+      Срабатывает первая подходящая ветка. 6000 больше 1000, и выполняется скидка 10%. Ветка с 20% недостижима: любое число от 5000 уже прошло первое условие. Проверять надо от большего порога к меньшему.
+    solution: |
+      total = int(input())
+      if total >= 5000:
+          total = total * 0.8
+      elif total >= 1000:
+          total = total * 0.9
+      print(int(total))
+    hints:
+      - "Какая ветка выполнится для 6000?"
+      - "Может ли вообще выполниться вторая ветка?"
+      - "Поменяй порядок: сначала >= 5000."
+    tests:
+      - name: "6000"
+        stdin: ["6000"]
+        output: "4800"
+      - name: "2000"
+        stdin: ["2000"]
+        output: "1800"
+      - name: "500"
+        stdin: ["500"]
+        output: "500"
+
+  - id: bug-string-compare
+    kind: findbug
+    title: Сравнение строк вместо чисел
+    difficulty: 3
+    topics: [types, comparison]
+    prompt: |
+      Задание: «прочитай два целых числа и выведи большее». Для `9` и `10` код выводит `9`. Найди строки с причиной.
+    code: |
+      a = input()
+      b = input()
+      if a > b:
+          print(a)
+      else:
+          print(b)
+    bugLines: [1, 2]
+    alsoOk: [3]
+    explanation: |
+      Сравниваются строки, а строки сравниваются посимвольно: `"9" > "10"`, потому что `"9" > "1"`. Ошибки нет, и на числах одной длины код работает правильно, поэтому баг легко пропустить. Ввод надо превратить в `int`.
+    solution: |
+      a = int(input())
+      b = int(input())
+      if a > b:
+          print(a)
+      else:
+          print(b)
+    hints:
+      - "Какой тип у a и b?"
+      - "Как сравниваются строки \"9\" и \"10\"?"
+      - "Оберни input() в int()."
+    tests:
+      - name: 9 и 10
+        stdin: ["9", "10"]
+        output: "10"
+      - name: 5 и 3
+        stdin: ["5", "3"]
+        output: "5"
+      - name: отрицательные
+        stdin: ["-2", "-10"]
+        output: "-2"
+
+quiz:
+  - q: Что выведет код при x = 7?
+    code: |
+      if x > 5:
+          print("A")
+      elif x > 3:
+          print("B")
+    options: ["A", "B", "A и B", "Ничего"]
+    answer: 0
+    explain: После первой подходящей ветки остальные пропускаются.
+  - q: Почему if day == "сб" or "вс" срабатывает для любого дня?
+    options: ["or работает как and", "\"вс\" непустая строка и всегда истинна", "Python не умеет сравнивать строки", "Нужны скобки"]
+    answer: 1
+    explain: Это (day == "сб") or ("вс"). Правильно сравнивать каждое значение.
+  - q: Чему равно not (3 > 2 and 2 > 5)?
+    options: ["True", "False", "Ошибка", "None"]
+    answer: 0
+    explain: 3 > 2 and 2 > 5 это False, not False даёт True.
+  - q: Что выведет print("10" < "9")?
+    options: ["False", "True", "TypeError", "None"]
+    answer: 1
+    explain: Строки сравниваются посимвольно, "1" меньше "9".
+  - q: Какое значение ложно в условии if?
+    options: ["\"0\"", "\" \"", "0", "-1"]
+    answer: 2
+    explain: Число 0 ложно, а строки "0" и " " непустые и истинны.

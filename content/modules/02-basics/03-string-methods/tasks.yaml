@@ -1,0 +1,335 @@
+title: Методы строк
+minutes: 100
+summary: upper/lower, strip, replace, count, find, split и join, проверки isdigit и isalpha.
+topics: [string-methods, split, join, strip]
+
+tasks:
+  - id: yes-no
+    kind: code
+    title: Да в любом регистре
+    difficulty: 1
+    topics: [lower, strip]
+    prompt: |
+      Прочитай ответ пользователя. Выведи `True`, если это «да» в любом регистре и с любыми пробелами по краям (`  ДА `, `Да`), иначе `False`.
+    starter: |
+      answer = input()
+    solution: |
+      answer = input()
+      print(answer.strip().lower() == "да")
+    hints:
+      - "Сначала убери пробелы, потом приведи к нижнему регистру."
+      - "Методы можно вызывать цепочкой: s.strip().lower()."
+      - "print(answer.strip().lower() == \"да\")"
+    tests:
+      - name: ДА с пробелами
+        stdin: ["  ДА "]
+        output: "True"
+      - name: Да
+        stdin: ["Да"]
+        output: "True"
+      - name: нет
+        stdin: ["нет"]
+        output: "False"
+      - name: дача
+        hidden: true
+        stdin: ["дача"]
+        output: "False"
+    wrong:
+      - |
+        answer = input()
+        print(answer.lower() == "да")
+      - |
+        answer = input()
+        print("да" in answer.lower())
+
+  - id: word-count
+    kind: code
+    title: Сколько слов
+    difficulty: 1
+    topics: [split]
+    prompt: |
+      Прочитай строку и выведи, сколько в ней слов. Слова разделены одним или несколькими пробелами, по краям тоже могут быть пробелы. Для пустой строки ответ `0`.
+    starter: ""
+    solution: |
+      print(len(input().split()))
+    hints:
+      - "split() без аргументов режет по любым пробелам."
+      - "len() возвращает количество элементов списка."
+      - "print(len(input().split()))"
+    tests:
+      - name: три слова
+        stdin: ["мама мыла раму"]
+        output: "3"
+      - name: лишние пробелы
+        stdin: ["  много   пробелов  тут "]
+        output: "3"
+      - name: пусто
+        stdin: [""]
+        output: "0"
+    wrong:
+      - |
+        print(len(input().split(" ")))
+      - |
+        print(input().count(" ") + 1)
+
+  - id: initials
+    kind: code
+    title: Инициалы
+    difficulty: 2
+    topics: [split, indexing]
+    prompt: |
+      Прочитай имя и фамилию через пробел и выведи фамилию и инициал: для `иван петров` вывод `Петров И.`. Первые буквы заглавные, даже если ввели строчными.
+    starter: ""
+    solution: |
+      parts = input().split()
+      name = parts[0]
+      surname = parts[1]
+      print(surname.capitalize(), name[0].upper() + ".")
+    hints:
+      - "split() даст список из двух слов: parts[0] и parts[1]."
+      - "capitalize() делает первую букву заглавной, остальные строчными."
+      - "print(surname.capitalize(), name[0].upper() + \".\")"
+    tests:
+      - name: иван петров
+        stdin: ["иван петров"]
+        output: "Петров И."
+      - name: уже с заглавной
+        stdin: ["Анна Ли"]
+        output: "Ли А."
+      - name: капслок
+        hidden: true
+        stdin: ["ОЛЕГ СИДОРОВ"]
+        output: "Сидоров О."
+    wrong:
+      - |
+        parts = input().split()
+        print(parts[1], parts[0][0] + ".")
+
+  - id: censor
+    kind: code
+    title: Цензура пароля
+    difficulty: 2
+    topics: [replace]
+    prompt: |
+      Прочитай строку лога и пароль (две строки). Выведи лог, в котором каждое вхождение пароля заменено на `***`.
+    starter: ""
+    solution: |
+      log = input()
+      password = input()
+      print(log.replace(password, "***"))
+    hints:
+      - "replace(старое, новое) заменяет все вхождения."
+      - "Не забудь сохранить или сразу вывести результат."
+      - "print(log.replace(password, \"***\"))"
+    tests:
+      - name: один раз
+        stdin: ["login admin pass qwerty", "qwerty"]
+        output: "login admin pass ***"
+      - name: дважды
+        stdin: ["qwerty then qwerty", "qwerty"]
+        output: "*** then ***"
+      - name: нет пароля
+        hidden: true
+        stdin: ["ok", "secret"]
+        output: "ok"
+    wrong:
+      - |
+        log = input()
+        password = input()
+        print(log.replace(password, "***", 1))
+
+  - id: sum-line
+    kind: code
+    title: Сумма чисел в строке
+    difficulty: 2
+    topics: [split, for]
+    prompt: |
+      Прочитай строку целых чисел через пробел и выведи их сумму. Пустая строка даёт `0`.
+    starter: ""
+    solution: |
+      total = 0
+      for part in input().split():
+          total += int(part)
+      print(total)
+    hints:
+      - "split() разрежет строку на куски-строки."
+      - "Каждый кусок надо превратить в int."
+      - "Накапливай сумму в цикле for."
+    tests:
+      - name: простые
+        stdin: ["1 2 3"]
+        output: "6"
+      - name: отрицательные
+        stdin: ["10 -3 -7"]
+        output: "0"
+      - name: пусто
+        hidden: true
+        stdin: [""]
+        output: "0"
+    wrong:
+      - |
+        total = 0
+        for ch in input():
+            if ch != " ":
+                total += int(ch)
+        print(total)
+
+  - id: csv-line
+    kind: code
+    title: Строка CSV
+    difficulty: 2
+    topics: [join, split]
+    prompt: |
+      Прочитай слова через пробел и выведи их через запятую без пробелов, в верхнем регистре. Для `id name email` вывод `ID,NAME,EMAIL`.
+    starter: ""
+    solution: |
+      print(",".join(input().upper().split()))
+    hints:
+      - "Разрежь строку через split()."
+      - "Склей через \",\".join(...)."
+      - "upper() можно вызвать до split."
+    tests:
+      - name: три поля
+        stdin: ["id name email"]
+        output: "ID,NAME,EMAIL"
+      - name: одно поле
+        stdin: ["x"]
+        output: "X"
+    wrong:
+      - |
+        print(input().upper().replace(" ", ", "))
+
+  - id: predict-methods
+    kind: predict
+    title: Цепочка методов
+    difficulty: 2
+    topics: [string-methods]
+    code: |
+      s = "  Hello World  "
+      s.strip()
+      print(len(s))
+      t = s.strip().lower().replace("o", "0")
+      print(t)
+      print(t.find("w"), t.find("z"))
+    output: |
+      15
+      hell0 w0rld
+      6 -1
+    explanation: |
+      Вторая строка вычислила `strip()` и выбросила результат, `s` по-прежнему с пробелами (15 символов). В `t` всё применено по цепочке. `find` вернул индекс 6 для `w` и `-1` для отсутствующей `z`.
+
+  - id: predict-split
+    kind: predict
+    title: split с аргументом и без
+    difficulty: 3
+    topics: [split]
+    code: |
+      print(len("a  b".split()))
+      print(len("a  b".split(" ")))
+      print("2,3,,5".split(","))
+    output: |
+      2
+      3
+      ['2', '3', '', '5']
+    explanation: |
+      Без аргумента `split` склеивает подряд идущие пробелы. С явным `" "` между двумя пробелами появляется пустая строка. С запятой то же самое: пустые куски сохраняются.
+
+  - id: bug-strip-lost
+    kind: findbug
+    inline: true
+    title: strip без присваивания
+    difficulty: 2
+    topics: [strip, immutability]
+    prompt: |
+      Задание для ИИ: «прочитай логин и выведи `ok`, если это `admin`». Пользователь вводит `admin ` с пробелом в конце (скопировал из письма), код выводит `отказ`. Найди строку.
+    code: |
+      login = input()
+      login.strip()
+      if login == "admin":
+          print("ok")
+      else:
+          print("отказ")
+    bugLines: [2]
+    explanation: |
+      `login.strip()` возвращает новую строку, но результат никуда не сохранён. `login` остался с пробелом. Нужно `login = login.strip()` или сразу `login = input().strip()`. Ошибки нет, поэтому такой баг легко пропустить.
+    solution: |
+      login = input().strip()
+      if login == "admin":
+          print("ok")
+      else:
+          print("отказ")
+    hints:
+      - "Меняет ли strip() саму строку?"
+      - "Куда делся результат строки 2?"
+      - "login = login.strip()"
+    tests:
+      - name: с пробелом
+        stdin: ["admin "]
+        output: "ok"
+      - name: точно
+        stdin: ["admin"]
+        output: "ok"
+      - name: другой
+        stdin: ["root"]
+        output: "отказ"
+
+  - id: bug-find-minus-one
+    kind: findbug
+    title: find вернул -1
+    difficulty: 3
+    topics: [find]
+    prompt: |
+      Задание: «прочитай email и выведи домен (всё после `@`). Если `@` нет, выведи `некорректный email`». На вводе `user.mail.ru` код выводит `user.mail.ru` целиком вместо сообщения об ошибке. Найди строку.
+    code: |
+      email = input()
+      at = email.find("@")
+      if at < 0 and "." not in email:
+          print("некорректный email")
+      else:
+          print(email[at + 1:])
+    bugLines: [3]
+    explanation: |
+      Условие требует **одновременно** отсутствия `@` и отсутствия точки. Для `user.mail.ru` точка есть, и код идёт в `else`, где `at = -1`, а `email[0:]` это вся строка. Проверять нужно только `at == -1`. Это галлюцинация лишнего условия: ИИ «додумал» проверку, которой нет в задании.
+    solution: |
+      email = input()
+      at = email.find("@")
+      if at == -1:
+          print("некорректный email")
+      else:
+          print(email[at + 1:])
+    hints:
+      - "Что возвращает find, если символа нет?"
+      - "При каком вводе выполняется ветка с сообщением?"
+      - "Оставь в условии только at == -1."
+    tests:
+      - name: нормальный
+        stdin: ["user@mail.ru"]
+        output: "mail.ru"
+      - name: без @ с точкой
+        stdin: ["user.mail.ru"]
+        output: "некорректный email"
+      - name: без @ и точки
+        stdin: ["user"]
+        output: "некорректный email"
+
+quiz:
+  - q: Что выведет код s = "abc"; s.upper(); print(s)?
+    options: ["ABC", "abc", "None", "Ошибка"]
+    answer: 1
+    explain: upper() возвращает новую строку, а s не меняется.
+  - q: Что вернёт "кот".find("ж")?
+    options: ["0", "None", "-1", "ValueError"]
+    answer: 2
+    explain: find возвращает -1, если подстрока не найдена.
+  - q: Что вернёт "a b  c".split()?
+    options: ["['a', 'b', '', 'c']", "['a', 'b', 'c']", "['a b  c']", "['a', ' b', '  c']"]
+    answer: 1
+    explain: split() без аргументов режет по любому количеству пробелов.
+  - q: Как склеить список words через пробел?
+    options: ["words.join(\" \")", "\" \".join(words)", "join(words, \" \")", "words + \" \""]
+    answer: 1
+    explain: join вызывается у строки-разделителя, а список передаётся аргументом.
+  - q: Что вернёт "-5".isdigit()?
+    options: ["True", "False", "-5", "Ошибка"]
+    answer: 1
+    explain: Минус не цифра, поэтому False. isdigit плохо подходит для проверки «это число?».

@@ -38,7 +38,24 @@ async function main() {
   py.setStderr({ batched: (s: string) => (stdout += s + "\n") });
   py.runPython(readFileSync(join(root, "src/python/py/runtime.py"), "utf8"));
   py.runPython(readFileSync(join(root, "src/python/py/tracer.py"), "utf8"));
-  const runTests = py.globals.get("run_tests");
+  // No interrupt buffer in Node: a trace hook stops runaway student code after 3s.
+  py.runPython(`
+import sys as _sys, time as _time
+def _guarded_run_tests(code, tests_json, limit=3.0):
+    deadline = _time.time() + limit
+    def _tr(frame, event, arg):
+        if frame.f_code.co_filename not in ("<solution>", "<test>"):
+            return None
+        if _time.time() > deadline:
+            raise KeyboardInterrupt
+        return _tr
+    _sys.settrace(_tr)
+    try:
+        return run_tests(code, tests_json)
+    finally:
+        _sys.settrace(None)
+`);
+  const runTests = py.globals.get("_guarded_run_tests");
   const runMain = py.globals.get("run_main");
   const traceCode = py.globals.get("trace_code");
 

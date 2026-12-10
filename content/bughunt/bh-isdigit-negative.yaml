@@ -1,0 +1,44 @@
+title: Проверка числа
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай строку. Если это целое число (в том числе отрицательное, например `-5`), выведи его квадрат. Иначе выведи `не число`.
+code: |
+  s = input().strip()
+  if s.isdigit():
+      n = int(s)
+      print(n * n)
+  else:
+      print("не число")
+bugs:
+  - lines: [2]
+    category: edge-case
+    also: [hallucination]
+    explanation: |
+      `isdigit()` проверяет, что **все символы цифры**. Минус не цифра, поэтому `"-5".isdigit()` это `False`, и отрицательные числа отвергаются. Проверка выглядит правдоподобно, ИИ часто ей пользуется. Учесть минус можно так: `s.lstrip("-").isdigit()` при условии, что минус один и стоит в начале. Надёжный способ через `try/int()` будет в модуле про ошибки.
+fixed: |
+  s = input().strip()
+  digits = s[1:] if s.startswith("-") else s
+  if digits.isdigit():
+      n = int(s)
+      print(n * n)
+  else:
+      print("не число")
+tests:
+  - name: положительное
+    stdin: ["4"]
+    output: "16"
+  - name: отрицательное
+    stdin: ["-5"]
+    output: "25"
+  - name: текст
+    stdin: ["abc"]
+    output: "не число"
+  - name: только минус
+    hidden: true
+    stdin: ["-"]
+    output: "не число"
+  - name: два минуса
+    hidden: true
+    stdin: ["--3"]
+    output: "не число"

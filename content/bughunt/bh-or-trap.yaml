@@ -1,0 +1,32 @@
+title: Доступ для админов
+difficulty: 1
+after: 02-basics
+task: |
+  Прочитай роль пользователя. Выведи `доступ открыт` для ролей `admin` и `owner`, иначе `доступ закрыт`.
+code: |
+  role = input()
+  if role == "admin" or "owner":
+      print("доступ открыт")
+  else:
+      print("доступ закрыт")
+bugs:
+  - lines: [2]
+    category: logic
+    explanation: |
+      Условие читается как `(role == "admin") or ("owner")`. Непустая строка `"owner"` всегда истинна, поэтому доступ открыт **всем**, включая `guest`. Это не просто баг, а дыра в безопасности. Правильно: `role == "admin" or role == "owner"` или `role in ("admin", "owner")`.
+fixed: |
+  role = input()
+  if role == "admin" or role == "owner":
+      print("доступ открыт")
+  else:
+      print("доступ закрыт")
+tests:
+  - name: admin
+    stdin: ["admin"]
+    output: "доступ открыт"
+  - name: owner
+    stdin: ["owner"]
+    output: "доступ открыт"
+  - name: guest
+    stdin: ["guest"]
+    output: "доступ закрыт"

@@ -1,0 +1,34 @@
+title: Нормализация логина
+difficulty: 2
+after: 02-basics
+task: |
+  Прочитай логин. Приведи его к нижнему регистру и убери пробелы по краям. Выведи `занят`, если получился `admin`, иначе `свободен: <логин>`.
+code: |
+  login = input()
+  login.strip()
+  login.lower()
+  if login == "admin":
+      print("занят")
+  else:
+      print(f"свободен: {login}")
+bugs:
+  - lines: [2, 3]
+    category: logic
+    explanation: |
+      `strip()` и `lower()` возвращают **новые** строки, а результаты выброшены. `login` остался как был, поэтому `  Admin ` проходит как свободный. Это ещё и уязвимость: можно зарегистрировать «двойника» админа. Нужно `login = input().strip().lower()`.
+fixed: |
+  login = input().strip().lower()
+  if login == "admin":
+      print("занят")
+  else:
+      print(f"свободен: {login}")
+tests:
+  - name: двойник
+    stdin: ["  Admin "]
+    output: "занят"
+  - name: обычный
+    stdin: ["Anya"]
+    output: "свободен: anya"
+  - name: точно admin
+    stdin: ["admin"]
+    output: "занят"

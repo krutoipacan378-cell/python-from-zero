@@ -1,0 +1,315 @@
+title: Строки, индексы и срезы
+minutes: 90
+summary: len, индексы с нуля и с конца, срезы, неизменяемость, in.
+topics: [strings, indexing, slicing]
+
+tasks:
+  - id: first-last
+    kind: code
+    title: Первая и последняя
+    difficulty: 1
+    topics: [indexing]
+    prompt: |
+      Прочитай непустое слово и выведи его первую и последнюю букву через пробел. Для `python` вывод `p n`.
+    starter: ""
+    solution: |
+      s = input()
+      print(s[0], s[-1])
+    hints:
+      - "Первый символ имеет индекс 0."
+      - "Последний символ имеет индекс -1."
+      - "print(s[0], s[-1])"
+    tests:
+      - name: python
+        stdin: ["python"]
+        output: "p n"
+      - name: одна буква
+        stdin: ["я"]
+        output: "я я"
+      - name: длинное
+        hidden: true
+        stdin: ["хакатон"]
+        output: "х н"
+    wrong:
+      - |
+        s = input()
+        print(s[1], s[-1])
+      - |
+        s = input()
+        print(s[0], s[len(s) - 2])
+
+  - id: middle
+    kind: code
+    title: Середина слова
+    difficulty: 2
+    topics: [indexing, floor-division]
+    prompt: |
+      Прочитай слово нечётной длины и выведи его средний символ. Для `радар` ответ `д`, для `a` ответ `a`.
+    starter: ""
+    solution: |
+      s = input()
+      print(s[len(s) // 2])
+    hints:
+      - "Индекс середины зависит от длины."
+      - "У слова длины 5 средний индекс 2."
+      - "s[len(s) // 2]"
+    tests:
+      - name: радар
+        stdin: ["радар"]
+        output: "д"
+      - name: одна буква
+        stdin: ["a"]
+        output: "a"
+      - name: семь букв
+        hidden: true
+        stdin: ["abcdefg"]
+        output: "d"
+    wrong:
+      - |
+        s = input()
+        print(s[len(s) // 2 + 1])
+
+  - id: reverse
+    kind: code
+    title: Задом наперёд
+    difficulty: 1
+    topics: [slicing]
+    prompt: |
+      Прочитай строку и выведи её задом наперёд.
+    starter: ""
+    solution: |
+      print(input()[::-1])
+    hints:
+      - "Срез с шагом -1 идёт с конца к началу."
+      - "s[::-1]"
+      - "print(input()[::-1])"
+    tests:
+      - name: слово
+        stdin: ["привет"]
+        output: "тевирп"
+      - name: пусто
+        stdin: [""]
+        output: ""
+      - name: фраза
+        hidden: true
+        stdin: ["а роза упала"]
+        output: "алапу азор а"
+    wrong:
+      - |
+        s = input()
+        print(s[-1] + s[1:-1] + s[0])
+
+  - id: domain
+    kind: code
+    title: Расширение файла
+    difficulty: 2
+    topics: [slicing]
+    prompt: |
+      Прочитай имя файла, у которого расширение **ровно 3 символа** после точки, например `report.pdf`. Выведи две строки: имя без расширения и расширение.
+      ```
+      report
+      pdf
+      ```
+    starter: ""
+    solution: |
+      name = input()
+      print(name[:-4])
+      print(name[-3:])
+    hints:
+      - "Расширение это последние 3 символа."
+      - "Имя без точки и расширения: всё, кроме последних 4 символов."
+      - "name[:-4] и name[-3:]"
+    tests:
+      - name: report.pdf
+        stdin: ["report.pdf"]
+        output: "report\npdf"
+      - name: короткое имя
+        stdin: ["a.txt"]
+        output: "a\ntxt"
+      - name: точки в имени
+        hidden: true
+        stdin: ["v1.2.zip"]
+        output: "v1.2\nzip"
+    wrong:
+      - |
+        name = input()
+        print(name[:-3])
+        print(name[-3:])
+
+  - id: replace-first
+    kind: code
+    title: Замена первой буквы
+    difficulty: 2
+    topics: [immutability, slicing]
+    prompt: |
+      Прочитай непустое слово, замени его первую букву на `*` и выведи результат. Для `кот` вывод `*от`. Строку изменить нельзя, собери новую.
+    starter: ""
+    solution: |
+      s = input()
+      print("*" + s[1:])
+    hints:
+      - "s[0] = \"*\" вызовет TypeError: строки неизменяемы."
+      - "Новая строка = звёздочка + всё, кроме первого символа."
+      - "\"*\" + s[1:]"
+    tests:
+      - name: кот
+        stdin: ["кот"]
+        output: "*от"
+      - name: одна буква
+        stdin: ["я"]
+        output: "*"
+    wrong:
+      - |
+        s = input()
+        print("*" + s[2:])
+
+  - id: contains
+    kind: code
+    title: Есть ли слово
+    difficulty: 1
+    topics: [in]
+    prompt: |
+      Прочитай текст сообщения. Выведи `True`, если в нём встречается `bug` (в любом месте, в нижнем регистре), иначе `False`.
+    starter: ""
+    solution: |
+      text = input()
+      print("bug" in text)
+    hints:
+      - "Оператор in проверяет, входит ли подстрока."
+      - "Результат in уже True или False."
+      - "print(\"bug\" in text)"
+    tests:
+      - name: есть
+        stdin: ["found a bug in login"]
+        output: "True"
+      - name: внутри слова
+        stdin: ["debugging"]
+        output: "True"
+      - name: нет
+        stdin: ["all tests pass"]
+        output: "False"
+    wrong:
+      - |
+        text = input()
+        print(text == "bug")
+
+  - id: predict-slices
+    kind: predict
+    title: Срезы
+    difficulty: 2
+    topics: [slicing]
+    code: |
+      s = "abcdef"
+      print(s[1:3])
+      print(s[-2:])
+      print(s[::3])
+      print(s[4:100])
+    output: |
+      bc
+      ef
+      ad
+      ef
+    explanation: |
+      `s[1:3]` индексы 1 и 2. `s[-2:]` последние два. `s[::3]` индексы 0 и 3. Срез за границу не падает, а берёт сколько есть.
+
+  - id: predict-index-error
+    kind: predict
+    title: Индекс за краем
+    difficulty: 2
+    topics: [IndexError]
+    prompt: Что выведется до ошибки?
+    raises: true
+    code: |
+      s = "кот"
+      print(len(s))
+      print(s[2])
+      print(s[3])
+    output: |
+      3
+      т
+    explanation: |
+      Длина 3, индексы 0, 1, 2. `s[3]` уже за краем, это `IndexError`.
+
+  - id: bug-last-char
+    kind: findbug
+    inline: true
+    title: Последний символ
+    difficulty: 1
+    topics: [IndexError, off-by-one]
+    prompt: |
+      Задание для ИИ: «прочитай слово и выведи последнюю букву заглавной». На вводе `привет`:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 2, in <module>
+          last = word[len(word)]
+      IndexError: string index out of range
+      ```
+      Найди строку.
+    code: |
+      word = input()
+      last = word[len(word)]
+      print(last.upper())
+    bugLines: [2]
+    explanation: |
+      Длина слова 6, а индексы от 0 до 5. `word[len(word)]` это индекс 6, его нет. Классическая ошибка на единицу. Последний символ: `word[len(word) - 1]` или проще `word[-1]`.
+    solution: |
+      word = input()
+      last = word[-1]
+      print(last.upper())
+    hints:
+      - "Какие индексы есть у строки длины 6?"
+      - "Индексы начинаются с 0, значит последний на единицу меньше длины."
+      - "word[-1]"
+    tests:
+      - name: привет
+        stdin: ["привет"]
+        output: "Т"
+      - name: одна буква
+        stdin: ["a"]
+        output: "A"
+
+  - id: bug-slice-ext
+    kind: findbug
+    title: Расширение без точки
+    difficulty: 2
+    topics: [slicing, off-by-one]
+    prompt: |
+      Задание: «прочитай имя файла с расширением из 3 букв и выведи имя без расширения». Для `photo.jpg` код выводит `photo.` с точкой. Найди строку.
+    code: |
+      filename = input()
+      print(filename[:-3])
+    bugLines: [2]
+    explanation: |
+      Срез `[:-3]` отрезает только 3 символа расширения, а точка остаётся. Нужно отрезать 4: `filename[:-4]`. Ошибка на единицу в срезах часто проходит незамеченной, потому что ничего не падает.
+    solution: |
+      filename = input()
+      print(filename[:-4])
+    hints:
+      - "Сколько символов надо отрезать вместе с точкой?"
+      - "Срез [:-n] убирает последние n символов."
+      - "filename[:-4]"
+    tests:
+      - name: photo.jpg
+        stdin: ["photo.jpg"]
+        output: "photo"
+      - name: a.txt
+        stdin: ["a.txt"]
+        output: "a"
+
+quiz:
+  - q: Какой индекс у последнего символа строки s?
+    options: ["len(s)", "len(s) - 1", "len(s) + 1", "0"]
+    answer: 1
+    explain: Индексы начинаются с нуля, поэтому последний на единицу меньше длины. Или просто -1.
+  - q: Что вернёт "hello"[1:4]?
+    options: ["hel", "ell", "ello", "hell"]
+    answer: 1
+    explain: Индексы 1, 2, 3. Конец среза не включается.
+  - q: Что произойдёт при s = "кот"; s[0] = "р"?
+    options: ["s станет \"рот\"", "TypeError: строки неизменяемы", "IndexError", "Ничего"]
+    answer: 1
+    explain: Строку нельзя изменить по месту, можно только собрать новую.
+  - q: Чем отличается s[10] от s[10:11] для короткой строки?
+    options: ["Ничем", "s[10] падает с IndexError, s[10:11] возвращает пустую строку", "Оба падают", "Оба возвращают пустую строку"]
+    answer: 1
+    explain: Срезы не выходят за границу с ошибкой.

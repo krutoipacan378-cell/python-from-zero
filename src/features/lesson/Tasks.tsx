@@ -182,7 +182,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
         }}
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <Button size="sm" variant="primary" onClick={check} disabled={!answer.trim()} kbd="Ctrl+↵">
+        <Button size="sm" variant="primary" onClick={check} disabled={!answer.trim() && !task.raises} kbd="Ctrl+↵">
           Проверить
         </Button>
         {result === false && !revealed && (

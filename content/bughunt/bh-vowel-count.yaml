@@ -1,0 +1,54 @@
+title: Подсчёт гласных
+difficulty: 3
+after: 02-basics
+task: |
+  Прочитай строку и выведи, сколько в ней гласных латинских букв (`a e i o u`, в любом регистре). Затем выведи процент гласных среди **всех букв** в формате `{:.1f}%`. Если букв нет, второй строкой выведи `0.0%`.
+code: |
+  s = input()
+  vowels = 0
+  letters = 0
+  for ch in s:
+      if ch in "aeiou":
+          vowels += 1
+      if ch.isalpha():
+          letters += 1
+  print(vowels)
+  print(f"{vowels / letters * 100:.1f}%")
+bugs:
+  - lines: [5]
+    category: edge-case
+    explanation: |
+      Проверка `ch in "aeiou"` учитывает только строчные буквы. Заглавные `A`, `E` не считаются. Нужно `ch.lower() in "aeiou"`.
+  - lines: [10]
+    category: edge-case
+    also: [none]
+    explanation: |
+      Для строки без букв (`123` или пустая) `letters == 0`, и деление падает с `ZeroDivisionError`. Условие задачи про этот случай код проигнорировал.
+fixed: |
+  s = input()
+  vowels = 0
+  letters = 0
+  for ch in s:
+      if ch.lower() in "aeiou":
+          vowels += 1
+      if ch.isalpha():
+          letters += 1
+  print(vowels)
+  if letters == 0:
+      print("0.0%")
+  else:
+      print(f"{vowels / letters * 100:.1f}%")
+tests:
+  - name: hello
+    stdin: ["hello"]
+    output: "2\n40.0%"
+  - name: заглавные
+    stdin: ["AI Agent"]
+    output: "4\n57.1%"
+  - name: без букв
+    stdin: ["123"]
+    output: "0\n0.0%"
+  - name: пусто
+    hidden: true
+    stdin: [""]
+    output: "0\n0.0%"

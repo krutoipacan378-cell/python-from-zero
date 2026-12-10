@@ -1,0 +1,328 @@
+title: break и continue
+minutes: 80
+summary: Досрочный выход, пропуск круга, while True, else у цикла и условное выражение.
+topics: [break, continue, while-true, for-else]
+
+tasks:
+  - id: first-negative
+    kind: code
+    title: Первое отрицательное
+    difficulty: 1
+    topics: [break]
+    prompt: |
+      Прочитай строку целых чисел через пробел. Выведи первое отрицательное число и остановись. Если отрицательных нет, выведи `нет`.
+    starter: |
+      numbers = input().split()
+    solution: |
+      numbers = input().split()
+      found = False
+      for part in numbers:
+          n = int(part)
+          if n < 0:
+              print(n)
+              found = True
+              break
+      if not found:
+          print("нет")
+    hints:
+      - "Перебирай числа циклом for, превращая в int."
+      - "Нашёл, вывел, break."
+      - "Флаг found или else у цикла поможет вывести нет."
+    tests:
+      - name: есть
+        stdin: ["3 8 -2 5 -7"]
+        output: "-2"
+      - name: нет
+        stdin: ["1 2 3"]
+        output: "нет"
+      - name: первое
+        hidden: true
+        stdin: ["-1 -2"]
+        output: "-1"
+      - name: пусто
+        hidden: true
+        stdin: [""]
+        output: "нет"
+    wrong:
+      - |
+        numbers = input().split()
+        for part in numbers:
+            n = int(part)
+            if n < 0:
+                print(n)
+        print("нет")
+
+  - id: skip-comments
+    kind: code
+    title: Пропусти комментарии
+    difficulty: 2
+    topics: [continue]
+    prompt: |
+      Первая строка `n`, дальше `n` строк конфига. Выведи все строки, кроме пустых и тех, что начинаются с `#` (после удаления пробелов по краям). Выводи строки без пробелов по краям.
+    starter: ""
+    solution: |
+      n = int(input())
+      for _ in range(n):
+          line = input().strip()
+          if line == "" or line.startswith("#"):
+              continue
+          print(line)
+    hints:
+      - "Сначала strip(), потом проверки."
+      - "Пустую строку и комментарий пропускай через continue."
+      - "line.startswith(\"#\")"
+    tests:
+      - name: пример
+        stdin: ["4", "# настройки", "port=8080", "", "  debug=true  "]
+        output: "port=8080\ndebug=true"
+      - name: комментарий с отступом
+        stdin: ["2", "   # x", "a=1"]
+        output: "a=1"
+      - name: всё пропущено
+        hidden: true
+        stdin: ["2", "#", ""]
+        output: ""
+    wrong:
+      - |
+        n = int(input())
+        for _ in range(n):
+            line = input()
+            if line == "" or line.startswith("#"):
+                continue
+            print(line.strip())
+
+  - id: menu-loop
+    kind: code
+    title: Калькулятор команд
+    difficulty: 2
+    topics: [while-true, break]
+    prompt: |
+      Счёт начинается с 0. Читай команды в цикле `while True`:
+      - `+ N` прибавить N;
+      - `- N` вычесть N;
+      - `стоп` вывести счёт и закончить.
+
+      Команды с неизвестным знаком игнорируй.
+    starter: |
+      score = 0
+    solution: |
+      score = 0
+      while True:
+          cmd = input()
+          if cmd == "стоп":
+              break
+          parts = cmd.split()
+          if parts[0] == "+":
+              score += int(parts[1])
+          elif parts[0] == "-":
+              score -= int(parts[1])
+      print(score)
+    hints:
+      - "while True: и сразу input()."
+      - "Проверка на стоп и break идут первыми."
+      - "split() разделит знак и число."
+    tests:
+      - name: пример
+        stdin: ["+ 10", "- 3", "* 5", "+ 1", "стоп"]
+        output: "8"
+      - name: сразу стоп
+        stdin: ["стоп"]
+        output: "0"
+    wrong:
+      - |
+        score = 0
+        while True:
+            cmd = input()
+            parts = cmd.split()
+            if parts[0] == "+":
+                score += int(parts[1])
+            else:
+                score -= int(parts[1])
+            if cmd == "стоп":
+                break
+        print(score)
+
+  - id: is-prime
+    kind: code
+    title: Простое число
+    difficulty: 2
+    topics: [break, for-else]
+    prompt: |
+      Прочитай целое `n ≥ 2` и выведи `простое` или `составное`. Перебирай делители до `n` и выходи из цикла, как только найдёшь делитель.
+    starter: ""
+    solution: |
+      n = int(input())
+      for d in range(2, n):
+          if n % d == 0:
+              print("составное")
+              break
+      else:
+          print("простое")
+    hints:
+      - "Делители перебирай от 2 до n - 1."
+      - "Нашёл делитель: вывод и break."
+      - "else у цикла выполнится, если break не случился."
+    tests:
+      - name: "29"
+        stdin: ["29"]
+        output: "простое"
+      - name: "21"
+        stdin: ["21"]
+        output: "составное"
+      - name: "2"
+        stdin: ["2"]
+        output: "простое"
+      - name: "4"
+        hidden: true
+        stdin: ["4"]
+        output: "составное"
+    wrong:
+      - |
+        n = int(input())
+        for d in range(2, n):
+            if n % d == 0:
+                print("составное")
+                break
+            else:
+                print("простое")
+                break
+
+  - id: predict-break-continue
+    kind: predict
+    title: Пропуски и выход
+    difficulty: 2
+    topics: [break, continue]
+    code: |
+      for i in range(1, 10):
+          if i % 2 == 0:
+              continue
+          if i > 6:
+              break
+          print(i, end=" ")
+      print("| i =", i)
+    output: |
+      1 3 5 | i = 7
+    explanation: |
+      Чётные пропускаются. Нечётные 1, 3, 5 выводятся. На 7 срабатывает `break`, и `i` остаётся 7.
+
+  - id: predict-nested-break
+    kind: predict
+    title: break во вложенном
+    difficulty: 3
+    topics: [break, nested-loops]
+    code: |
+      for a in range(1, 4):
+          for b in range(1, 4):
+              if a * b >= 4:
+                  break
+              print(f"{a}{b}", end=" ")
+      print()
+    output: |
+      11 12 13 21 31
+    explanation: |
+      `break` выходит только из внутреннего цикла. Для a = 1 все произведения меньше 4. Для a = 2 на b = 2 произведение 4, выход. Для a = 3 на b = 2 произведение 6, выход.
+
+  - id: bug-continue-skip
+    kind: findbug
+    inline: true
+    title: continue проглотил инкремент
+    difficulty: 3
+    topics: [continue, while, infinite-loop]
+    prompt: |
+      Задание для ИИ: «прочитай строку чисел через пробел и выведи сумму, пропуская нули». На вводе `1 0 2` код зависает. Найди строку с причиной.
+    code: |
+      parts = input().split()
+      i = 0
+      total = 0
+      while i < len(parts):
+          if parts[i] == "0":
+              continue
+          total += int(parts[i])
+          i += 1
+      print(total)
+    bugLines: [6]
+    alsoOk: [8]
+    explanation: |
+      Когда встречается `0`, `continue` перепрыгивает `i += 1`, и цикл снова смотрит на тот же ноль. Вечно. В `while` все изменения счётчика должны выполняться до `continue`. А ещё лучше переписать на `for part in parts`, где счётчик меняется сам.
+    solution: |
+      parts = input().split()
+      total = 0
+      for part in parts:
+          if part == "0":
+              continue
+          total += int(part)
+      print(total)
+    hints:
+      - "Что происходит с i, когда срабатывает continue?"
+      - "Пройди код по шагам на вводе 1 0 2."
+      - "Перепиши на for part in parts или увеличивай i до continue."
+    tests:
+      - name: с нулём
+        stdin: ["1 0 2"]
+        output: "3"
+      - name: без нулей
+        stdin: ["4 5"]
+        output: "9"
+      - name: только нули
+        stdin: ["0 0"]
+        output: "0"
+
+  - id: bug-break-early
+    kind: findbug
+    title: Ранний выход
+    difficulty: 2
+    topics: [break]
+    prompt: |
+      Задание: «прочитай строку слов и выведи `есть`, если среди них есть слово `python`, иначе `нет`». Для `java python go` код выводит `нет`. Найди строки.
+    code: |
+      words = input().split()
+      for w in words:
+          if w == "python":
+              print("есть")
+              break
+          else:
+              print("нет")
+              break
+    bugLines: [6, 7, 8]
+    explanation: |
+      `else` здесь относится к `if`, а не к циклу, и `break` в нём срабатывает на первом же слове. Код проверяет только первое слово. «Нет» можно сказать только после того, как проверены **все** слова: через `else` у цикла `for` (с отступом на уровне `for`) или через флаг.
+    solution: |
+      words = input().split()
+      for w in words:
+          if w == "python":
+              print("есть")
+              break
+      else:
+          print("нет")
+    hints:
+      - "Сколько слов проверяет цикл?"
+      - "Когда можно уверенно сказать, что слова нет?"
+      - "Перенеси else на уровень for и убери второй break."
+    tests:
+      - name: в середине
+        stdin: ["java python go"]
+        output: "есть"
+      - name: первое
+        stdin: ["python"]
+        output: "есть"
+      - name: нет
+        stdin: ["c rust"]
+        output: "нет"
+
+quiz:
+  - q: Что делает continue?
+    options: ["Завершает цикл", "Переходит к следующему кругу, пропуская остаток тела", "Продолжает выполнение после цикла", "Ничего"]
+    answer: 1
+    explain: continue пропускает оставшиеся строки тела на этом круге.
+  - q: Когда выполняется else у цикла for?
+    options: ["Если цикл не выполнился ни разу", "Если цикл завершился без break", "Всегда", "После break"]
+    answer: 1
+    explain: else цикла срабатывает, когда цикл дошёл до конца сам.
+  - q: Из скольких циклов выходит break во вложенных циклах?
+    options: ["Из всех", "Из ближайшего, в котором стоит", "Из внешнего", "Ни из одного"]
+    answer: 1
+    explain: break прерывает только самый внутренний цикл, в котором находится.
+  - q: Что вернёт "чёт" if 4 % 2 == 0 else "нечёт"?
+    options: ["чёт", "нечёт", "True", "Ошибка"]
+    answer: 0
+    explain: Условное выражение возвращает первое значение, если условие истинно.
