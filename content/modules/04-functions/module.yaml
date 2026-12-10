@@ -1,0 +1,3 @@
+title: "Функции"
+hours: 15
+summary: "Аргументы, *args и **kwargs, область видимости, return, lambda, рекурсия."

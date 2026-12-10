@@ -1,0 +1,236 @@
+import { useEffect, useRef, useState, type ComponentType } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { Panel, PanelGroup, PanelResizeHandle } from "react-resizable-panels";
+import { getLesson, getModule, neighbours, type Lesson } from "@/content";
+import { visitLesson } from "@/db/progress";
+import { TopBar } from "@/app/TopBar";
+import { CourseTree } from "@/features/course/CourseTree";
+import { useLessonStats } from "@/features/course/lessonStats";
+import { Workspace } from "@/features/workspace/Workspace";
+import { useWorkspace } from "@/features/workspace/store";
+import { useMedia } from "@/lib/useMedia";
+import { cn } from "@/lib/cn";
+import { Spinner } from "@/ui/Spinner";
+import { mdxComponents } from "./mdxComponents";
+import { TaskList } from "./Tasks";
+import { Quiz } from "./Quiz";
+import { LessonContext } from "./LessonContext";
+
+export function LessonPage() {
+  const { moduleId = "", lessonSlug = "" } = useParams();
+  const lesson = getLesson(moduleId, lessonSlug);
+  const desktop = useMedia("(min-width: 1024px)");
+  const [drawer, setDrawer] = useState(false);
+  const pane = useWorkspace((s) => s.mobilePane);
+  const setPane = useWorkspace((s) => s.setMobilePane);
+  const [params, setParams] = useSearchParams();
+  const openTask = useWorkspace((s) => s.open);
+
+  useEffect(() => {
+    if (lesson) void visitLesson(lesson.id);
+  }, [lesson]);
+
+  // ?task=<id> from the command palette: open it and scroll to it.
+  useEffect(() => {
+    const id = params.get("task");
+    if (!lesson || !id) return;
+    const task = lesson.tasks.find((t) => t.id === id);
+    if (task && (task.kind === "code" || task.kind === "findbug")) openTask({ lesson, task });
+    if (task) setPane("lesson");
+    setTimeout(() => document.getElementById(`task-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    params.delete("task");
+    setParams(params, { replace: true });
+  }, [lesson, params, setParams, openTask, setPane]);
+
+  if (!lesson) {
+    return (
+      <div className="flex h-full flex-col">
+        <TopBar />
+        <div className="grid flex-1 place-items-center text-center">
+          <div>
+            <div className="text-[15px] text-fg">Урок не найден</div>
+            <Link to="/" className="mt-2 inline-block text-[13px] text-accent hover:underline">
+              К обзору курса
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const crumbs = (
+    <div className="hidden min-w-0 items-center gap-1.5 truncate text-[12.5px] text-subtle md:flex">
+      <span className="text-line-strong">/</span>
+      <span className="truncate">{getModule(lesson.moduleId)?.title}</span>
+      <span className="text-line-strong">/</span>
+      <span className="truncate text-muted">{lesson.title}</span>
+    </div>
+  );
+
+  if (desktop) {
+    return (
+      <div className="flex h-full flex-col">
+        <TopBar>{crumbs}</TopBar>
+        <PanelGroup direction="horizontal" autoSaveId="pfz-learn-h" className="min-h-0 flex-1">
+          <Panel defaultSize={17} minSize={12} maxSize={28} className="min-h-0">
+            <div className="h-full overflow-y-auto">
+              <CourseTree />
+            </div>
+          </Panel>
+          <PanelResizeHandle />
+          <Panel defaultSize={45} minSize={28} className="min-h-0">
+            <LessonScroll lesson={lesson} />
+          </Panel>
+          <PanelResizeHandle />
+          <Panel defaultSize={38} minSize={24} className="min-h-0">
+            <Workspace />
+          </Panel>
+        </PanelGroup>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <TopBar onMenu={() => setDrawer(true)} />
+      <div className="flex h-10 shrink-0 border-b border-line" role="tablist">
+        {(["lesson", "code"] as const).map((p) => (
+          <button
+            key={p}
+            role="tab"
+            aria-selected={pane === p}
+            onClick={() => setPane(p)}
+            className={cn(
+              "relative flex-1 text-[13px] transition-colors",
+              pane === p ? "text-fg" : "text-subtle",
+            )}
+          >
+            {p === "lesson" ? "Урок" : "Код"}
+            {pane === p && <motion.span layoutId="m-tab" className="absolute inset-x-6 bottom-0 h-px bg-accent" />}
+          </button>
+        ))}
+      </div>
+      <div className="min-h-0 flex-1">
+        {pane === "lesson" ? <LessonScroll lesson={lesson} /> : <Workspace />}
+      </div>
+      <AnimatePresence>
+        {drawer && (
+          <>
+            <motion.div
+              className="fixed inset-0 z-40 bg-black/60"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setDrawer(false)}
+            />
+            <motion.aside
+              className="fixed inset-y-0 left-0 z-50 w-[300px] max-w-[85vw] overflow-y-auto border-r border-line bg-base"
+              initial={{ x: -320 }}
+              animate={{ x: 0 }}
+              exit={{ x: -320 }}
+              transition={{ type: "spring", stiffness: 500, damping: 45 }}
+            >
+              <CourseTree onNavigate={() => setDrawer(false)} />
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function LessonScroll({ lesson }: { lesson: Lesson }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [Content, setContent] = useState<ComponentType<{ components?: Record<string, unknown> }> | null>(null);
+  const stats = useLessonStats(lesson);
+  const { prev, next } = neighbours(lesson);
+  const mod = getModule(lesson.moduleId);
+
+  useEffect(() => {
+    let alive = true;
+    setContent(null);
+    ref.current?.scrollTo({ top: 0 });
+    void lesson.load().then((m) => alive && setContent(() => m.default));
+    return () => {
+      alive = false;
+    };
+  }, [lesson]);
+
+  return (
+    <div ref={ref} className="h-full overflow-y-auto">
+      <article className="mx-auto max-w-[760px] px-5 pb-24 pt-8 sm:px-8">
+        <header className="mb-8">
+          <div className="font-mono text-2xs uppercase tracking-wider text-subtle">
+            Модуль {mod?.order} · {mod?.title}
+          </div>
+          <h1 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em] text-fg">{lesson.title}</h1>
+          <p className="mt-2 max-w-[62ch] text-[14.5px] text-muted">{lesson.summary}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12.5px] text-subtle">
+            <span>
+              <span className="font-mono text-muted">{Math.round((lesson.minutes / 60) * 10) / 10}</span> ч
+            </span>
+            <a href="#tasks" className="transition-colors hover:text-fg">
+              задач <span className="font-mono text-muted">{stats.solved}/{stats.total}</span>
+            </a>
+            {lesson.quiz.length > 0 && (
+              <a href="#quiz" className="transition-colors hover:text-fg">
+                квиз{" "}
+                <span className="font-mono text-muted">
+                  {stats.quiz ? `${stats.quiz.correct}/${stats.quiz.total}` : `${lesson.quiz.length} вопр.`}
+                </span>
+              </a>
+            )}
+          </div>
+        </header>
+
+        {Content ? (
+          <motion.div className="prose" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
+            <LessonContext.Provider value={lesson}>
+              <Content components={mdxComponents} />
+            </LessonContext.Provider>
+          </motion.div>
+        ) : (
+          <div className="flex items-center gap-2 py-10 text-[13px] text-subtle">
+            <Spinner /> Загружаю урок…
+          </div>
+        )}
+
+        {Content && (
+          <>
+            <TaskList lesson={lesson} />
+            <Quiz lesson={lesson} />
+          </>
+        )}
+
+        <nav className="mt-16 grid grid-cols-2 gap-3 border-t border-line pt-6">
+          {prev ? (
+            <Link
+              to={`/learn/${prev.moduleId}/${prev.slug}`}
+              className="rounded-md border border-line px-4 py-3 transition-colors hover:border-line-strong hover:bg-surface"
+            >
+              <div className="text-2xs text-subtle">Назад</div>
+              <div className="truncate text-[13.5px] text-fg">{prev.title}</div>
+            </Link>
+          ) : (
+            <span />
+          )}
+          {next ? (
+            <Link
+              to={`/learn/${next.moduleId}/${next.slug}`}
+              className="rounded-md border border-line px-4 py-3 text-right transition-colors hover:border-line-strong hover:bg-surface"
+            >
+              <div className="text-2xs text-subtle">Дальше</div>
+              <div className="truncate text-[13.5px] text-fg">{next.title}</div>
+            </Link>
+          ) : (
+            <div className="rounded-md border border-dashed border-line px-4 py-3 text-right">
+              <div className="text-2xs text-subtle">Дальше</div>
+              <div className="text-[13.5px] text-subtle">следующие уроки на этапе 3</div>
+            </div>
+          )}
+        </nav>
+      </article>
+    </div>
+  );
+}

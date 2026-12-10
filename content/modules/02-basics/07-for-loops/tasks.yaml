@@ -1,0 +1,854 @@
+title: Циклы for
+minutes: 150
+summary: Обход строк и диапазонов, range и его границы, аккумулятор, enumerate, вложенные циклы и типичные ошибки в циклах.
+topics: [for, range, accumulator, enumerate, nested-loops, off-by-one]
+
+tasks:
+  # ------------------------------------------------------------------
+  - id: countdown
+    kind: code
+    title: Обратный отсчёт
+    difficulty: 1
+    topics: [range, off-by-one]
+    prompt: |
+      Прочитай целое число `n` и выведи числа от `n` до `1`, каждое на отдельной строке. В конце выведи `Старт!`.
+
+      Ввод `3`, вывод:
+      ```
+      3
+      2
+      1
+      Старт!
+      ```
+      Если `n = 0`, выводится только `Старт!`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      for i in range(n, 0, -1):
+          print(i)
+      print("Старт!")
+    hints:
+      - "Нужен range с отрицательным шагом: range(start, stop, -1)."
+      - "stop не входит в диапазон. Чтобы последним было 1, stop должен быть 0."
+      - "for i in range(n, 0, -1): print(i), а после цикла без отступа print(\"Старт!\")."
+    tests:
+      - name: пример из условия
+        stdin: ["3"]
+        output: "3\n2\n1\nСтарт!"
+      - name: n = 1
+        stdin: ["1"]
+        output: "1\nСтарт!"
+      - name: n = 0, только старт
+        hidden: true
+        stdin: ["0"]
+        output: "Старт!"
+        explain: При n = 0 диапазон пустой, цикл не выполняется ни разу.
+      - name: n = 10
+        hidden: true
+        stdin: ["10"]
+        output: "10\n9\n8\n7\n6\n5\n4\n3\n2\n1\nСтарт!"
+    wrong:
+      - |
+        n = int(input())
+        for i in range(n, 0):
+            print(i)
+        print("Старт!")
+      - |
+        n = int(input())
+        for i in range(n, -1, -1):
+            print(i)
+        print("Старт!")
+      - |
+        n = int(input())
+        for i in range(n, 0, -1):
+            print(i)
+            print("Старт!")
+
+  # ------------------------------------------------------------------
+  - id: sum-to-n
+    kind: code
+    title: Сумма от 1 до n
+    difficulty: 1
+    topics: [accumulator, range, off-by-one]
+    prompt: |
+      Прочитай целое `n ≥ 0` и выведи сумму `1 + 2 + … + n`. Для `n = 0` сумма равна `0`.
+
+      Ввод `5`, вывод `15`.
+    starter: |
+      n = int(input())
+      total = 0
+    solution: |
+      n = int(input())
+      total = 0
+      for i in range(1, n + 1):
+          total += i
+      print(total)
+    hints:
+      - "Это задача на аккумулятор: total = 0 до цикла, total += i внутри."
+      - "Сумма должна включать само n. Какой stop нужен у range?"
+      - "range(1, n + 1)."
+    tests:
+      - name: пример из условия
+        stdin: ["5"]
+        output: "15"
+      - name: n = 1
+        stdin: ["1"]
+        output: "1"
+      - name: n = 0
+        hidden: true
+        stdin: ["0"]
+        output: "0"
+        explain: Для n = 0 цикл не выполняется, и печатается начальное значение суммы.
+      - name: n = 100
+        hidden: true
+        stdin: ["100"]
+        output: "5050"
+    wrong:
+      - |
+        n = int(input())
+        total = 0
+        for i in range(1, n):
+            total += i
+        print(total)
+      - |
+        n = int(input())
+        total = 0
+        for i in range(n):
+            total += i
+        print(total)
+      - |
+        n = int(input())
+        total = 0
+        for i in range(1, n + 1):
+            total = i
+        print(total)
+
+  # ------------------------------------------------------------------
+  - id: times-table
+    kind: code
+    title: Таблица умножения
+    difficulty: 2
+    topics: [range, f-strings]
+    prompt: |
+      Прочитай целое `n` и выведи таблицу умножения на `n` от 1 до 10 в формате `n x i = результат`.
+
+      Ввод `7`, вывод начинается так:
+      ```
+      7 x 1 = 7
+      7 x 2 = 14
+      7 x 3 = 21
+      ```
+      и заканчивается строкой `7 x 10 = 70`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      for i in range(1, 11):
+          print(f"{n} x {i} = {n * i}")
+    hints:
+      - "Нужно 10 строк, i от 1 до 10 включительно."
+      - "range(1, 11). Удобнее всего собрать строку через f-строку."
+      - "print(f\"{n} x {i} = {n * i}\")"
+    tests:
+      - name: пример из условия
+        stdin: ["7"]
+        output: |
+          7 x 1 = 7
+          7 x 2 = 14
+          7 x 3 = 21
+          7 x 4 = 28
+          7 x 5 = 35
+          7 x 6 = 42
+          7 x 7 = 49
+          7 x 8 = 56
+          7 x 9 = 63
+          7 x 10 = 70
+      - name: n = 1
+        stdin: ["1"]
+        output: |
+          1 x 1 = 1
+          1 x 2 = 2
+          1 x 3 = 3
+          1 x 4 = 4
+          1 x 5 = 5
+          1 x 6 = 6
+          1 x 7 = 7
+          1 x 8 = 8
+          1 x 9 = 9
+          1 x 10 = 10
+      - name: n = 12
+        hidden: true
+        stdin: ["12"]
+        output: |
+          12 x 1 = 12
+          12 x 2 = 24
+          12 x 3 = 36
+          12 x 4 = 48
+          12 x 5 = 60
+          12 x 6 = 72
+          12 x 7 = 84
+          12 x 8 = 96
+          12 x 9 = 108
+          12 x 10 = 120
+    wrong:
+      - |
+        n = int(input())
+        for i in range(1, 10):
+            print(f"{n} x {i} = {n * i}")
+      - |
+        n = int(input())
+        for i in range(10):
+            print(f"{n} x {i} = {n * i}")
+
+  # ------------------------------------------------------------------
+  - id: count-vowels
+    kind: code
+    title: Подсчёт гласных
+    difficulty: 2
+    topics: [accumulator, strings]
+    prompt: |
+      Прочитай строку и выведи, сколько в ней русских гласных: `а е ё и о у ы э ю я`. Регистр не важен: `О` и `о` считаются одинаково.
+
+      Ввод `Привет, Мир!`, вывод `3`.
+    starter: |
+      text = input()
+    solution: |
+      text = input()
+      count = 0
+      for ch in text.lower():
+          if ch in "аеёиоуыэюя":
+              count += 1
+      print(count)
+    hints:
+      - "Обходи строку по буквам и увеличивай счётчик, если буква гласная."
+      - "Проверка «буква входит в набор» пишется как ch in \"аеёиоуыэюя\"."
+      - "Чтобы не возиться с регистром, обходи text.lower()."
+    tests:
+      - name: пример из условия
+        stdin: ["Привет, Мир!"]
+        output: "3"
+      - name: заглавные буквы
+        stdin: ["ОКНО"]
+        output: "2"
+        explain: Заглавные гласные тоже считаются. Помогает .lower().
+      - name: пустая строка
+        hidden: true
+        stdin: [""]
+        output: "0"
+      - name: буква ё
+        hidden: true
+        stdin: ["Ёжик в тумане"]
+        output: "5"
+        explain: Не забудь ё в наборе гласных.
+    wrong:
+      - |
+        text = input()
+        count = 0
+        for ch in text:
+            if ch in "аеёиоуыэюя":
+                count += 1
+        print(count)
+      - |
+        text = input()
+        count = 0
+        for ch in text.lower():
+            if ch in "аеиоуыэюя":
+                count += 1
+        print(count)
+
+  # ------------------------------------------------------------------
+  - id: max-without-max
+    kind: code
+    title: Максимум без max()
+    difficulty: 3
+    topics: [accumulator, edge-cases]
+    prompt: |
+      В первой строке записано `n ≥ 1`, количество чисел. Дальше идут `n` строк, в каждой целое число. Выведи наибольшее из них.
+
+      Встроенную функцию `max()` использовать нельзя: смысл задачи в том, чтобы написать поиск самому.
+
+      Ввод:
+      ```
+      3
+      4
+      9
+      2
+      ```
+      Вывод `9`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      best = int(input())
+      for _ in range(n - 1):
+          x = int(input())
+          if x > best:
+              best = x
+      print(best)
+    hints:
+      - "Числа читаются по одному в цикле через input(). Цикл нужен на n повторений, номер не важен, поэтому for _ in range(...)."
+      - "С чего начинать best? Подумай про случай, когда все числа отрицательные."
+      - "Первое число сразу клади в best, а цикл делай на оставшиеся n - 1 чисел."
+    tests:
+      - name: пример из условия
+        stdin: ["3", "4", "9", "2"]
+        output: "9"
+      - name: все отрицательные
+        stdin: ["3", "-5", "-2", "-8"]
+        output: "-2"
+        explain: Если стартовать с best = 0, получится 0, а такого числа во вводе нет.
+      - name: одно число
+        hidden: true
+        stdin: ["1", "42"]
+        output: "42"
+      - name: максимум повторяется
+        hidden: true
+        stdin: ["4", "7", "7", "3", "7"]
+        output: "7"
+      - name: без встроенной max()
+        stdin: ["1", "0"]
+        code: |
+          assert "max(" not in SOURCE, "В решении нельзя использовать max()"
+    wrong:
+      - |
+        n = int(input())
+        best = 0
+        for _ in range(n):
+            x = int(input())
+            if x > best:
+                best = x
+        print(best)
+      - |
+        n = int(input())
+        nums = []
+        for _ in range(n):
+            nums.append(int(input()))
+        print(max(nums))
+
+  # ------------------------------------------------------------------
+  - id: numbered-words
+    kind: code
+    title: Нумерованный список
+    difficulty: 2
+    topics: [enumerate]
+    prompt: |
+      Прочитай строку слов, разделённых пробелами. Выведи каждое слово на своей строке с номером от 1 в формате `номер. слово`.
+
+      Ввод `кот пёс ёж`, вывод:
+      ```
+      1. кот
+      2. пёс
+      3. ёж
+      ```
+      Если строка пустая, ничего не выводи. Лишние пробелы между словами не должны давать пустых слов. `split()` без аргументов как раз так и работает.
+    starter: |
+      words = input().split()
+    solution: |
+      words = input().split()
+      for number, word in enumerate(words, start=1):
+          print(f"{number}. {word}")
+    hints:
+      - "input().split() превращает строку в список слов."
+      - "enumerate отдаёт пары (номер, значение). Нумерация по умолчанию с нуля."
+      - "for number, word in enumerate(words, start=1):"
+    tests:
+      - name: пример из условия
+        stdin: ["кот пёс ёж"]
+        output: "1. кот\n2. пёс\n3. ёж"
+      - name: одно слово
+        stdin: ["один"]
+        output: "1. один"
+      - name: пустая строка
+        hidden: true
+        stdin: [""]
+        output: ""
+      - name: лишние пробелы
+        hidden: true
+        stdin: ["  много   пробелов  "]
+        output: "1. много\n2. пробелов"
+    wrong:
+      - |
+        words = input().split()
+        for number, word in enumerate(words):
+            print(f"{number}. {word}")
+      - |
+        words = input().split(" ")
+        for number, word in enumerate(words, start=1):
+            print(f"{number}. {word}")
+
+  # ------------------------------------------------------------------
+  - id: staircase
+    kind: code
+    title: Лесенка из чисел
+    difficulty: 3
+    topics: [nested-loops]
+    prompt: |
+      Прочитай `n` и выведи лесенку из `n` строк: в строке номер `k` стоят числа от 1 до `k` через пробел.
+
+      Ввод `4`, вывод:
+      ```
+      1
+      1 2
+      1 2 3
+      1 2 3 4
+      ```
+      Пробелы в конце строки не важны.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      for row in range(1, n + 1):
+          line = ""
+          for col in range(1, row + 1):
+              line += str(col) + " "
+          print(line.strip())
+    hints:
+      - "Внешний цикл идёт по строкам (row от 1 до n), внутренний по числам в строке."
+      - "Внутренний цикл зависит от внешнего: range(1, row + 1)."
+      - "Внутри строки печатай print(col, end=\" \"), а после внутреннего цикла пустой print() для переноса строки."
+    tests:
+      - name: пример из условия
+        stdin: ["4"]
+        output: "1\n1 2\n1 2 3\n1 2 3 4"
+      - name: n = 1
+        stdin: ["1"]
+        output: "1"
+      - name: n = 6
+        hidden: true
+        stdin: ["6"]
+        output: "1\n1 2\n1 2 3\n1 2 3 4\n1 2 3 4 5\n1 2 3 4 5 6"
+      - name: n = 0
+        hidden: true
+        stdin: ["0"]
+        output: ""
+    wrong:
+      - |
+        n = int(input())
+        for row in range(1, n + 1):
+            line = ""
+            for col in range(1, row):
+                line += str(col) + " "
+            print(line.strip())
+      - |
+        n = int(input())
+        for row in range(1, n + 1):
+            line = ""
+            for col in range(1, n + 1):
+                line += str(col) + " "
+            print(line.strip())
+
+  # ------------------------------------------------------------------
+  - id: primes
+    kind: code
+    title: Простые числа до n
+    difficulty: 4
+    topics: [nested-loops, accumulator, edge-cases]
+    prompt: |
+      Прочитай `n` и выведи все простые числа от 2 до `n` включительно в одну строку через пробел. Если таких нет, выведи `нет`.
+
+      Простое число больше 1 и делится без остатка только на 1 и на себя.
+
+      Ввод `10`, вывод `2 3 5 7`.
+    starter: |
+      n = int(input())
+    solution: |
+      n = int(input())
+      found = ""
+      for num in range(2, n + 1):
+          is_prime = True
+          for d in range(2, num):
+              if num % d == 0:
+                  is_prime = False
+          if is_prime:
+              found += str(num) + " "
+      if found == "":
+          print("нет")
+      else:
+          print(found.strip())
+    hints:
+      - "Внешний цикл перебирает кандидатов от 2 до n, внутренний перебирает возможные делители."
+      - "Заведи флаг is_prime = True перед внутренним циклом. Нашёл делитель, ставь False."
+      - "Делители проверяй в range(2, num): 1 и само число делителями считать нельзя, иначе простых не будет совсем."
+    tests:
+      - name: пример из условия
+        stdin: ["10"]
+        output: "2 3 5 7"
+      - name: n = 2
+        stdin: ["2"]
+        output: "2"
+        explain: n входит в диапазон. Проверь stop у внешнего range.
+      - name: n = 1, простых нет
+        hidden: true
+        stdin: ["1"]
+        output: "нет"
+      - name: n = 30
+        hidden: true
+        stdin: ["30"]
+        output: "2 3 5 7 11 13 17 19 23 29"
+    wrong:
+      - |
+        n = int(input())
+        found = ""
+        for num in range(2, n):
+            is_prime = True
+            for d in range(2, num):
+                if num % d == 0:
+                    is_prime = False
+            if is_prime:
+                found += str(num) + " "
+        if found == "":
+            print("нет")
+        else:
+            print(found.strip())
+      - |
+        n = int(input())
+        found = ""
+        for num in range(2, n + 1):
+            is_prime = True
+            for d in range(1, num):
+                if num % d == 0:
+                    is_prime = False
+            if is_prime:
+                found += str(num) + " "
+        if found == "":
+            print("нет")
+        else:
+            print(found.strip())
+      - |
+        n = int(input())
+        found = ""
+        for num in range(2, n + 1):
+            is_prime = True
+            for d in range(2, num):
+                if num % d == 0:
+                    is_prime = False
+                else:
+                    is_prime = True
+            if is_prime:
+                found += str(num) + " "
+        if found == "":
+            print("нет")
+        else:
+            print(found.strip())
+
+  # ------------------------------------------------------------------
+  - id: rle
+    kind: code
+    title: Сжатие строки
+    difficulty: 5
+    topics: [accumulator, strings, edge-cases]
+    prompt: |
+      Сожми строку: каждую группу одинаковых букв подряд замени на букву и длину группы.
+
+      Ввод `aaabcc`, вывод `a3b1c2`. Для пустой строки выведи пустую строку.
+
+      На этой задаче ИИ часто пишет решение, которое забывает последнюю группу. Проверь своё решение на строке, которая кончается группой из нескольких букв.
+    starter: |
+      s = input()
+    solution: |
+      s = input()
+      result = ""
+      count = 0
+      for i in range(len(s)):
+          count += 1
+          if i == len(s) - 1 or s[i] != s[i + 1]:
+              result += s[i] + str(count)
+              count = 0
+      print(result)
+    hints:
+      - "Иди по индексам i и считай длину текущей группы. Группа кончается, когда следующая буква другая."
+      - "Последняя буква строки всегда закрывает группу, но у неё нет следующей. Проверь i == len(s) - 1 раньше, чем обращаешься к s[i + 1]."
+      - "Если группа закончилась, допиши s[i] + str(count) к результату и обнули счётчик."
+    tests:
+      - name: пример из условия
+        stdin: ["aaabcc"]
+        output: "a3b1c2"
+      - name: одна буква
+        stdin: ["x"]
+        output: "x1"
+      - name: пустая строка
+        hidden: true
+        stdin: [""]
+        output: ""
+      - name: буква возвращается
+        hidden: true
+        stdin: ["aabbbaa"]
+        output: "a2b3a2"
+        explain: Группы считаются только подряд. Две группы «a» в разных местах сжимаются отдельно.
+    wrong:
+      - |
+        s = input()
+        result = ""
+        count = 1
+        for i in range(1, len(s)):
+            if s[i] == s[i - 1]:
+                count += 1
+            else:
+                result += s[i - 1] + str(count)
+                count = 1
+        print(result)
+      - |
+        s = input()
+        result = ""
+        for ch in s:
+            if ch not in result:
+                result += ch + str(s.count(ch))
+        print(result)
+
+  # ------------------------------------------------------------------
+  - id: predict-step
+    kind: predict
+    title: Шаг в range
+    difficulty: 1
+    topics: [range]
+    code: |
+      for i in range(2, 10, 3):
+          print(i)
+    output: |
+      2
+      5
+      8
+    explanation: |
+      Старт 2, затем +3 даёт 5, затем 8. Следующее значение 11 не меньше stop = 10, поэтому цикл заканчивается.
+
+  - id: predict-after-loop
+    kind: predict
+    title: Что осталось после цикла
+    difficulty: 2
+    topics: [for]
+    code: |
+      count = 0
+      for letter in "кот":
+          count += 1
+      print(letter, count)
+    output: |
+      т 3
+    explanation: |
+      После цикла переменная `letter` хранит последнее значение, «т». Счётчик увеличился три раза.
+
+  - id: predict-nested
+    kind: predict
+    title: Вложенный range
+    difficulty: 3
+    topics: [nested-loops]
+    code: |
+      total = 0
+      for i in range(3):
+          for j in range(i):
+              total += 1
+      print(total)
+    output: |
+      3
+    explanation: |
+      При `i = 0` внутренний `range(0)` пустой, при `i = 1` даёт 1 шаг, при `i = 2` даёт 2 шага. Всего 0 + 1 + 2 = 3.
+
+  - id: predict-backwards
+    kind: predict
+    title: Обратный шаг и end
+    difficulty: 2
+    topics: [range]
+    code: |
+      for i in range(5, 0, -2):
+          print(i, end=" ")
+      print("|")
+    output: |
+      5 3 1 |
+    explanation: |
+      5, 3, 1. Следующее значение −1 уже за границей. `end=" "` оставляет всё в одной строке, а последний `print` дописывает `|` и переводит строку.
+
+  # ------------------------------------------------------------------
+  - id: bug-traceback
+    kind: findbug
+    inline: true
+    title: Читаем traceback
+    difficulty: 1
+    topics: [traceback, range, input]
+    prompt: |
+      Ты попросил ИИ: «Спроси у пользователя число и напечатай `Привет 1`, `Привет 2` и так далее до этого числа». Запускаешь код, вводишь `3` и получаешь:
+
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 2, in <module>
+          for i in range(n):
+      TypeError: 'str' object cannot be interpreted as an integer
+      ```
+
+      Ошибка указывает на строку 2, но настоящая причина может быть выше. Найди строку, которую надо исправить.
+    code: |
+      n = input("Сколько раз? ")
+      for i in range(n):
+          print("Привет", i + 1)
+    bugLines: [1]
+    alsoOk: [2]
+    explanation: |
+      Последняя строка traceback говорит: в `range` передали строку (`'str' object`), а нужно целое число. Строка 2 только место, где ошибка проявилась. Причина в строке 1: `input()` всегда возвращает строку, и её надо превратить в число через `int(input(...))`.
+
+      Это частый сценарий на хакатоне: traceback показывает, **где упало**, а исправлять надо там, **откуда пришло** неправильное значение.
+    solution: |
+      n = int(input("Сколько раз? "))
+      for i in range(n):
+          print("Привет", i + 1)
+    hints:
+      - "Читай traceback снизу вверх. Что именно Python не может превратить в целое число?"
+      - "Откуда взялось значение n и какой у него тип?"
+      - "input() всегда возвращает строку. Оберни его в int()."
+    tests:
+      - name: ввод 3
+        stdin: ["3"]
+        output: "Привет 1\nПривет 2\nПривет 3"
+      - name: ввод 1
+        stdin: ["1"]
+        output: "Привет 1"
+      - name: ввод 0
+        hidden: true
+        stdin: ["0"]
+        output: ""
+
+  - id: bug-average
+    kind: findbug
+    inline: true
+    title: Среднее положительных
+    difficulty: 3
+    topics: [off-by-one, edge-cases]
+    prompt: |
+      Этот код написал ИИ по такому заданию: «Первая строка содержит `n`, дальше `n` целых чисел, по одному в строке. Выведи среднее арифметическое **положительных** чисел, округлённое через `round(x, 2)`. Если положительных нет, выведи `0`».
+
+      Найди строки с ошибками, затем исправь код.
+    code: |
+      n = int(input())
+      total = 0
+      count = 0
+      for i in range(1, n):
+          x = int(input())
+          if x > 0:
+              total += x
+              count += 1
+      print(total / count)
+    bugLines: [4, 9]
+    explanation: |
+      Строка 4: `range(1, n)` делает `n - 1` шагов, и последнее число не читается. Нужно `range(n)`.
+
+      Строка 9: если положительных нет, `count == 0` и будет `ZeroDivisionError`. К тому же результат не округлён. Нужна проверка `count == 0` и `round(total / count, 2)`.
+    solution: |
+      n = int(input())
+      total = 0
+      count = 0
+      for _ in range(n):
+          x = int(input())
+          if x > 0:
+              total += x
+              count += 1
+      if count == 0:
+          print(0)
+      else:
+          print(round(total / count, 2))
+    hints:
+      - "Сколько чисел прочитает цикл при n = 3?"
+      - "Что будет, если все числа отрицательные?"
+      - "В условии сказано про округление. Где оно в коде?"
+    tests:
+      - name: обычный случай
+        stdin: ["3", "4", "-1", "5"]
+        output: "4.5"
+      - name: положительных нет
+        stdin: ["2", "-3", "-7"]
+        output: "0"
+      - name: нужно округление
+        hidden: true
+        stdin: ["3", "1", "2", "2"]
+        output: "1.67"
+      - name: одно число
+        hidden: true
+        stdin: ["1", "10"]
+        output: "10.0"
+
+  - id: bug-remove-hashtags
+    kind: findbug
+    title: Удаление хештегов
+    difficulty: 3
+    topics: [for, lists]
+    prompt: |
+      Задание для ИИ: «Прочитай строку слов через пробел, удали все слова, которые начинаются с `#`, и выведи остальные через пробел». На простом примере `a #b c` код работает. Найди, где он ломается.
+    code: |
+      words = input().split()
+      for w in words:
+          if w.startswith("#"):
+              words.remove(w)
+      print(" ".join(words))
+    bugLines: [4]
+    alsoOk: [2]
+    explanation: |
+      Строка 4 удаляет элементы из того же списка, по которому идёт цикл (строка 2). После удаления элементы сдвигаются влево, и следующий проскакивает. На вводе `#a #b c` останется `#b c`. Решение: собирать подходящие слова в новый список.
+    solution: |
+      words = input().split()
+      kept = []
+      for w in words:
+          if not w.startswith("#"):
+              kept.append(w)
+      print(" ".join(kept))
+    hints:
+      - "Попробуй ввод, где два хештега идут подряд."
+      - "Что происходит с позициями элементов после remove?"
+      - "Не удаляй, а собирай нужные слова в новый список через append."
+    tests:
+      - name: хештег один
+        stdin: ["a #b c"]
+        output: "a c"
+      - name: два хештега подряд
+        stdin: ["#a #b c"]
+        output: "c"
+      - name: только хештеги
+        hidden: true
+        stdin: ["#x #y #z"]
+        output: ""
+      - name: без хештегов
+        hidden: true
+        stdin: ["просто слова"]
+        output: "просто слова"
+
+quiz:
+  - q: Какие числа выдаст range(1, 5)?
+    options: ["1 2 3 4 5", "1 2 3 4", "0 1 2 3 4", "2 3 4 5"]
+    answer: 1
+    explain: stop не входит в диапазон, поэтому 5 не будет.
+  - q: Сколько раз выполнится тело цикла?
+    code: |
+      for i in range(10, 0, -3):
+          print(i)
+    options: ["3", "4", "10", "Ни разу: шаг отрицательный"]
+    answer: 1
+    explain: Значения 10, 7, 4, 1. Следующее, −2, уже за границей.
+  - q: Что не так с этим поиском максимума?
+    code: |
+      best = 0
+      for x in data:
+          if x > best:
+              best = x
+    options:
+      - Ничего, код верный
+      - Для одних отрицательных чисел вернёт 0
+      - Упадёт на пустом списке
+      - Вернёт минимум вместо максимума
+    answer: 1
+    explain: 0 больше любого отрицательного числа, и best так и останется нулём. Стартовать надо с первого элемента.
+  - q: Что выдаёт enumerate(["a", "b"], start=1)?
+    options: ["(0, 'a'), (1, 'b')", "(1, 'a'), (2, 'b')", "1, 2", "'a', 'b'"]
+    answer: 1
+    explain: enumerate отдаёт пары (номер, значение). start задаёт первый номер.
+  - q: Почему нельзя удалять элементы из списка прямо в цикле for по этому списку?
+    options:
+      - Python запрещает это и выбрасывает ошибку
+      - Элементы сдвигаются, и цикл пропускает следующий элемент
+      - Цикл становится бесконечным
+      - Удаление работает только после цикла
+    answer: 1
+    explain: Ошибки не будет, и это хуже. Код молча пропустит элементы, и баг заметен только на определённых данных.
+  - q: Что значит _ в for _ in range(3)?
+    options:
+      - Специальное слово, отключающее переменную
+      - Обычная переменная. Имя говорит, что её значение не используется
+      - Синтаксическая ошибка
+      - Номер итерации начиная с 1
+    answer: 1
+    explain: Это обычное имя переменной. Соглашение подсказывает читателю, что значение не нужно.

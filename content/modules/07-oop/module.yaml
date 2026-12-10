@@ -1,0 +1,3 @@
+title: "ООП"
+hours: 20
+summary: "Классы, self, наследование, композиция, dunder-методы, @property, dataclasses."

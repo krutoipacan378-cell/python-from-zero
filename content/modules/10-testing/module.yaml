@@ -1,0 +1,3 @@
+title: "Тесты и качество кода"
+hours: 12
+summary: "assert, pytest, крайние случаи, PEP 8, ruff, mypy, рефакторинг."

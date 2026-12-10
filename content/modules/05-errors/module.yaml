@@ -1,0 +1,3 @@
+title: "Ошибки и отладка"
+hours: 15
+summary: "Traceback, исключения, try/except/finally, raise, свои исключения, отладка, логирование."
