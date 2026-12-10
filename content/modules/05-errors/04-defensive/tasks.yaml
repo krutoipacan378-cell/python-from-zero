@@ -1,0 +1,311 @@
+title: Защитное программирование
+minutes: 110
+summary: Проверка данных на границе, ранний выход, чек-лист крайних случаев, EAFP и LBYL, ловушка or default, падать рано.
+topics: [defensive, edge-case, validation]
+
+tasks:
+  - id: parse-user
+    kind: code
+    title: Проверка анкеты
+    difficulty: 2
+    topics: [validation]
+    prompt: |
+      Напиши `parse_user(raw)` для словаря из внешнего источника. Верни новый словарь `{"name": ..., "age": ...}`, где:
+      - `name` строка без пробелов по краям, не пустая, иначе `ValueError("name")`;
+      - `age` целое (может прийти строкой вроде `"17"`) от 0 до 150, иначе `ValueError("age")`.
+
+      Отсутствующий ключ считается ошибкой этого же поля.
+    starter: |
+      def parse_user(raw):
+          pass
+    solution: |
+      def parse_user(raw):
+          name = raw.get("name")
+          if not isinstance(name, str) or not name.strip():
+              raise ValueError("name")
+          try:
+              age = int(raw.get("age"))
+          except (TypeError, ValueError):
+              raise ValueError("age")
+          if not 0 <= age <= 150:
+              raise ValueError("age")
+          return {"name": name.strip(), "age": age}
+    hints:
+      - "raw.get вернёт None для отсутствующего ключа."
+      - "int(None) бросает TypeError, int(\"abc\") ValueError."
+      - "Проверь диапазон после int."
+    tests:
+      - name: хорошая
+        code: |
+          expect_eq(parse_user({"name": " Аня ", "age": "17"}), {"name": "Аня", "age": 17}, "parse_user")
+      - name: плохие
+        code: |
+          cases = [
+              ({"age": 5}, "name"),
+              ({"name": "   ", "age": 5}, "name"),
+              ({"name": 42, "age": 5}, "name"),
+              ({"name": "a"}, "age"),
+              ({"name": "a", "age": "x"}, "age"),
+              ({"name": "a", "age": -1}, "age"),
+              ({"name": "a", "age": 200}, "age"),
+          ]
+          for raw, field in cases:
+              try:
+                  parse_user(raw)
+              except ValueError as e:
+                  expect_eq(str(e), field, f"ошибка для {raw}")
+              else:
+                  raise AssertionError(f"Для {raw} ожидался ValueError({field!r})")
+    wrong:
+      - |
+        def parse_user(raw):
+            return {"name": raw["name"].strip(), "age": int(raw["age"])}
+
+  - id: guard-clauses
+    kind: code
+    title: Развернуть вложенность
+    difficulty: 1
+    topics: [guard-clauses]
+    prompt: |
+      Перепиши `can_checkout(cart, user)` без вложенных `if`, через ранний выход. Логика та же: `True`, только если `user` не `None`, у него `verified` истинно, корзина непустая и у всех позиций `qty > 0`.
+    starter: |
+      def can_checkout(cart, user):
+          if user is not None:
+              if user.get("verified"):
+                  if cart:
+                      if all(item["qty"] > 0 for item in cart):
+                          return True
+          return False
+    solution: |
+      def can_checkout(cart, user):
+          if user is None:
+              return False
+          if not user.get("verified"):
+              return False
+          if not cart:
+              return False
+          return all(item["qty"] > 0 for item in cart)
+    hints:
+      - "Каждое условие развернуть: if плохо: return False."
+      - "Последнюю проверку можно вернуть напрямую."
+      - "Вложенность не больше одного уровня."
+    tests:
+      - name: можно
+        code: |
+          expect_eq(can_checkout([{"qty": 1}], {"verified": True}), True, "всё хорошо")
+      - name: нельзя
+        code: |
+          expect_eq(can_checkout([{"qty": 1}], None), False, "нет пользователя")
+          expect_eq(can_checkout([{"qty": 1}], {"verified": False}), False, "не подтверждён")
+          expect_eq(can_checkout([], {"verified": True}), False, "пустая корзина")
+          expect_eq(can_checkout([{"qty": 0}], {"verified": True}), False, "qty 0")
+      - name: плоско
+        hidden: true
+        code: |
+          deep = [line for line in SOURCE.splitlines() if line.startswith(" " * 12) and line.strip().startswith("if")]
+          assert not deep, "Убери вложенные if"
+    wrong:
+      - |
+        def can_checkout(cart, user):
+            if user is None:
+                return False
+            if not user.get("verified"):
+                return False
+            return all(item["qty"] > 0 for item in cart)
+
+  - id: timeout-default
+    kind: code
+    title: Ноль это тоже значение
+    difficulty: 2
+    topics: [defaults, None]
+    prompt: |
+      Напиши `get_setting(config, key, default)`: возвращает значение из словаря, а `default`, только если ключа нет **или** значение `None`. Значения `0`, `""` и `False` допустимы и возвращаются как есть.
+    starter: |
+      def get_setting(config, key, default):
+          return config.get(key) or default
+    solution: |
+      def get_setting(config, key, default):
+          value = config.get(key)
+          if value is None:
+              return default
+          return value
+    hints:
+      - "or заменяет все ложные значения."
+      - "Проверяй именно is None."
+      - "value = config.get(key); if value is None: return default"
+    tests:
+      - name: ноль
+        code: |
+          expect_eq(get_setting({"timeout": 0}, "timeout", 30), 0, "timeout 0")
+      - name: False и пусто
+        code: |
+          expect_eq(get_setting({"debug": False}, "debug", True), False, "debug False")
+          expect_eq(get_setting({"prefix": ""}, "prefix", ">"), "", "prefix пусто")
+      - name: нет или None
+        code: |
+          expect_eq(get_setting({}, "timeout", 30), 30, "нет ключа")
+          expect_eq(get_setting({"timeout": None}, "timeout", 30), 30, "None")
+    wrong:
+      - |
+        def get_setting(config, key, default):
+            return config.get(key) or default
+
+  - id: robust-average
+    kind: code
+    title: Надёжное среднее
+    difficulty: 2
+    topics: [edge-case, validation]
+    prompt: |
+      Прочитай строку с оценками от 1 до 5 через запятую (возможны пробелы и пустые элементы, например `5, 4,,3 `). Выведи среднее с двумя знаками. Нечисловые значения и числа вне 1..5 пропускай. Если ни одной корректной оценки нет, выведи `нет оценок`.
+    starter: ""
+    solution: |
+      grades = []
+      for part in input().split(","):
+          part = part.strip()
+          if not part:
+              continue
+          try:
+              g = int(part)
+          except ValueError:
+              continue
+          if 1 <= g <= 5:
+              grades.append(g)
+      if not grades:
+          print("нет оценок")
+      else:
+          print(f"{sum(grades) / len(grades):.2f}")
+    hints:
+      - "split(\",\") и strip каждого элемента."
+      - "Пустые и нечисловые пропусти, проверь диапазон."
+      - "Пустой результат проверь перед делением."
+    tests:
+      - name: пример
+        stdin: ["5, 4,,3 "]
+        output: "4.00"
+      - name: мусор
+        stdin: ["5, 7, abc, 0, 4"]
+        output: "4.50"
+      - name: пусто
+        stdin: [""]
+        output: "нет оценок"
+      - name: только плохие
+        hidden: true
+        stdin: ["9, x"]
+        output: "нет оценок"
+    wrong:
+      - |
+        grades = [int(p) for p in input().split(",") if p.strip()]
+        print(f"{sum(grades) / len(grades):.2f}")
+
+  - id: predict-or-default
+    kind: predict
+    title: Ложные значения
+    difficulty: 2
+    topics: [defaults]
+    code: |
+      cfg = {"a": 0, "b": "", "c": None, "d": 5}
+      print([cfg.get(k) or "?" for k in "abcde"])
+    output: |
+      ['?', '?', '?', 5, '?']
+    explanation: |
+      `or` заменяет любое ложное значение: 0, пустую строку, None и отсутствующий ключ. Различить их так нельзя.
+
+  - id: bug-or-zero
+    kind: findbug
+    inline: true
+    title: Бесплатный товар
+    difficulty: 2
+    topics: [defaults, edge-case]
+    prompt: |
+      Магазин раздаёт пробник бесплатно (`price: 0`). Если цена не указана (`None`), товар показывается «по запросу». ИИ написал вывод витрины, и пробник стоит «по запросу». Найди строку.
+    code: |
+      products = [
+          {"name": "кофе", "price": 180},
+          {"name": "пробник", "price": 0},
+          {"name": "кофемашина", "price": None},
+      ]
+      for p in products:
+          price = p.get("price") or "по запросу"
+          print(f"{p['name']}: {price}")
+    bugLines: [7]
+    explanation: |
+      `or` считает 0 ложным и заменяет его так же, как `None`. Бесплатный товар превратился в «по запросу». Нужно явно отличать отсутствие: `"по запросу" if p.get("price") is None else p["price"]`.
+    solution: |
+      products = [
+          {"name": "кофе", "price": 180},
+          {"name": "пробник", "price": 0},
+          {"name": "кофемашина", "price": None},
+      ]
+      for p in products:
+          price = p.get("price")
+          if price is None:
+              price = "по запросу"
+          print(f"{p['name']}: {price}")
+    hints:
+      - "Какое значение у price для пробника?"
+      - "Чем для or отличаются 0 и None?"
+      - "Проверяй is None."
+    tests:
+      - name: витрина
+        output: "кофе: 180\nпробник: 0\nкофемашина: по запросу"
+
+  - id: bug-happy-path
+    kind: findbug
+    title: Только счастливый путь
+    difficulty: 3
+    topics: [edge-case, validation]
+    prompt: |
+      ИИ написал обработку ответа API погоды. На демо API вернул `{"status": "ok", "hourly": []}` (данных ещё нет), и программа упала с `IndexError`. По заданию в этом случае нужно вывести `нет данных`, а при `status` не `ok` вывести `ошибка API`. Найди строку.
+    code: |
+      def summary(resp):
+          temps = [h["temp"] for h in resp["hourly"]]
+          first = temps[0]
+          return f"сейчас {first}, макс {max(temps)}"
+
+      RESP = {"status": "ok", "hourly": []}
+      print(summary(RESP))
+    bugLines: [3]
+    alsoOk: [2]
+    explanation: |
+      Код написан под пример, где данные есть. Не проверены ни `status`, ни пустой список: `temps[0]` падает. Проверки на входе функции решают обе проблемы.
+    solution: |
+      def summary(resp):
+          if resp.get("status") != "ok":
+              return "ошибка API"
+          temps = [h["temp"] for h in resp.get("hourly", [])]
+          if not temps:
+              return "нет данных"
+          first = temps[0]
+          return f"сейчас {first}, макс {max(temps)}"
+
+      RESP = {"status": "ok", "hourly": []}
+      print(summary(RESP))
+    hints:
+      - "Какие поля ответа функция принимает на веру?"
+      - "Что будет с temps[0] для пустого списка?"
+      - "Проверь status и пустоту в начале функции."
+    tests:
+      - name: пусто
+        output: "нет данных"
+      - name: данные и ошибка
+        code: |
+          expect_eq(summary({"status": "ok", "hourly": [{"temp": 3}, {"temp": 7}]}), "сейчас 3, макс 7", "обычный ответ")
+          expect_eq(summary({"status": "error"}), "ошибка API", "ошибка")
+
+quiz:
+  - q: Где лучше всего проверять входные данные?
+    options: ["В каждой функции", "На границе: где данные входят в программу", "Нигде", "Только в тестах"]
+    answer: 1
+    explain: Проверил на входе, дальше работаешь с проверенными данными.
+  - q: Что выведет print(0 or 30)?
+    options: ["0", "30", "None", "Ошибка"]
+    answer: 1
+    explain: 0 ложно, поэтому or берёт второе значение.
+  - q: Что такое EAFP?
+    options: ["Сначала проверить, потом делать", "Попробовать и обработать исключение", "Никогда не обрабатывать ошибки", "Писать тесты"]
+    answer: 1
+    explain: Easier to ask forgiveness than permission, стиль через try/except.
+  - q: Данные неверные и разумного значения по умолчанию нет. Что делать?
+    options: ["Вернуть 0", "Упасть сразу с понятным сообщением", "Игнорировать", "Вернуть пустую строку"]
+    answer: 1
+    explain: Ошибку на входе найти намного проще, чем странный результат в конце.

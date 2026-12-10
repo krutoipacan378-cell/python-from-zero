@@ -1,0 +1,333 @@
+title: try и except
+minutes: 120
+summary: Перехват исключений, несколько типов, as, else и finally, почему голый except прячет баги.
+topics: [exceptions, try-except, finally]
+
+tasks:
+  - id: safe-int
+    kind: code
+    title: Безопасный int
+    difficulty: 1
+    topics: [try-except]
+    prompt: |
+      Напиши `to_int(text, default=0)`: возвращает `int(text)`, а если строка не число, возвращает `default`. Лови только `ValueError`.
+    starter: |
+      def to_int(text, default=0):
+          pass
+    solution: |
+      def to_int(text, default=0):
+          try:
+              return int(text)
+          except ValueError:
+              return default
+    hints:
+      - "int(text) внутри try."
+      - "except ValueError: return default"
+      - "Не используй голый except."
+    tests:
+      - name: число
+        code: |
+          expect_eq(to_int("42"), 42, 'to_int("42")')
+      - name: мусор
+        code: |
+          expect_eq(to_int("abc"), 0, 'to_int("abc")')
+          expect_eq(to_int("", -1), -1, 'to_int("", -1)')
+      - name: только ValueError
+        hidden: true
+        code: |
+          assert "except:" not in SOURCE and "except Exception" not in SOURCE, "Лови конкретный ValueError"
+          try:
+              to_int(None)
+          except TypeError:
+              pass
+          else:
+              raise AssertionError("to_int(None) должна падать с TypeError: это баг вызывающего кода, его нельзя прятать")
+    wrong:
+      - |
+        def to_int(text, default=0):
+            try:
+                return int(text)
+            except:
+                return default
+
+  - id: sum-valid
+    kind: code
+    title: Сумма с битыми строками
+    difficulty: 2
+    topics: [try-except, loops]
+    prompt: |
+      Прочитай значения через пробел. Сложи все целые числа, а нечисловые пропусти. Выведи сумму и, если были пропуски, вторую строку `пропущено: N`.
+    starter: ""
+    solution: |
+      total = 0
+      skipped = 0
+      for part in input().split():
+          try:
+              total += int(part)
+          except ValueError:
+              skipped += 1
+      print(total)
+      if skipped:
+          print(f"пропущено: {skipped}")
+    hints:
+      - "try внутри цикла, чтобы одна ошибка не остановила остальные."
+      - "Считай пропуски в except."
+      - "Вторую строку печатай, только если skipped > 0."
+    tests:
+      - name: с мусором
+        stdin: ["10 abc 5 x -3"]
+        output: "12\nпропущено: 2"
+      - name: чисто
+        stdin: ["1 2"]
+        output: "3"
+    wrong:
+      - |
+        total = 0
+        try:
+            for part in input().split():
+                total += int(part)
+        except ValueError:
+            pass
+        print(total)
+
+  - id: ask-until-valid
+    kind: code
+    title: Переспросить
+    difficulty: 2
+    topics: [try-except, while]
+    prompt: |
+      Спрашивай число через `input("Число: ")`, пока не введут целое. На каждую неудачу выводи `не число, ещё раз`. Затем выведи `квадрат: N`.
+    starter: ""
+    solution: |
+      while True:
+          try:
+              n = int(input("Число: "))
+              break
+          except ValueError:
+              print("не число, ещё раз")
+      print(f"квадрат: {n * n}")
+    hints:
+      - "Бесконечный цикл с break при успехе."
+      - "break сразу после int внутри try."
+      - "except ValueError печатает сообщение и цикл продолжается."
+    tests:
+      - name: с ошибками
+        stdin: ["abc", "4.5", "7"]
+        output: "не число, ещё раз\nне число, ещё раз\nквадрат: 49"
+      - name: сразу
+        stdin: ["-3"]
+        output: "квадрат: 9"
+    wrong:
+      - |
+        try:
+            n = int(input("Число: "))
+        except ValueError:
+            print("не число, ещё раз")
+            n = int(input("Число: "))
+        print(f"квадрат: {n * n}")
+
+  - id: lookup-report
+    kind: code
+    title: Отчёт о ценах
+    difficulty: 2
+    topics: [try-except, KeyError]
+    prompt: |
+      В заготовке словарь цен. Прочитай названия товаров через пробел и для каждого выведи `товар: цена` или `товар: нет в каталоге`, используя `try/except KeyError`. Последней строкой `итого: N` по найденным.
+    starter: |
+      PRICES = {"кофе": 180, "чай": 90, "торт": 450}
+    solution: |
+      PRICES = {"кофе": 180, "чай": 90, "торт": 450}
+      total = 0
+      for item in input().split():
+          try:
+              price = PRICES[item]
+          except KeyError:
+              print(f"{item}: нет в каталоге")
+          else:
+              print(f"{item}: {price}")
+              total += price
+      print(f"итого: {total}")
+    hints:
+      - "В try только PRICES[item]."
+      - "Сложение и печать удачного случая можно положить в else."
+      - "except KeyError"
+    tests:
+      - name: пример
+        stdin: ["кофе сок торт"]
+        output: "кофе: 180\nсок: нет в каталоге\nторт: 450\nитого: 630"
+    wrong:
+      - |
+        PRICES = {"кофе": 180, "чай": 90, "торт": 450}
+        total = 0
+        for item in input().split():
+            try:
+                price = PRICES[item]
+                print(f"{item}: {price}")
+                total += price
+            except KeyError:
+                pass
+        print(f"итого: {total}")
+
+  - id: predict-flow
+    kind: predict
+    title: Порядок блоков
+    difficulty: 2
+    topics: [try-except, finally]
+    code: |
+      def f(x):
+          try:
+              print("A")
+              r = 10 // x
+              print("B")
+          except ZeroDivisionError:
+              print("C")
+              return -1
+          else:
+              print("D")
+              return r
+          finally:
+              print("E")
+
+      print(f(2))
+      print(f(0))
+    output: |
+      A
+      B
+      D
+      E
+      5
+      A
+      C
+      E
+      -1
+    explanation: |
+      Без ошибки: try целиком, затем else, затем finally, и только потом значение возвращается. С ошибкой: «B» пропущено, except, finally выполняется даже после return.
+
+  - id: predict-uncaught
+    kind: predict
+    title: Не тот тип
+    difficulty: 2
+    topics: [exceptions]
+    raises: true
+    code: |
+      try:
+          print("старт")
+          d = {"a": 1}
+          print(d["b"])
+      except ValueError:
+          print("поймали")
+      print("конец")
+    output: |
+      старт
+    explanation: |
+      `d["b"]` бросает `KeyError`, а ловится только `ValueError`. Исключение не поймано, программа падает, «конец» не печатается.
+
+  - id: bug-broad-except
+    kind: findbug
+    inline: true
+    title: Нули в отчёте
+    difficulty: 2
+    topics: [silent-except]
+    prompt: |
+      ИИ «починил» падение подсчёта среднего чека, обернув всё в try. Теперь программа не падает, но для `100 200 abc` выводит `0` вместо среднего по числам и сообщения о битой строке. Найди строку, из-за которой баг стал невидимым.
+    code: |
+      def average_check(values):
+          try:
+              nums = [int(v) for v in values]
+              return sum(nums) / len(nums)
+          except Exception:
+              return 0
+
+      print(average_check(input().split()))
+    bugLines: [5]
+    alsoOk: [6, 2]
+    explanation: |
+      `except Exception` ловит что угодно и возвращает правдоподобный 0. Одна битая строка обнулила весь результат, и никто об этом не узнал. Правильнее обрабатывать каждое значение отдельно: пропускать нечисловые и сообщать о них, а для пустого списка явно решить, что возвращать.
+    solution: |
+      def average_check(values):
+          nums = []
+          for v in values:
+              try:
+                  nums.append(int(v))
+              except ValueError:
+                  print("пропущено:", v)
+          if not nums:
+              return None
+          return sum(nums) / len(nums)
+
+      print(average_check(input().split()))
+    hints:
+      - "Какие ошибки ловит except Exception?"
+      - "Почему одна битая строка портит весь результат?"
+      - "Лови ValueError для каждого значения отдельно."
+    tests:
+      - name: с мусором
+        stdin: ["100 200 abc"]
+        output: "пропущено: abc\n150.0"
+      - name: чисто
+        stdin: ["10 20"]
+        output: "15.0"
+      - name: пусто
+        stdin: [""]
+        output: "None"
+
+  - id: bug-try-too-big
+    kind: findbug
+    title: Не та ошибка
+    difficulty: 3
+    topics: [try-except, KeyError]
+    prompt: |
+      Код читает id пользователя и выводит его email. Для `2` выводит `пользователь не найден`, хотя пользователь 2 есть. Найди строку с ошибкой.
+    code: |
+      users = {1: {"email": "a@x.ru"}, 2: {"name": "Борис"}}
+      uid = int(input())
+      try:
+          user = users[uid]
+          print(user["mail"])
+      except KeyError:
+          print("пользователь не найден")
+    bugLines: [5]
+    alsoOk: [6]
+    explanation: |
+      В строке 5 опечатка: ключ `mail` вместо `email`. Это тоже `KeyError`, и широкий `try` принимает его за «пользователь не найден». Сообщение врёт, и опечатку невозможно заметить. Лечение двойное: исправить ключ и сузить `try` до `users[uid]`. Отсутствующий email у существующего пользователя это отдельный случай.
+    solution: |
+      users = {1: {"email": "a@x.ru"}, 2: {"name": "Борис"}}
+      uid = int(input())
+      try:
+          user = users[uid]
+      except KeyError:
+          print("пользователь не найден")
+      else:
+          print(user.get("email", "email не указан"))
+    hints:
+      - "Сколько разных KeyError может случиться внутри try?"
+      - "Какой ключ используется для email?"
+      - "Оставь в try только users[uid]."
+    tests:
+      - name: есть email
+        stdin: ["1"]
+        output: "a@x.ru"
+      - name: нет email
+        stdin: ["2"]
+        output: "email не указан"
+      - name: нет пользователя
+        stdin: ["9"]
+        output: "пользователь не найден"
+
+quiz:
+  - q: Что произойдёт, если в try возник KeyError, а есть только except ValueError?
+    options: ["Сработает except", "Исключение не поймано, программа упадёт", "Ошибка проигнорируется", "Сработает else"]
+    answer: 1
+    explain: except ловит только указанные типы.
+  - q: Когда выполняется finally?
+    options: ["Только при ошибке", "Только без ошибки", "Всегда", "Никогда при return"]
+    answer: 2
+    explain: finally выполняется в любом случае, даже после return.
+  - q: Чем плох except Exception с pass?
+    options: ["Медленно", "Прячет любые баги, программа молча работает неправильно", "Ошибка синтаксиса", "Ничем"]
+    answer: 1
+    explain: Ошибка исчезает из вида, но не из программы.
+  - q: Сколько кода лучше держать внутри try?
+    options: ["Всю функцию", "Только строки, которые могут бросить ожидаемое исключение", "Всю программу", "Неважно"]
+    answer: 1
+    explain: Чем больше try, тем выше шанс поймать не ту ошибку.

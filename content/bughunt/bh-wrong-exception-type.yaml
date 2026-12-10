@@ -1,0 +1,36 @@
+title: Не тот except
+difficulty: 1
+after: 05-errors
+task: |
+  Прочитай два числа через пробел и выведи результат деления первого на второе с двумя знаками. Если второе 0, выведи `делить на ноль нельзя`. Если введены не числа, выведи `нужны числа`.
+code: |
+  try:
+      a, b = map(float, input().split())
+      print(f"{a / b:.2f}")
+  except ValueError:
+      print("делить на ноль нельзя")
+  except ZeroDivisionError:
+      print("нужны числа")
+bugs:
+  - lines: [5, 7]
+    category: logic
+    explanation: |
+      Сообщения перепутаны местами: `ValueError` (не числа) печатает про ноль, а `ZeroDivisionError` про числа. Пользователь получает ложную подсказку. Такую ошибку видно, только если проверить **оба** плохих случая.
+fixed: |
+  try:
+      a, b = map(float, input().split())
+      print(f"{a / b:.2f}")
+  except ValueError:
+      print("нужны числа")
+  except ZeroDivisionError:
+      print("делить на ноль нельзя")
+tests:
+  - name: обычный
+    stdin: ["7 2"]
+    output: "3.50"
+  - name: ноль
+    stdin: ["1 0"]
+    output: "делить на ноль нельзя"
+  - name: буквы
+    stdin: ["a b"]
+    output: "нужны числа"

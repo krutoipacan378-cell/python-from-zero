@@ -1,0 +1,316 @@
+title: raise и свои исключения
+minutes: 100
+summary: Бросать исключения самому, выбор типа, свои исключения, повторный raise, raise from, assert.
+topics: [raise, custom-exceptions, assert]
+
+tasks:
+  - id: validate-username
+    kind: code
+    title: Проверка имени пользователя
+    difficulty: 1
+    topics: [raise]
+    prompt: |
+      Напиши `validate_username(name)`. Она возвращает имя без пробелов по краям, если оно корректно, иначе бросает `ValueError`:
+      - пустое после `strip` → сообщение содержит `пустое`;
+      - длиннее 20 символов → сообщение содержит `длинное`;
+      - есть символы кроме латинских букв, цифр и `_` → сообщение содержит `символ`.
+    starter: |
+      def validate_username(name):
+          pass
+    solution: |
+      ALLOWED = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+
+      def validate_username(name):
+          name = name.strip()
+          if not name:
+              raise ValueError("имя пустое")
+          if len(name) > 20:
+              raise ValueError(f"имя слишком длинное: {len(name)} символов")
+          for ch in name:
+              if ch not in ALLOWED:
+                  raise ValueError(f"недопустимый символ: {ch!r}")
+          return name
+    hints:
+      - "Сначала strip, потом проверки по очереди."
+      - "raise ValueError(\"имя пустое\")"
+      - "Для символов удобна строка разрешённых."
+    tests:
+      - name: корректное
+        code: |
+          expect_eq(validate_username("  anya_17 "), "anya_17", "validate_username")
+      - name: ошибки
+        code: |
+          for bad, word in [("   ", "пустое"), ("a" * 21, "длинное"), ("аня", "символ"), ("a b", "символ")]:
+              try:
+                  validate_username(bad)
+              except ValueError as e:
+                  assert word in str(e), f"Для {bad!r} сообщение должно содержать {word!r}, а было {str(e)!r}"
+              else:
+                  raise AssertionError(f"Для {bad!r} ожидался ValueError")
+    wrong:
+      - |
+        def validate_username(name):
+            name = name.strip()
+            if not name or len(name) > 20:
+                return None
+            return name
+
+  - id: custom-exception
+    kind: code
+    title: Своё исключение
+    difficulty: 2
+    topics: [custom-exceptions]
+    prompt: |
+      Создай исключение `OutOfStock` и функцию `take(stock, item, qty)`. `stock` это словарь товар → количество. Функция уменьшает количество и возвращает остаток. Если товара нет или его меньше `qty`, бросает `OutOfStock` с сообщением вида `кофе: нужно 5, есть 2` (для отсутствующего товара `есть 0`).
+    starter: |
+      class OutOfStock(Exception):
+          pass
+
+      def take(stock, item, qty):
+          pass
+    solution: |
+      class OutOfStock(Exception):
+          pass
+
+      def take(stock, item, qty):
+          have = stock.get(item, 0)
+          if have < qty:
+              raise OutOfStock(f"{item}: нужно {qty}, есть {have}")
+          stock[item] = have - qty
+          return stock[item]
+    hints:
+      - "stock.get(item, 0) даст 0 для отсутствующего товара."
+      - "Проверь до изменения словаря."
+      - "raise OutOfStock(f\"{item}: нужно {qty}, есть {have}\")"
+    tests:
+      - name: успех
+        code: |
+          s = {"кофе": 5}
+          expect_eq(take(s, "кофе", 2), 3, "take кофе 2")
+          expect_eq(s, {"кофе": 3}, "склад после")
+      - name: не хватает
+        code: |
+          s = {"кофе": 2}
+          try:
+              take(s, "кофе", 5)
+          except OutOfStock as e:
+              expect_eq(str(e), "кофе: нужно 5, есть 2", "сообщение")
+          else:
+              raise AssertionError("ожидался OutOfStock")
+          expect_eq(s, {"кофе": 2}, "склад не изменился")
+      - name: нет товара
+        hidden: true
+        code: |
+          try:
+              take({}, "чай", 1)
+          except OutOfStock as e:
+              expect_eq(str(e), "чай: нужно 1, есть 0", "сообщение")
+          else:
+              raise AssertionError("ожидался OutOfStock")
+    wrong:
+      - |
+        class OutOfStock(Exception):
+            pass
+
+        def take(stock, item, qty):
+            stock[item] = stock.get(item, 0) - qty
+            if stock[item] < 0:
+                raise OutOfStock(f"{item}: нужно {qty}, есть {stock[item] + qty}")
+            return stock[item]
+
+  - id: parse-config-from
+    kind: code
+    title: Понятная ошибка конфига
+    difficulty: 3
+    topics: [raise-from]
+    prompt: |
+      Напиши `parse_line(line)` для строк вида `ключ=число`. Возвращает кортеж `(ключ, int(число))`. Если `=` нет, бросай `ValueError` с текстом `нет '=' в строке: <line>`. Если значение не число, бросай `ValueError` с текстом `значение не число в строке: <line>`, сохранив причину через `from`.
+    starter: |
+      def parse_line(line):
+          pass
+    solution: |
+      def parse_line(line):
+          if "=" not in line:
+              raise ValueError(f"нет '=' в строке: {line}")
+          key, value = line.split("=", 1)
+          try:
+              number = int(value)
+          except ValueError as e:
+              raise ValueError(f"значение не число в строке: {line}") from e
+          return key, number
+    hints:
+      - "Сначала проверь наличие =."
+      - "split(\"=\", 1) делит только по первому знаку."
+      - "raise ValueError(...) from e внутри except."
+    tests:
+      - name: ок
+        code: |
+          expect_eq(parse_line("port=8080"), ("port", 8080), "parse_line port")
+      - name: без равно
+        code: |
+          try:
+              parse_line("port 8080")
+          except ValueError as e:
+              expect_eq(str(e), "нет '=' в строке: port 8080", "сообщение")
+          else:
+              raise AssertionError("ожидался ValueError")
+      - name: from
+        code: |
+          try:
+              parse_line("port=80a")
+          except ValueError as e:
+              expect_eq(str(e), "значение не число в строке: port=80a", "сообщение")
+              assert isinstance(e.__cause__, ValueError), "Сохрани исходную ошибку через from e"
+          else:
+              raise AssertionError("ожидался ValueError")
+    wrong:
+      - |
+        def parse_line(line):
+            if "=" not in line:
+                raise ValueError(f"нет '=' в строке: {line}")
+            key, value = line.split("=", 1)
+            try:
+                number = int(value)
+            except ValueError:
+                raise ValueError(f"значение не число в строке: {line}") from None
+            return key, number
+
+  - id: predict-reraise
+    kind: predict
+    title: Пробросить дальше
+    difficulty: 3
+    topics: [raise]
+    code: |
+      def inner():
+          raise KeyError("x")
+
+      def middle():
+          try:
+              inner()
+          except KeyError:
+              print("middle видел")
+              raise
+
+      try:
+          middle()
+      except KeyError as e:
+          print("снаружи поймали", e)
+    output: |
+      middle видел
+      снаружи поймали 'x'
+    explanation: |
+      `middle` залогировал и пробросил исключение пустым `raise`. Внешний `try` его поймал. `KeyError` выводится в кавычках, потому что его сообщение это repr ключа.
+
+  - id: bug-magic-value
+    kind: findbug
+    inline: true
+    title: Тихий -1
+    difficulty: 2
+    topics: [raise, magic-value]
+    prompt: |
+      ИИ написал поиск товара по артикулу. Для неизвестного артикула `X9` код выводит цену **последнего** товара каталога вместо ошибки. Найди строку с причиной.
+    code: |
+      catalog = [("A1", 100), ("B2", 250), ("C3", 990)]
+
+      def find(sku):
+          for i, (code, price) in enumerate(catalog):
+              if code == sku:
+                  return i
+          return -1
+
+      idx = find(input())
+      print(catalog[idx][1])
+    bugLines: [7]
+    alsoOk: [10]
+    explanation: |
+      «Не найдено» закодировано как `-1`, а `catalog[-1]` в Python это последний элемент. Ошибка не возникла, и неверная цена ушла дальше. Функция должна бросать исключение (`raise KeyError(...)`), тогда забыть обработать этот случай невозможно.
+    solution: |
+      catalog = [("A1", 100), ("B2", 250), ("C3", 990)]
+
+      def find(sku):
+          for i, (code, price) in enumerate(catalog):
+              if code == sku:
+                  return i
+          raise KeyError(f"нет товара {sku}")
+
+      try:
+          idx = find(input())
+          print(catalog[idx][1])
+      except KeyError as e:
+          print("ошибка:", e.args[0])
+    hints:
+      - "Что вернёт find для неизвестного артикула?"
+      - "Что такое catalog[-1]?"
+      - "Вместо return -1 брось исключение и обработай его при вызове."
+    tests:
+      - name: найден
+        stdin: ["B2"]
+        output: "250"
+      - name: не найден
+        stdin: ["X9"]
+        output: "ошибка: нет товара X9"
+
+  - id: bug-lost-cause
+    kind: findbug
+    title: Something went wrong
+    difficulty: 2
+    topics: [raise, silent-except]
+    prompt: |
+      Пользователь получает только `RuntimeError: Something went wrong` и не может понять, что не так с его файлом настроек. Найди строку, где теряется информация.
+    code: |
+      def load_settings(text):
+          try:
+              key, value = text.split("=")
+              return {key: int(value)}
+          except Exception:
+              raise RuntimeError("Something went wrong")
+
+      try:
+          print(load_settings(input()))
+      except RuntimeError as e:
+          print("ошибка:", e)
+    bugLines: [6]
+    alsoOk: [5]
+    explanation: |
+      Исходная ошибка (`ValueError` о том, что именно не так) выброшена и заменена бесполезным сообщением без `from`. Сообщение должно включать входные данные и причину: `raise ValueError(f"ожидалось ключ=число, получено {text!r}") from e`.
+    solution: |
+      def load_settings(text):
+          try:
+              key, value = text.split("=")
+              return {key: int(value)}
+          except ValueError as e:
+              raise RuntimeError(f"ожидалось ключ=число, получено {text!r}") from e
+
+      try:
+          print(load_settings(input()))
+      except RuntimeError as e:
+          print("ошибка:", e)
+    hints:
+      - "Что пользователь узнаёт из сообщения?"
+      - "Куда делась исходная ошибка?"
+      - "Включи входные данные в сообщение и добавь from e."
+    tests:
+      - name: ок
+        stdin: ["port=80"]
+        output: "{'port': 80}"
+      - name: ошибка
+        stdin: ["port80"]
+        output: "ошибка: ожидалось ключ=число, получено 'port80'"
+
+quiz:
+  - q: Какой тип исключения подходит, если функция получила отрицательный возраст?
+    options: ["TypeError", "ValueError", "KeyError", "SyntaxError"]
+    answer: 1
+    explain: Тип правильный (число), но значение недопустимо.
+  - q: Почему raise лучше, чем return -1 при ошибке?
+    options: ["Быстрее", "Исключение невозможно случайно проигнорировать", "Короче", "Без разницы"]
+    answer: 1
+    explain: Магическое значение легко забыть проверить, и ошибка уйдёт дальше.
+  - q: Что делает raise без аргументов внутри except?
+    options: ["Ничего", "Бросает то же исключение дальше", "Создаёт новое пустое", "Ошибка синтаксиса"]
+    answer: 1
+    explain: Так можно залогировать ошибку и не спрятать её.
+  - q: Зачем писать raise NewError(...) from e?
+    options: ["Для скорости", "Чтобы сохранить исходную причину в traceback", "Чтобы подавить ошибку", "Так требует синтаксис"]
+    answer: 1
+    explain: В traceback будут видны обе ошибки.

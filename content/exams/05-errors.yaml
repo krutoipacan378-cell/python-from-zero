@@ -1,0 +1,193 @@
+title: Ошибки и отладка
+minutes: 50
+pass: 70
+theory:
+  - q: Что выведет код?
+    code: |
+      try:
+          print(int("12a"))
+      except ValueError:
+          print("A")
+      else:
+          print("B")
+      finally:
+          print("C")
+    options: ["`A`", "`A C`", "`B C`", "`A B C`"]
+    answer: 1
+    explain: "Ошибка: сработал `except`, `else` пропущен, `finally` выполняется всегда. Каждый `print` на своей строке."
+  - q: "Чем опасен `except Exception: pass`?"
+    options: ["Медленный", "Прячет любые ошибки, программа молча работает неправильно", "Не ловит ValueError", "Ошибка синтаксиса"]
+    answer: 1
+    explain: "Баг остаётся, но становится невидимым."
+  - q: "Функция поиска возвращает `-1`, если не нашла. Что опасного в `items[find(x)]`?"
+    options: ["Ничего", "`items[-1]` это последний элемент, ошибка пройдёт молча", "Будет IndexError", "Будет KeyError"]
+    answer: 1
+    explain: "Магические значения легко забыть проверить. Лучше `raise`."
+  - q: Что делает `raise` без аргументов внутри `except`?
+    options: ["Ничего", "Бросает пойманное исключение дальше", "Бросает пустое исключение", "Завершает программу без traceback"]
+    answer: 1
+    explain: "Так логируют ошибку, не пряча её."
+  - q: Traceback падает в `total(prices)` с ошибкой `'int' and 'str'`. Первый вопрос при отладке?
+    options: ["Как обернуть total в try", "Откуда в prices пришли строки", "Как переписать total", "Какая версия Python"]
+    answer: 1
+    explain: "Где упало и где причина это разные места."
+  - q: 'Что выведет `print({"t": 0}.get("t") or 30)`?'
+    options: ["`0`", "`30`", "`None`", "Ошибка"]
+    answer: 1
+    explain: "0 ложно, `or` берёт значение по умолчанию. Для таких случаев проверяют `is None`."
+  - q: Какой тип исключения бросать, если функция получила отрицательную цену?
+    options: ["`TypeError`", "`ValueError`", "`KeyError`", "`SyntaxError`"]
+    answer: 1
+    explain: "Тип правильный, значение недопустимо."
+  - q: Зачем `raise NewError(...) from e`?
+    options: ["Чтобы скрыть исходную ошибку", "Чтобы сохранить исходную причину в traceback", "Для скорости", "Чтобы не печатать traceback"]
+    answer: 1
+    explain: "В traceback будут обе ошибки."
+code:
+  - id: safe-parse-scores
+    title: Разбор результатов
+    difficulty: 2
+    prompt: |
+      Напиши `parse_scores(lines)`, где `lines` это список строк `имя:очки`. Верни кортеж `(scores, errors)`: `scores` это словарь имя → int для корректных строк, `errors` список номеров (с 1) некорректных строк. Некорректна строка без `:`, с пустым именем или с нецелыми очками.
+    starter: |
+      def parse_scores(lines):
+          pass
+    solution: |
+      def parse_scores(lines):
+          scores = {}
+          errors = []
+          for i, line in enumerate(lines, start=1):
+              name, sep, value = line.partition(":")
+              name = name.strip()
+              if not sep or not name:
+                  errors.append(i)
+                  continue
+              try:
+                  scores[name] = int(value)
+              except ValueError:
+                  errors.append(i)
+          return scores, errors
+    hints: ["try внутри цикла, вокруг одной строки.", "partition(\":\") вернёт пустой разделитель, если : нет.", "enumerate(lines, start=1)"]
+    tests:
+      - name: пример
+        code: |
+          expect_eq(parse_scores(["аня:5", "борис", ":3", "вика:x", "глеб: 7"]), ({"аня": 5, "глеб": 7}, [2, 3, 4]), "parse_scores")
+      - name: пусто
+        code: |
+          expect_eq(parse_scores([]), ({}, []), "parse_scores([])")
+    wrong:
+      - |
+        def parse_scores(lines):
+            scores = {}
+            errors = []
+            try:
+                for i, line in enumerate(lines, start=1):
+                    name, value = line.split(":")
+                    scores[name.strip()] = int(value)
+            except ValueError:
+                errors.append(i)
+            return scores, errors
+  - id: bank-transfer
+    title: Перевод со своим исключением
+    difficulty: 3
+    prompt: |
+      Создай исключение `TransferError` и функцию `transfer(accounts, src, dst, amount)`. Она переводит деньги между счетами в словаре и ничего не возвращает. Бросай `TransferError` (и не меняй счета), если:
+      - `amount <= 0`, сообщение `сумма должна быть положительной`;
+      - счёта `src` или `dst` нет, сообщение `нет счёта <имя>`;
+      - на `src` не хватает денег, сообщение `недостаточно средств`.
+    starter: |
+      class TransferError(Exception):
+          pass
+
+      def transfer(accounts, src, dst, amount):
+          pass
+    solution: |
+      class TransferError(Exception):
+          pass
+
+      def transfer(accounts, src, dst, amount):
+          if amount <= 0:
+              raise TransferError("сумма должна быть положительной")
+          for name in (src, dst):
+              if name not in accounts:
+                  raise TransferError(f"нет счёта {name}")
+          if accounts[src] < amount:
+              raise TransferError("недостаточно средств")
+          accounts[src] -= amount
+          accounts[dst] += amount
+    hints: ["Все проверки до изменения словаря.", "Проверь оба счёта по очереди.", "raise TransferError(...)"]
+    tests:
+      - name: успех
+        code: |
+          acc = {"a": 100, "b": 0}
+          transfer(acc, "a", "b", 30)
+          expect_eq(acc, {"a": 70, "b": 30}, "после перевода")
+      - name: ошибки
+        code: |
+          for args, msg in [(("a", "b", 0), "сумма должна быть положительной"), (("a", "z", 5), "нет счёта z"), (("a", "b", 500), "недостаточно средств")]:
+              acc = {"a": 100, "b": 0}
+              try:
+                  transfer(acc, *args)
+              except TransferError as e:
+                  expect_eq(str(e), msg, f"сообщение для {args}")
+              else:
+                  raise AssertionError(f"ожидался TransferError для {args}")
+              expect_eq(acc, {"a": 100, "b": 0}, f"счета не изменились для {args}")
+    wrong:
+      - |
+        class TransferError(Exception):
+            pass
+
+        def transfer(accounts, src, dst, amount):
+            accounts[src] -= amount
+            accounts[dst] += amount
+            if accounts[src] < 0:
+                raise TransferError("недостаточно средств")
+  - id: fix-config-loader
+    title: Почини загрузчик настроек
+    difficulty: 2
+    prompt: |
+      Функция `load(lines)` получает строки `ключ=значение` и возвращает словарь. Значения `timeout` и `retries` должны стать целыми, остальные остаются строками. Пустые строки и строки, начинающиеся с `#`, пропускаются. Сейчас функция падает на реальном файле. Исправь её.
+    starter: |
+      def load(lines):
+          config = {}
+          for line in lines:
+              key, value = line.split("=")
+              if key in ("timeout", "retries"):
+                  value = int(value)
+              config[key] = value
+          return config
+    solution: |
+      def load(lines):
+          config = {}
+          for line in lines:
+              line = line.strip()
+              if not line or line.startswith("#"):
+                  continue
+              key, value = line.split("=", 1)
+              key = key.strip()
+              value = value.strip()
+              if key in ("timeout", "retries"):
+                  value = int(value)
+              config[key] = value
+          return config
+    hints: ["Какие строки реального файла не подходят под ключ=значение?", "strip и пропуск пустых и комментариев.", "split(\"=\", 1): в значении тоже может быть =."]
+    tests:
+      - name: реальный файл
+        code: |
+          lines = ["# настройки", "", "url = https://x.ru/?a=1", "timeout = 30", "retries=3"]
+          expect_eq(load(lines), {"url": "https://x.ru/?a=1", "timeout": 30, "retries": 3}, "load")
+    wrong:
+      - |
+        def load(lines):
+            config = {}
+            for line in lines:
+                try:
+                    key, value = line.split("=")
+                    if key in ("timeout", "retries"):
+                        value = int(value)
+                    config[key] = value
+                except ValueError:
+                    pass
+            return config
+bughunt: [bh-silent-except, bh-finally-return]

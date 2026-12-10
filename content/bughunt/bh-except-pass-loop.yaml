@@ -1,0 +1,45 @@
+title: Импорт заказов
+difficulty: 2
+after: 05-errors
+task: |
+  Прочитай `n` и затем `n` строк `id;сумма`. Сложи суммы корректных строк. Битые строки (нет `;` или сумма не число) не должны ронять импорт, но их номера (с 1) нужно вывести строкой `битые: 2 5`. Первой строкой выведи `итого: N`.
+code: |
+  n = int(input())
+  total = 0
+  bad = []
+  try:
+      for i in range(1, n + 1):
+          order_id, amount = input().split(";")
+          total += int(amount)
+  except ValueError:
+      bad.append(i)
+  print(f"итого: {total}")
+  if bad:
+      print("битые:", *bad)
+bugs:
+  - lines: [4, 8]
+    category: silent-except
+    also: [logic]
+    explanation: |
+      `try` охватывает весь цикл. Первая битая строка выбрасывает из цикла, и все строки после неё не прочитаны и не посчитаны. `try` должен быть **внутри** цикла, вокруг обработки одной строки.
+fixed: |
+  n = int(input())
+  total = 0
+  bad = []
+  for i in range(1, n + 1):
+      line = input()
+      try:
+          order_id, amount = line.split(";")
+          total += int(amount)
+      except ValueError:
+          bad.append(i)
+  print(f"итого: {total}")
+  if bad:
+      print("битые:", *bad)
+tests:
+  - name: битые в середине
+    stdin: ["5", "1;100", "2;abc", "3;50", "4 70", "5;10"]
+    output: "итого: 160\nбитые: 2 4"
+  - name: чисто
+    stdin: ["2", "1;5", "2;5"]
+    output: "итого: 10"

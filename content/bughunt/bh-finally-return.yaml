@@ -1,0 +1,47 @@
+title: Платёж всегда успешен
+difficulty: 3
+after: 05-errors
+task: |
+  Функция `pay(balance, amount)` возвращает новый баланс или бросает `ValueError`, если денег не хватает. В любом случае она должна вывести строку `[лог] попытка оплаты N`. Прочитай баланс и сумму, выведи новый баланс или `отказ: <сообщение>`.
+code: |
+  def pay(balance, amount):
+      try:
+          if amount > balance:
+              raise ValueError("недостаточно средств")
+          return balance - amount
+      finally:
+          print(f"[лог] попытка оплаты {amount}")
+          return balance
+
+  balance, amount = map(int, input().split())
+  try:
+      print(pay(balance, amount))
+  except ValueError as e:
+      print("отказ:", e)
+bugs:
+  - lines: [8]
+    category: silent-except
+    also: [logic]
+    explanation: |
+      `return` внутри `finally` перекрывает всё: и возвращаемое значение из `try`, и **выброшенное исключение**. Ошибка «недостаточно средств» молча исчезает, а успешная оплата возвращает старый баланс. В `finally` только освобождение ресурсов и логи, никогда `return`.
+fixed: |
+  def pay(balance, amount):
+      try:
+          if amount > balance:
+              raise ValueError("недостаточно средств")
+          return balance - amount
+      finally:
+          print(f"[лог] попытка оплаты {amount}")
+
+  balance, amount = map(int, input().split())
+  try:
+      print(pay(balance, amount))
+  except ValueError as e:
+      print("отказ:", e)
+tests:
+  - name: хватает
+    stdin: ["1000 300"]
+    output: "[лог] попытка оплаты 300\n700"
+  - name: не хватает
+    stdin: ["100 300"]
+    output: "[лог] попытка оплаты 300\nотказ: недостаточно средств"
