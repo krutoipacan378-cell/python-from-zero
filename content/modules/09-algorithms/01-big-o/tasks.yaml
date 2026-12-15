@@ -1,0 +1,364 @@
+title: Сложность и скорость
+minutes: 180
+summary: "Big-O, спрятанные циклы, почему set и dict быстрые, мемоизация, когда ускорять не нужно."
+topics: [big-o, set, dict, performance]
+
+tasks:
+  - id: missing-ids
+    kind: code
+    title: Кто не сдал
+    difficulty: 2
+    topics: [set]
+    prompt: |
+      Функция `missing(all_ids, done_ids)` возвращает список id из `all_ids`, которых нет в `done_ids`, в исходном порядке. Заготовка верная, но для больших списков слишком медленная. Сделай так, чтобы работа росла как `O(n)`, а не `O(n²)`.
+
+      Скрытый тест считает сравнения.
+    starter: |
+      def missing(all_ids, done_ids):
+          result = []
+          for i in all_ids:
+              if i not in done_ids:
+                  result.append(i)
+          return result
+    solution: |
+      def missing(all_ids, done_ids):
+          done = set(done_ids)
+          return [i for i in all_ids if i not in done]
+    hints:
+      - "Где здесь спрятанный цикл?"
+      - "not in по списку это O(n), по множеству O(1)."
+      - "Один раз перед циклом: done = set(done_ids)."
+    tests:
+      - name: порядок и повторы
+        code: |
+          expect_eq(missing([5, 1, 4, 1], [4]), [5, 1, 1], "missing([5, 1, 4, 1], [4])")
+      - name: пусто
+        code: |
+          expect_eq(missing([], [1]), [], "missing([], [1])")
+          expect_eq(missing([1], []), [1], "missing([1], [])")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __eq__(self, other):
+                  N.ops += 1
+                  return int.__eq__(self, other)
+              __hash__ = int.__hash__
+          got = missing([N(i) for i in range(600)], [N(i) for i in range(1, 600)])
+          expect_eq(got, [0], "missing на 600 id")
+          assert N.ops < 5000, f"слишком много сравнений: {N.ops}, а данных всего 600"
+    wrong:
+      - |
+        def missing(all_ids, done_ids):
+            return list(set(all_ids) - set(done_ids))
+      - |
+        def missing(all_ids, done_ids):
+            return [i for i in all_ids if i not in list(done_ids)]
+
+  - id: running-total
+    kind: code
+    title: Остаток после каждой операции
+    difficulty: 2
+    topics: [prefix-sum]
+    prompt: |
+      Напиши `running(amounts)`: список остатков после каждой операции. Для `[100, -30, 50]` это `[100, 70, 120]`. Каждое число должно складываться один раз: `sum(amounts[:i])` внутри цикла считает одно и то же заново.
+    starter: |
+      def running(amounts):
+          return [sum(amounts[:i]) for i in range(len(amounts))]
+    solution: |
+      def running(amounts):
+          result = []
+          total = 0
+          for amount in amounts:
+              total += amount
+              result.append(total)
+          return result
+    hints:
+      - "Следующий остаток это предыдущий плюс одна операция."
+      - "Заведи total перед циклом."
+      - "total += amount; result.append(total)"
+    tests:
+      - name: пример
+        code: |
+          expect_eq(running([100, -30, 50]), [100, 70, 120], "running([100, -30, 50])")
+          expect_eq(running([]), [], "running([])")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __add__(self, other):
+                  N.ops += 1
+                  return int(self) + int(other)
+              __radd__ = __add__
+          got = running([N(1) for _ in range(400)])
+          expect_eq(got[-1], 400, "последний остаток")
+          assert N.ops < 2000, f"слишком много сложений: {N.ops}, а операций всего 400"
+    wrong:
+      - |
+        def running(amounts):
+            return [sum(amounts[:i + 1]) for i in range(len(amounts))]
+
+  - id: join-orders
+    kind: code
+    title: Заказы с именами
+    difficulty: 3
+    topics: [dict, join]
+    prompt: |
+      Есть `orders`, список словарей с `user_id` и `total`, и `users`, список словарей с `id` и `name`. Напиши `with_names(orders, users)`: список кортежей `(имя, total)` в порядке заказов. Если пользователя нет, вместо имени `"неизвестно"`.
+
+      Перебирать всех пользователей для каждого заказа нельзя, построй словарь.
+    starter: |
+      def with_names(orders, users):
+          pass
+    solution: |
+      def with_names(orders, users):
+          names = {u["id"]: u["name"] for u in users}
+          return [(names.get(o["user_id"], "неизвестно"), o["total"]) for o in orders]
+    hints:
+      - "Словарь id: имя строится один раз, до обхода заказов."
+      - "names = {u[\"id\"]: u[\"name\"] for u in users}"
+      - "names.get(order[\"user_id\"], \"неизвестно\")"
+    tests:
+      - name: имена
+        code: |
+          users = [{"id": 1, "name": "Аня"}, {"id": 2, "name": "Борис"}]
+          orders = [{"user_id": 2, "total": 300}, {"user_id": 9, "total": 10}, {"user_id": 1, "total": 50}]
+          expect_eq(with_names(orders, users), [("Борис", 300), ("неизвестно", 10), ("Аня", 50)], "with_names")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __eq__(self, other):
+                  N.ops += 1
+                  return int.__eq__(self, other)
+              __hash__ = int.__hash__
+          users = [{"id": N(i), "name": str(i)} for i in range(400)]
+          orders = [{"user_id": N(i), "total": i} for i in range(400)]
+          got = with_names(orders, users)
+          expect_eq(got[399], ("399", 399), "последний заказ")
+          assert N.ops < 4000, f"слишком много сравнений id: {N.ops}, а заказов всего 400"
+    wrong:
+      - |
+        def with_names(orders, users):
+            result = []
+            for o in orders:
+                name = "неизвестно"
+                for u in users:
+                    if u["id"] == o["user_id"]:
+                        name = u["name"]
+                        break
+                result.append((name, o["total"]))
+            return result
+      - |
+        def with_names(orders, users):
+            names = {u["id"]: u["name"] for u in users}
+            return [(names[o["user_id"]], o["total"]) for o in orders if o["user_id"] in names]
+
+  - id: stairs
+    kind: code
+    title: Лестница
+    difficulty: 3
+    topics: [memoization, recursion]
+    prompt: |
+      По лестнице можно шагать через одну или две ступеньки за раз. Напиши `ways(n)`: сколькими способами можно подняться на `n` ступенек. `ways(1)` это 1, `ways(2)` это 2, `ways(3)` это 3, `ways(4)` это 5. Для `n = 0` способ один: стоять на месте.
+
+      Тест спросит `ways(80)`. Обычная рекурсия без памяти не закончится никогда.
+    starter: |
+      def ways(n):
+          pass
+    solution: |
+      def ways(n):
+          prev, current = 1, 1
+          for _ in range(n - 1):
+              prev, current = current, prev + current
+          return current
+    hints:
+      - "На ступеньку n можно попасть только с n - 1 или с n - 2."
+      - "ways(n) = ways(n - 1) + ways(n - 2)."
+      - "Либо @cache над рекурсией, либо цикл, который помнит два последних числа."
+    tests:
+      - name: маленькие
+        code: |
+          expect_eq([ways(n) for n in range(1, 6)], [1, 2, 3, 5, 8], "ways от 1 до 5")
+      - name: ноль
+        hidden: true
+        code: |
+          expect_eq(ways(0), 1, "ways(0)")
+      - name: высокая лестница
+        code: |
+          expect_eq(ways(80), 37889062373143906, "ways(80)")
+    wrong:
+      - |
+        def ways(n):
+            prev, current = 0, 1
+            for _ in range(n - 1):
+                prev, current = current, prev + current
+            return current
+
+  - id: predict-steps
+    kind: predict
+    title: Сколько шагов
+    difficulty: 2
+    topics: [big-o]
+    code: |
+      def count(n):
+          steps = 0
+          for i in range(n):
+              steps += 1
+          for i in range(n):
+              for j in range(n):
+                  steps += 1
+          return steps
+
+      print(count(3))
+      print(count(6))
+    output: |
+      12
+      42
+    explanation: |
+      Один цикл даёт n шагов, вложенный n × n: 3 + 9 = 12 и 6 + 36 = 42. При росте n часть с квадратом быстро становится главной, поэтому говорят просто `O(n²)`.
+
+  - id: predict-halving
+    kind: predict
+    title: Деление пополам
+    difficulty: 2
+    topics: [big-o, log]
+    code: |
+      def halvings(n):
+          steps = 0
+          while n > 1:
+              n //= 2
+              steps += 1
+          return steps
+
+      print(halvings(8))
+      print(halvings(16))
+      print(halvings(1024))
+    output: |
+      3
+      4
+      10
+    explanation: |
+      Каждый шаг делит данные пополам. Вдвое больше данных добавляют всего один шаг, это `O(log n)`. Для миллиарда понадобится около 30 шагов.
+
+  - id: bug-slow-in-loop
+    kind: findbug
+    inline: true
+    title: Рассылка на двадцать тысяч адресов
+    difficulty: 2
+    topics: [performance, set]
+    prompt: |
+      ИИ написал отбор получателей. Результат верный, на десяти адресах всё мгновенно. На 20 000 адресов функция думает полминуты. Найди строку со спрятанным циклом, который повторяется для каждого адреса.
+    code: |
+      def recipients(emails, unsubscribed):
+          result = []
+          for email in emails:
+              if email in unsubscribed:
+                  continue
+              result.append(email)
+          return result
+    bugLines: [4]
+    explanation: |
+      `unsubscribed` это список, и `in` обходит его целиком для каждого адреса: 20 000 × 20 000 сравнений. Одна строка `unsubscribed = set(unsubscribed)` перед циклом делает каждую проверку мгновенной.
+    solution: |
+      def recipients(emails, unsubscribed):
+          blocked = set(unsubscribed)
+          result = []
+          for email in emails:
+              if email in blocked:
+                  continue
+              result.append(email)
+          return result
+    hints:
+      - "Вложенного for нет, но какая операция сама обходит список?"
+      - "Сколько стоит in для списка и сколько для множества?"
+      - "Построй set один раз, до цикла."
+    tests:
+      - name: отбор
+        code: |
+          expect_eq(recipients(["a", "b", "c"], ["b"]), ["a", "c"], "recipients")
+      - name: много адресов
+        code: |
+          class S(str):
+              ops = 0
+              def __eq__(self, other):
+                  S.ops += 1
+                  return str.__eq__(self, other)
+              __hash__ = str.__hash__
+          emails = [S(f"u{i}@x.ru") for i in range(400)]
+          blocked = [S(f"b{i}@x.ru") for i in range(400)]
+          expect_eq(len(recipients(emails, blocked)), 400, "число получателей")
+          assert S.ops < 4000, f"сравнений строк: {S.ops}, а адресов всего 400"
+
+  - id: bug-max-in-loop
+    kind: findbug
+    title: Проценты от максимума
+    difficulty: 2
+    topics: [performance]
+    prompt: |
+      Функция переводит баллы в проценты от лучшего результата. Верно, но работа растёт как квадрат числа игроков. Найди строку, где одно и то же вычисляется заново.
+    code: |
+      def to_percent(scores):
+          if not scores:
+              return []
+          result = []
+          for score in scores:
+              best = max(scores)
+              result.append(score * 100 // best)
+          return result
+    bugLines: [6]
+    explanation: |
+      `max(scores)` обходит весь список, а его значение от шага к шагу не меняется. Такие вычисления выносят перед циклом. Внутри включения ошибка прячется ещё лучше: `[s * 100 // max(scores) for s in scores]`.
+    solution: |
+      def to_percent(scores):
+          if not scores:
+              return []
+          best = max(scores)
+          result = []
+          for score in scores:
+              result.append(score * 100 // best)
+          return result
+    hints:
+      - "Какая переменная одинакова на каждом шаге?"
+      - "Сколько элементов обходит max?"
+      - "Подними строку с max над циклом."
+    tests:
+      - name: проценты
+        code: |
+          expect_eq(to_percent([50, 200, 100]), [25, 100, 50], "to_percent")
+          expect_eq(to_percent([]), [], "to_percent([])")
+      - name: много игроков
+        code: |
+          class N(int):
+              ops = 0
+              def __gt__(self, other):
+                  N.ops += 1
+                  return int.__gt__(self, other)
+              def __lt__(self, other):
+                  N.ops += 1
+                  return int.__lt__(self, other)
+          got = to_percent([N(i) for i in range(1, 301)])
+          expect_eq(got[-1], 100, "лучший результат")
+          assert N.ops < 2000, f"сравнений: {N.ops}, а игроков всего 300"
+
+quiz:
+  - q: "Данных стало вдвое больше, а работы вчетверо. Какая это сложность?"
+    options: ["O(n)", "O(log n)", "O(n²)", "O(1)"]
+    answer: 2
+    explain: "Два в квадрате это четыре."
+  - q: "Что из этого выполняется за O(1)?"
+    options: ["x in множество", "x in список", "список.pop(0)", "max(список)"]
+    answer: 0
+    explain: "Множество находит место по хешу, остальные обходят весь список."
+  - q: "Два цикла по n элементов идут один за другим. Сложность?"
+    options: ["O(n²)", "O(n)", "O(2ⁿ)", "O(log n)"]
+    answer: 1
+    explain: "n + n это 2n, рост всё равно пропорционален n."
+  - q: "Функция работает 0,01 с на реальном объёме данных, который не вырастет. ИИ предлагает сложную быструю версию. Что делать?"
+    options: ["Взять сложную, быстрее всегда лучше", "Переписать на другом языке", "Добавить кеш на всякий случай", "Оставить простую"]
+    answer: 3
+    explain: "Скорости хватает, а простой код легче чинить."
+  - q: "Как ускорить поиск пользователя по id внутри цикла по заказам?"
+    options: ["Отсортировать заказы", "Один раз построить словарь id: пользователь", "Вынести поиск в функцию", "Использовать while"]
+    answer: 1
+    explain: "Вынос в функцию не уменьшает число шагов, словарь уменьшает."

@@ -1,0 +1,54 @@
+title: Пропавшая вечерняя встреча
+difficulty: 3
+after: 09-algorithms
+task: |
+  Напиши `busy_hours(meetings)`: объединить пересекающиеся и соприкасающиеся встречи в общие промежутки. Встречи `(начало, конец)` приходят в любом порядке. Ответ это список кортежей по возрастанию начала, для пустого списка пустой.
+code: |
+  def busy_hours(meetings):
+      if not meetings:
+          return []
+      result = []
+      start, end = meetings[0]
+      for next_start, next_end in meetings[1:]:
+          if next_start <= end:
+              end = max(end, next_end)
+          else:
+              result.append((start, end))
+              start, end = next_start, next_end
+      return result
+bugs:
+  - lines: [5, 6]
+    category: logic
+    also: [edge-case]
+    explanation: |
+      Код сравнивает только соседние встречи, а это верно лишь для списка, отсортированного по началу. По заданию порядок любой, значит сначала нужно `meetings = sorted(meetings)`.
+  - lines: [12, 10]
+    category: edge-case
+    also: [logic, accumulator]
+    explanation: |
+      Промежуток попадает в ответ, только когда начался следующий. Последний так и остаётся в `start, end` и теряется. После цикла нужно `result.append((start, end))`. Это типичная ошибка любого кода, который собирает группы на ходу.
+fixed: |
+  def busy_hours(meetings):
+      if not meetings:
+          return []
+      meetings = sorted(meetings)
+      result = []
+      start, end = meetings[0]
+      for next_start, next_end in meetings[1:]:
+          if next_start <= end:
+              end = max(end, next_end)
+          else:
+              result.append((start, end))
+              start, end = next_start, next_end
+      result.append((start, end))
+      return result
+tests:
+  - name: по порядку
+    code: |
+      expect_eq(busy_hours([(9, 10), (10, 12), (18, 19)]), [(9, 12), (18, 19)], "busy_hours")
+  - name: вразнобой
+    code: |
+      expect_eq(busy_hours([(14, 15), (9, 11), (10, 12)]), [(9, 12), (14, 15)], "встречи не по порядку")
+  - name: пусто
+    code: |
+      expect_eq(busy_hours([]), [], "нет встреч")

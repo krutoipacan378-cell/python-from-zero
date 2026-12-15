@@ -1,0 +1,231 @@
+title: Алгоритмы и структуры данных
+minutes: 75
+pass: 70
+theory:
+  - q: "Какая сложность у этого кода, если `a` и `b` это списки длины n?"
+    code: |
+      common = [x for x in a if x in b]
+    options: ["`O(n)`", "`O(n²)`", "`O(log n)`", "`O(1)`"]
+    answer: 1
+    explain: "`in` по списку сам обходит весь `b`, и так для каждого элемента `a`."
+  - q: "Что напечатает код?"
+    code: |
+      from collections import deque
+      d = deque([1, 2, 3])
+      d.append(d.popleft())
+      print(list(d))
+    options: ["`[2, 3, 1]`", "`[3, 1, 2]`", "`[1, 2, 3]`", "`[2, 3]`"]
+    answer: 0
+    explain: "Первый элемент ушёл слева и встал справа."
+  - q: "Двоичный поиск запустили на неотсортированном списке. Что произойдёт?"
+    options: ["`ValueError`", "Список отсортируется сам", "Может молча ответить «не найдено»", "Вечный цикл"]
+    answer: 2
+    explain: "Проверки нет, алгоритм просто отбросит не ту половину."
+  - q: "Что гарантирует куча `h` из `heapq`?"
+    options: ["`h` отсортирован по возрастанию", "`h` отсортирован по убыванию", "В `h` нет повторов", "`h[0]` это минимум"]
+    answer: 3
+    explain: "Остальные элементы достают по порядку через `heappop`."
+  - q: "Что вернёт `bisect_right([10, 20, 20, 30], 20)`?"
+    options: ["`1`", "`3`", "`2`", "`4`"]
+    answer: 1
+    explain: "Место после всех равных элементов."
+  - q: "Нужно найти наименьшее число пересадок между станциями. Что взять?"
+    options: ["BFS с `deque`", "DFS со стеком", "Сортировку станций", "Рекурсию без памяти"]
+    answer: 0
+    explain: "Обход в ширину находит кратчайший путь по числу шагов."
+  - q: "Код объединяет встречи. Почему важен `max(конец, новый_конец)`?"
+    options: ["Для скорости", "Чтобы не было `TypeError`", "Вторая встреча может закончиться раньше первой", "Чтобы отсортировать ответ"]
+    answer: 2
+    explain: "Вложенная встреча иначе обрежет длинную."
+  - q: "Рекурсивный обход папок упал с `RecursionError` на данных пользователя. Круга в данных нет. Что надёжнее?"
+    options: ["Поймать ошибку и вернуть 0", "Цикл со своим стеком", "Добавить `print`", "Удалить базовый случай"]
+    answer: 1
+    explain: "Список в роли стека не ограничен глубиной вызовов."
+code:
+  - id: dedupe-last
+    title: Последняя запись побеждает
+    difficulty: 2
+    prompt: |
+      Из журнала пришёл список записей `{"id": ..., "value": ...}`. Одинаковые id повторяются. Напиши `latest(records)`: по одной записи на каждый id, берётся **последняя**, порядок по **первому** появлению id. Вложенных циклов и поиска по списку быть не должно.
+    starter: |
+      def latest(records):
+          pass
+    solution: |
+      def latest(records):
+          by_id = {}
+          for record in records:
+              by_id[record["id"]] = record
+          return list(by_id.values())
+    hints: ["Словарь id: запись решает задачу за один проход.", "Что происходит с местом ключа, когда значение перезаписывают?", "by_id[record[\"id\"]] = record, затем list(by_id.values())."]
+    tests:
+      - name: повторы
+        code: |
+          data = [{"id": 1, "value": "a"}, {"id": 2, "value": "b"}, {"id": 1, "value": "c"}]
+          expect_eq(latest(data), [{"id": 1, "value": "c"}, {"id": 2, "value": "b"}], "latest")
+          expect_eq(latest([]), [], "пустой журнал")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __eq__(self, other):
+                  N.ops += 1
+                  return int.__eq__(self, other)
+              __hash__ = int.__hash__
+          expect_eq(len(latest([{"id": N(i % 250), "value": i} for i in range(500)])), 250, "число записей")
+          assert N.ops < 5000, f"сравнений id: {N.ops}, а записей всего 500"
+    wrong:
+      - |
+        def latest(records):
+            by_id = {}
+            for record in records:
+                by_id.setdefault(record["id"], record)
+            return list(by_id.values())
+      - |
+        def latest(records):
+            by_id = {}
+            for record in records:
+                by_id.pop(record["id"], None)
+                by_id[record["id"]] = record
+            return list(by_id.values())
+  - id: maze-steps
+    title: Выход из лабиринта
+    difficulty: 4
+    prompt: |
+      Лабиринт это список строк: `#` стена, `.` проход, `S` старт, `E` выход. Ходить можно вверх, вниз, влево и вправо. Напиши `steps(maze)`: наименьшее число шагов от `S` до `E` или `-1`, если дойти нельзя. За край карты выходить нельзя.
+    starter: |
+      from collections import deque
+
+
+      def steps(maze):
+          pass
+    solution: |
+      from collections import deque
+
+
+      def steps(maze):
+          for r, row in enumerate(maze):
+              if "S" in row:
+                  start = (r, row.index("S"))
+          dist = {start: 0}
+          queue = deque([start])
+          while queue:
+              r, c = queue.popleft()
+              if maze[r][c] == "E":
+                  return dist[r, c]
+              for cell in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+                  y, x = cell
+                  if not (0 <= y < len(maze) and 0 <= x < len(maze[0])):
+                      continue
+                  if maze[y][x] != "#" and cell not in dist:
+                      dist[cell] = dist[r, c] + 1
+                      queue.append(cell)
+          return -1
+    hints: ["Найди S, дальше обычный BFS по клеткам.", "Словарь расстояний с ключами (r, c) заодно помнит увиденные клетки.", "У соседа проверь обе границы: 0 <= y < высота и 0 <= x < ширина."]
+    tests:
+      - name: обход стены
+        code: |
+          expect_eq(steps(["S#.", ".#.", "..E"]), 4, "обход стены")
+      - name: два пути
+        code: |
+          expect_eq(steps(["S...", ".##.", "...E"]), 5, "открытое поле")
+          expect_eq(steps([".....", "S...E", "....."]), 4, "прямая")
+          expect_eq(steps(["S..", ".#.", "E.."]), 2, "короткий и длинный обход")
+      - name: нет выхода
+        code: |
+          expect_eq(steps(["S#E"]), -1, "стена")
+          expect_eq(steps(["S.#.E"]), -1, "через край нельзя")
+    wrong:
+      - |
+        def steps(maze):
+            for r, row in enumerate(maze):
+                if "S" in row:
+                    start = (r, row.index("S"))
+            stack = [(start, 0)]
+            seen = {start}
+            while stack:
+                (r, c), n = stack.pop()
+                if maze[r][c] == "E":
+                    return n
+                for y, x in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+                    if 0 <= y < len(maze) and 0 <= x < len(maze[0]) and maze[y][x] != "#" and (y, x) not in seen:
+                        seen.add((y, x))
+                        stack.append(((y, x), n + 1))
+            return -1
+      - |
+        from collections import deque
+
+
+        def steps(maze):
+            for r, row in enumerate(maze):
+                if "S" in row:
+                    start = (r, row.index("S"))
+            dist = {start: 0}
+            queue = deque([start])
+            while queue:
+                r, c = queue.popleft()
+                if maze[r][c] == "E":
+                    return dist[r, c]
+                for y, x in ((r - 1, c), (r + 1, c), (r, c - 1), (r, c + 1)):
+                    if y < len(maze) and x < len(maze[0]) and maze[y][x] != "#" and (y, x) not in dist:
+                        dist[y, x] = dist[r, c] + 1
+                        queue.append((y, x))
+            return -1
+  - id: rooms-needed
+    title: Сколько нужно комнат
+    difficulty: 4
+    prompt: |
+      Встречи `(начало, конец)` приходят в любом порядке. Напиши `rooms(meetings)`: сколько переговорных нужно, чтобы все встречи прошли. Встреча, которая кончилась в 10, освобождает комнату для той, что начинается в 10.
+    starter: |
+      import heapq
+
+
+      def rooms(meetings):
+          pass
+    solution: |
+      import heapq
+
+
+      def rooms(meetings):
+          ends = []
+          for start, end in sorted(meetings):
+              if ends and ends[0] <= start:
+                  heapq.heapreplace(ends, end)
+              else:
+                  heapq.heappush(ends, end)
+          return len(ends)
+    hints: ["Иди по встречам в порядке начала и храни, когда освободится каждая занятая комната.", "Нужна комната, которая освободится раньше всех: это минимум, то есть куча.", "Если ends[0] <= start, комнату можно занять снова: heappop, потом heappush. Иначе нужна новая."]
+    tests:
+      - name: пересечения
+        code: |
+          expect_eq(rooms([(9, 12), (10, 11), (11, 13)]), 2, "три встречи")
+          expect_eq(rooms([(9, 18), (9, 18), (9, 18)]), 3, "всё одновременно")
+      - name: встык
+        code: |
+          expect_eq(rooms([(10, 11), (9, 10), (11, 12)]), 1, "одна за другой")
+          expect_eq(rooms([]), 0, "нет встреч")
+      - name: длинная встреча
+        code: |
+          expect_eq(rooms([(9, 18), (9, 10), (10, 11), (11, 12)]), 2, "длинная и три короткие")
+    wrong:
+      - |
+        def rooms(meetings):
+            count = best = 0
+            last = None
+            for start, end in sorted(meetings):
+                count = count + 1 if last is not None and start < last else 1
+                last = end
+                best = max(best, count)
+            return best
+      - |
+        import heapq
+
+
+        def rooms(meetings):
+            ends = []
+            for start, end in sorted(meetings):
+                if ends and ends[0] < start:
+                    heapq.heapreplace(ends, end)
+                else:
+                    heapq.heappush(ends, end)
+            return len(ends)
+bughunt: [bh-first-bad-version, bh-rate-limit]

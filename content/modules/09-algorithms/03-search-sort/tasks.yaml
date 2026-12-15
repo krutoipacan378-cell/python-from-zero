@@ -1,0 +1,500 @@
+title: Поиск и сортировка
+minutes: 210
+summary: "Двоичный поиск и его ошибки, bisect, поиск первой сломанной версии, слияние, устойчивая сортировка."
+topics: [binary-search, bisect, sorting]
+
+tasks:
+  - id: binary-search
+    kind: code
+    title: Двоичный поиск
+    difficulty: 3
+    topics: [binary-search]
+    prompt: |
+      Напиши `search(items, target)` для отсортированного списка: индекс элемента или `-1`. Пользуйся делением пополам, без `bisect`, `in` и `index`. Скрытый тест считает, сколько раз ты обратился к списку: для 1000 элементов хватает 20.
+
+      Читай `items[mid]` один раз за шаг и сохраняй в переменную.
+    starter: |
+      def search(items, target):
+          pass
+    solution: |
+      def search(items, target):
+          lo, hi = 0, len(items) - 1
+          while lo <= hi:
+              mid = (lo + hi) // 2
+              value = items[mid]
+              if value == target:
+                  return mid
+              if value < target:
+                  lo = mid + 1
+              else:
+                  hi = mid - 1
+          return -1
+    hints:
+      - "Храни границы lo и hi, обе включительно."
+      - "Пока lo <= hi: середина, сравнение, отбросить половину вместе с mid."
+      - "value < target: lo = mid + 1, иначе hi = mid - 1."
+    tests:
+      - name: края
+        code: |
+          data = [2, 5, 8, 12, 16]
+          expect_eq([search(data, x) for x in data], [0, 1, 2, 3, 4], "индекс каждого элемента")
+      - name: нет элемента
+        code: |
+          expect_eq([search([2, 5, 8], x) for x in (1, 6, 9)], [-1, -1, -1], "отсутствующие")
+          expect_eq(search([], 1), -1, "пустой список")
+          expect_eq(search([3], 3), 0, "один элемент")
+      - name: число обращений
+        code: |
+          class L(list):
+              reads = 0
+              def __getitem__(self, i):
+                  L.reads += 1
+                  return list.__getitem__(self, i)
+              def __iter__(self):
+                  for i in range(len(self)):
+                      yield self[i]
+          expect_eq(search(L(range(1000)), 999), 999, "search")
+          assert L.reads <= 20, f"обращений к списку: {L.reads}, а должно хватить 20"
+    wrong:
+      - |
+        def search(items, target):
+            for i, x in enumerate(items):
+                if x == target:
+                    return i
+            return -1
+      - |
+        def search(items, target):
+            lo, hi = 0, len(items) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                value = items[mid]
+                if value == target:
+                    return mid
+                if value < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+
+  - id: grade-table
+    kind: code
+    title: Оценка по таблице
+    difficulty: 2
+    topics: [bisect]
+    prompt: |
+      Напиши `grade(score)`: меньше 50 это `"2"`, от 50 это `"3"`, от 70 это `"4"`, от 90 это `"5"`. Вместо цепочки `if` используй таблицу границ и `bisect`.
+    starter: |
+      from bisect import bisect_left, bisect_right
+
+      LIMITS = [50, 70, 90]
+      GRADES = "2345"
+
+
+      def grade(score):
+          pass
+    solution: |
+      from bisect import bisect_left, bisect_right
+
+      LIMITS = [50, 70, 90]
+      GRADES = "2345"
+
+
+      def grade(score):
+          return GRADES[bisect_right(LIMITS, score)]
+    hints:
+      - "bisect вернёт число от 0 до 3, это готовый индекс в GRADES."
+      - "Ровно 50 баллов это уже «3». Какая из двух функций пропустит равный элемент?"
+      - "GRADES[bisect_right(LIMITS, score)]"
+    tests:
+      - name: середины
+        code: |
+          expect_eq([grade(s) for s in (10, 60, 80, 100)], ["2", "3", "4", "5"], "оценки")
+      - name: границы
+        code: |
+          expect_eq([grade(s) for s in (0, 49, 50, 69, 70, 89, 90)], ["2", "2", "3", "3", "4", "4", "5"], "оценки на границах")
+    wrong:
+      - |
+        from bisect import bisect_left
+
+
+        def grade(score):
+            return "2345"[bisect_left([50, 70, 90], score)]
+
+  - id: count-between
+    kind: code
+    title: Сколько событий за период
+    difficulty: 3
+    topics: [bisect]
+    prompt: |
+      `times` это отсортированный список моментов времени. Напиши `count_between(times, start, end)`: сколько событий попало в промежуток, **включая обе границы**. Список может быть огромным, обходить его целиком нельзя.
+    starter: |
+      from bisect import bisect_left, bisect_right
+
+
+      def count_between(times, start, end):
+          return len([t for t in times if start <= t <= end])
+    solution: |
+      from bisect import bisect_left, bisect_right
+
+
+      def count_between(times, start, end):
+          if start > end:
+              return 0
+          return bisect_right(times, end) - bisect_left(times, start)
+    hints:
+      - "Число событий это разность двух позиций."
+      - "Слева нужно место перед равными, справа после равных."
+      - "bisect_right(times, end) - bisect_left(times, start)"
+    tests:
+      - name: границы включены
+        code: |
+          t = [1, 3, 3, 5, 8, 8, 9]
+          expect_eq(count_between(t, 3, 8), 5, "с 3 по 8")
+          expect_eq(count_between(t, 4, 7), 1, "с 4 по 7")
+          expect_eq(count_between(t, 10, 20), 0, "с 10 по 20")
+      - name: перевёрнутый промежуток
+        hidden: true
+        code: |
+          expect_eq(count_between([1, 2, 3], 3, 1), 0, "начало позже конца")
+      - name: без полного обхода
+        code: |
+          class N(int):
+              ops = 0
+              def __lt__(self, other):
+                  N.ops += 1
+                  return int.__lt__(self, other)
+              def __le__(self, other):
+                  N.ops += 1
+                  return int.__le__(self, other)
+              def __gt__(self, other):
+                  N.ops += 1
+                  return int.__gt__(self, other)
+              def __ge__(self, other):
+                  N.ops += 1
+                  return int.__ge__(self, other)
+          expect_eq(count_between([N(i) for i in range(2000)], N(100), N(199)), 100, "count_between")
+          assert N.ops < 100, f"сравнений: {N.ops}, похоже на полный обход"
+    wrong:
+      - |
+        from bisect import bisect_left, bisect_right
+
+
+        def count_between(times, start, end):
+            return max(0, bisect_left(times, end) - bisect_left(times, start))
+      - |
+        from bisect import bisect_left, bisect_right
+
+
+        def count_between(times, start, end):
+            return bisect_right(times, end) - bisect_left(times, start)
+
+  - id: first-broken
+    kind: code
+    title: Свой git bisect
+    difficulty: 3
+    topics: [binary-search]
+    prompt: |
+      Версии пронумерованы от 1 до `n`. Начиная с какой-то все сломаны, последняя точно сломана. Напиши `first_broken(n, is_broken)`: номер первой сломанной. Каждая проверка `is_broken(v)` это сборка на пять минут, поэтому для 1000 версий можно сделать не больше 10 проверок.
+    starter: |
+      def first_broken(n, is_broken):
+          for v in range(1, n + 1):
+              if is_broken(v):
+                  return v
+    solution: |
+      def first_broken(n, is_broken):
+          lo, hi = 1, n
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if is_broken(mid):
+                  hi = mid
+              else:
+                  lo = mid + 1
+          return lo
+    hints:
+      - "Ответ всегда между lo и hi. Когда они совпали, он найден."
+      - "Сломанная mid может быть первой, выбрасывать её нельзя: hi = mid."
+      - "Рабочая mid точно не ответ: lo = mid + 1."
+    tests:
+      - name: разные ответы
+        code: |
+          for answer in (1, 2, 7, 9, 10):
+              expect_eq(first_broken(10, lambda v: v >= answer), answer, f"сломано с версии {answer}")
+      - name: число проверок
+        code: |
+          calls = []
+          def is_broken(v):
+              calls.append(v)
+              return v >= 777
+          expect_eq(first_broken(1000, is_broken), 777, "first_broken(1000, ...)")
+          assert len(calls) <= 10, f"проверок: {len(calls)}, а можно не больше 10"
+      - name: одна версия
+        hidden: true
+        code: |
+          expect_eq(first_broken(1, lambda v: True), 1, "одна версия")
+    wrong:
+      - |
+        def first_broken(n, is_broken):
+            lo, hi = 1, n
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if is_broken(mid):
+                    hi = mid - 1
+                else:
+                    lo = mid + 1
+            return lo
+
+  - id: merge-feeds
+    kind: code
+    title: Слить две ленты
+    difficulty: 3
+    topics: [merge, two-pointers]
+    prompt: |
+      Есть две ленты постов, каждая уже отсортирована по времени. Пост это кортеж `(время, текст)`. Напиши `merge_feeds(a, b)`: одна лента по времени. При равном времени сначала посты из `a`. Не сортируй заново, пройди обе ленты один раз и не меняй аргументы.
+    starter: |
+      def merge_feeds(a, b):
+          pass
+    solution: |
+      def merge_feeds(a, b):
+          result = []
+          i = j = 0
+          while i < len(a) and j < len(b):
+              if a[i][0] <= b[j][0]:
+                  result.append(a[i])
+                  i += 1
+              else:
+                  result.append(b[j])
+                  j += 1
+          return result + a[i:] + b[j:]
+    hints:
+      - "Два индекса, по одному на ленту. Сдвигается тот, чей пост взяли."
+      - "Сравнивай время, а не кортеж целиком: при равенстве важен порядок лент."
+      - "После цикла добавь остатки: a[i:] и b[j:]."
+    tests:
+      - name: вперемешку
+        code: |
+          a = [(1, "a1"), (4, "a2")]
+          b = [(2, "b1"), (3, "b2"), (9, "b3")]
+          expect_eq(merge_feeds(a, b), [(1, "a1"), (2, "b1"), (3, "b2"), (4, "a2"), (9, "b3")], "merge_feeds")
+          expect_eq(len(a) + len(b), 5, "аргументы не изменились")
+      - name: равное время
+        code: |
+          expect_eq(merge_feeds([(1, "я")], [(1, "а")]), [(1, "я"), (1, "а")], "сначала лента a")
+      - name: пустая лента
+        code: |
+          expect_eq(merge_feeds([], [(1, "x")]), [(1, "x")], "a пустая")
+          expect_eq(merge_feeds([(1, "x")], []), [(1, "x")], "b пустая")
+    wrong:
+      - |
+        def merge_feeds(a, b):
+            return sorted(a + b)
+      - |
+        def merge_feeds(a, b):
+            result = []
+            i = j = 0
+            while i < len(a) and j < len(b):
+                if a[i][0] <= b[j][0]:
+                    result.append(a[i])
+                    i += 1
+                else:
+                    result.append(b[j])
+                    j += 1
+            return result
+
+  - id: predict-bisect
+    kind: predict
+    title: Слева или справа
+    difficulty: 2
+    topics: [bisect]
+    code: |
+      from bisect import bisect_left, bisect_right
+
+      a = [10, 20, 20, 30]
+      print(bisect_left(a, 20), bisect_right(a, 20))
+      print(bisect_left(a, 25), bisect_right(a, 25))
+      print(bisect_left(a, 5), bisect_right(a, 99))
+    output: |
+      1 3
+      3 3
+      0 4
+    explanation: |
+      Функции расходятся, только если элемент есть в списке. 25 нет, место для него одно. Для числа больше всех ответ 4, это `len(a)`, такого индекса в списке нет. Поэтому `a[bisect_left(a, x)]` может дать `IndexError`.
+
+  - id: predict-stable
+    kind: predict
+    title: Кто выше при равенстве
+    difficulty: 2
+    topics: [sorting]
+    code: |
+      teams = [("Киты", 5), ("Совы", 7), ("Ежи", 5), ("Лисы", 7)]
+      teams.sort(key=lambda t: t[1], reverse=True)
+      print([name for name, _ in teams])
+      teams.sort(key=lambda t: len(t[0]))
+      print([name for name, _ in teams])
+    output: |
+      ['Совы', 'Лисы', 'Киты', 'Ежи']
+      ['Ежи', 'Совы', 'Лисы', 'Киты']
+    explanation: |
+      При равных очках порядок остаётся как в исходном списке, и `reverse=True` этого не меняет: «Совы» перед «Лисами». Вторая сортировка подняла трёхбуквенных «Ежей», остальные с длиной 4 сохранили порядок после первой.
+
+  - id: bug-binary-last
+    kind: findbug
+    inline: true
+    title: Последний товар не находится
+    difficulty: 2
+    topics: [binary-search, off-by-one]
+    prompt: |
+      ИИ ускорил поиск артикула. Проверили: `find([10, 20, 30], 20)` даёт 1. Но `find([10, 20, 30], 30)` возвращает -1, хотя товар есть. И `find([7], 7)` тоже -1. Найди строку.
+    code: |
+      def find(codes, target):
+          lo, hi = 0, len(codes) - 1
+          while lo < hi:
+              mid = (lo + hi) // 2
+              if codes[mid] == target:
+                  return mid
+              if codes[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid - 1
+          return -1
+    bugLines: [3]
+    explanation: |
+      Когда остался один кандидат, `lo == hi`. Условие `lo < hi` останавливает цикл, не проверив его. Раз `hi` указывает на настоящий элемент, нужно `lo <= hi`. Первый же тест на список из одного элемента это показывает.
+    solution: |
+      def find(codes, target):
+          lo, hi = 0, len(codes) - 1
+          while lo <= hi:
+              mid = (lo + hi) // 2
+              if codes[mid] == target:
+                  return mid
+              if codes[mid] < target:
+                  lo = mid + 1
+              else:
+                  hi = mid - 1
+          return -1
+    hints:
+      - "Пройди по шагам find([7], 7). Выполнится ли цикл?"
+      - "Чему равны lo и hi, когда остался один элемент?"
+      - "while lo <= hi:"
+    tests:
+      - name: середина
+        code: |
+          expect_eq(find([10, 20, 30], 20), 1, "find 20")
+      - name: края
+        code: |
+          expect_eq([find([10, 20, 30], x) for x in (10, 30)], [0, 2], "первый и последний")
+          expect_eq(find([7], 7), 0, "один элемент")
+      - name: нет
+        code: |
+          expect_eq([find([10, 20], x) for x in (5, 15, 99)], [-1, -1, -1], "отсутствующие")
+
+  - id: bug-unsorted-bisect
+    kind: findbug
+    title: Пользователь то есть, то нет
+    difficulty: 3
+    topics: [bisect]
+    prompt: |
+      Класс хранит занятые логины. После `add("борис")`, `add("аня")` проверка `taken("борис")` отвечает `False`, и логин регистрируют второй раз. Найди строку, которая ломает условие двоичного поиска.
+    code: |
+      from bisect import bisect_left
+
+
+      class Logins:
+          def __init__(self):
+              self.names = []
+
+          def add(self, name):
+              self.names.append(name)
+
+          def taken(self, name):
+              i = bisect_left(self.names, name)
+              return i < len(self.names) and self.names[i] == name
+    bugLines: [9]
+    explanation: |
+      `taken` написан верно, но требует отсортированного списка, а `append` кладёт имя в конец. Нужен `insort(self.names, name)`. Если порядок больше нигде не нужен, проще и быстрее `set`: `add` и `in` без всякого двоичного поиска.
+    solution: |
+      from bisect import bisect_left, insort
+
+
+      class Logins:
+          def __init__(self):
+              self.names = []
+
+          def add(self, name):
+              insort(self.names, name)
+
+          def taken(self, name):
+              i = bisect_left(self.names, name)
+              return i < len(self.names) and self.names[i] == name
+    hints:
+      - "Какое условие нужно для bisect_left?"
+      - "Кто нарушает порядок списка?"
+      - "insort вместо append или вообще set."
+    tests:
+      - name: по алфавиту
+        code: |
+          s = Logins()
+          s.add("аня")
+          s.add("борис")
+          expect_eq((s.taken("аня"), s.taken("вера")), (True, False), "taken")
+      - name: вразнобой
+        code: |
+          s = Logins()
+          for n in ("борис", "аня", "яна", "вера"):
+              s.add(n)
+          expect_eq([s.taken(n) for n in ("аня", "борис", "вера", "яна")], [True] * 4, "все логины заняты")
+
+  - id: bug-reverse-both
+    kind: findbug
+    title: Алфавит задом наперёд
+    difficulty: 2
+    topics: [sorting, key]
+    prompt: |
+      Рейтинг: по убыванию очков, при равных очках по алфавиту. Получается `Яна 90, Аня 90, Борис 50`, а должно быть `Аня 90, Яна 90, Борис 50`. Найди строку.
+    code: |
+      def rating(players):
+          return sorted(
+              players,
+              key=lambda p: (p["score"], p["name"]),
+              reverse=True,
+          )
+    bugLines: [5]
+    alsoOk: [4]
+    explanation: |
+      `reverse=True` переворачивает порядок целиком, и очки, и имена. Чтобы направление было разным, меняют знак числа: `key=lambda p: (-p["score"], p["name"])` без `reverse`.
+    solution: |
+      def rating(players):
+          return sorted(
+              players,
+              key=lambda p: (-p["score"], p["name"]),
+          )
+    hints:
+      - "На какие части ключа действует reverse?"
+      - "Как перевернуть только число?"
+      - "(-p[\"score\"], p[\"name\"]) и убрать reverse."
+    tests:
+      - name: рейтинг
+        code: |
+          data = [{"name": "Борис", "score": 50}, {"name": "Яна", "score": 90}, {"name": "Аня", "score": 90}]
+          expect_eq([p["name"] for p in rating(data)], ["Аня", "Яна", "Борис"], "rating")
+
+quiz:
+  - q: "Какое условие обязательно для двоичного поиска?"
+    options: ["Данные отсортированы", "Нет повторов", "Чётное число элементов", "Только числа"]
+    answer: 0
+    explain: "Иначе нельзя понять, какую половину отбросить."
+  - q: "Сколько примерно шагов нужно двоичному поиску на миллионе элементов?"
+    options: ["1000", "500 000", "20", "2"]
+    answer: 2
+    explain: "Миллион делится пополам около двадцати раз."
+  - q: "Ищем первую сломанную версию. mid сломана. Что дальше?"
+    options: ["hi = mid - 1", "hi = mid", "lo = mid", "return mid"]
+    answer: 1
+    explain: "mid сама может быть первой сломанной, терять её нельзя."
+  - q: "Что значит «сортировка устойчивая»?"
+    options: ["Не падает на None", "Всегда O(n)", "Не меняет исходный список", "Равные элементы сохраняют порядок"]
+    answer: 3
+    explain: "Поэтому можно сортировать по нескольким признакам по очереди."
+  - q: "Нужно много раз проверять, есть ли логин в базе. Что лучше?"
+    options: ["Отсортировать список и написать двоичный поиск", "Список и in", "Множество и in", "Сортировать перед каждой проверкой"]
+    answer: 2
+    explain: "Множество проще и отвечает за O(1)."

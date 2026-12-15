@@ -1,0 +1,527 @@
+title: Графы и обход
+minutes: 250
+summary: "Граф как словарь, BFS и кратчайший путь, DFS, сетки, рекурсия против своего стека, порядок зависимостей."
+topics: [graph, bfs, dfs, grid]
+
+tasks:
+  - id: reachable
+    kind: code
+    title: Куда можно дойти
+    difficulty: 2
+    topics: [graph, bfs]
+    prompt: |
+      `links` это словарь «страница: на какие страницы она ссылается». Напиши `reachable(links, start)`: **множество** страниц, на которые можно попасть от `start`, включая её саму. Страницы могут ссылаться друг на друга по кругу. Если страницы нет среди ключей, ссылок с неё нет.
+    starter: |
+      def reachable(links, start):
+          pass
+    solution: |
+      def reachable(links, start):
+          seen = {start}
+          todo = [start]
+          while todo:
+              page = todo.pop()
+              for other in links.get(page, []):
+                  if other not in seen:
+                      seen.add(other)
+                      todo.append(other)
+          return seen
+    hints:
+      - "Порядок не важен, подойдёт и стек, и очередь."
+      - "Помни увиденные страницы, иначе круг не закончится."
+      - "links.get(page, []) спасёт от страниц без записи."
+    tests:
+      - name: цепочка и тупик
+        code: |
+          links = {"a": ["b", "c"], "b": ["d"], "x": ["a"]}
+          expect_eq(reachable(links, "a"), {"a", "b", "c", "d"}, "от a")
+          expect_eq(reachable(links, "d"), {"d"}, "от d")
+      - name: круг
+        code: |
+          expect_eq(reachable({"a": ["b"], "b": ["a", "b"]}, "a"), {"a", "b"}, "круг")
+    wrong:
+      - |
+        def reachable(links, start):
+            return {start, *links.get(start, [])}
+
+  - id: shortest-path
+    kind: code
+    title: Кратчайший путь
+    difficulty: 4
+    topics: [bfs]
+    prompt: |
+      Напиши `path(graph, start, goal)`: список вершин кратчайшего пути от `start` до `goal`, включая обе. Если пути нет, верни `None`. Путь из вершины в неё саму это `[start]`.
+    starter: |
+      from collections import deque
+
+
+      def path(graph, start, goal):
+          pass
+    solution: |
+      from collections import deque
+
+
+      def path(graph, start, goal):
+          came_from = {start: None}
+          queue = deque([start])
+          while queue:
+              node = queue.popleft()
+              if node == goal:
+                  result = []
+                  while node is not None:
+                      result.append(node)
+                      node = came_from[node]
+                  return result[::-1]
+              for other in graph.get(node, []):
+                  if other not in came_from:
+                      came_from[other] = node
+                      queue.append(other)
+          return None
+    hints:
+      - "Обычный BFS, но в словаре увиденных храни, откуда пришёл."
+      - "came_from[other] = node, для старта None."
+      - "Дошёл до цели, иди назад по came_from и переверни список."
+    tests:
+      - name: короткий и длинный путь
+        code: |
+          g = {"дом": ["парк", "метро"], "парк": ["лес"], "лес": ["офис"], "метро": ["офис"], "офис": []}
+          expect_eq(path(g, "дом", "офис"), ["дом", "метро", "офис"], "дом, офис")
+      - name: нет пути
+        code: |
+          expect_eq(path({"a": ["b"], "b": ["a"]}, "a", "z"), None, "нет пути")
+          expect_eq(path({"a": []}, "a", "a"), ["a"], "старт и есть цель")
+      - name: длинная дорога
+        hidden: true
+        code: |
+          g = {i: [i + 1] for i in range(1000)}
+          expect_eq(len(path(g, 0, 1000)), 1001, "длина пути")
+    wrong:
+      - |
+        def path(graph, start, goal, seen=()):
+            if start == goal:
+                return [start]
+            for other in graph.get(start, []):
+                if other not in seen:
+                    rest = path(graph, other, goal, (*seen, start))
+                    if rest:
+                        return [start] + rest
+            return None
+
+  - id: islands
+    kind: code
+    title: Острова на карте
+    difficulty: 4
+    topics: [grid, dfs]
+    prompt: |
+      Карта это список строк: `#` земля, `.` вода. Клетки земли, соседние по вертикали или горизонтали, это один остров (по диагонали не считается). Напиши `islands(grid)`: список **размеров** островов по убыванию. Карта может быть пустой.
+    starter: |
+      def islands(grid):
+          pass
+    solution: |
+      def islands(grid):
+          seen = set()
+          sizes = []
+          for r, row in enumerate(grid):
+              for c, cell in enumerate(row):
+                  if cell != "#" or (r, c) in seen:
+                      continue
+                  seen.add((r, c))
+                  stack = [(r, c)]
+                  size = 0
+                  while stack:
+                      y, x = stack.pop()
+                      size += 1
+                      for ny, nx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                          if (
+                              0 <= ny < len(grid)
+                              and 0 <= nx < len(row)
+                              and grid[ny][nx] == "#"
+                              and (ny, nx) not in seen
+                          ):
+                              seen.add((ny, nx))
+                              stack.append((ny, nx))
+                  sizes.append(size)
+          return sorted(sizes, reverse=True)
+    hints:
+      - "Обойди все клетки. Нашёл землю, которую ещё не видел, значит это новый остров."
+      - "От этой клетки обойди весь остров стеком и посчитай клетки."
+      - "У соседа проверь границы 0 <= ny и 0 <= nx, землю и seen."
+    tests:
+      - name: три острова
+        code: |
+          expect_eq(islands(["##..", ".#..", "...#", "#..#"]), [3, 2, 1], "карта 4 на 4")
+      - name: края не соединены
+        code: |
+          expect_eq(islands(["#.#"]), [1, 1], "левый и правый край")
+          expect_eq(islands(["#", ".", "#"]), [1, 1], "верх и низ")
+      - name: диагональ и пустота
+        code: |
+          expect_eq(islands(["#.", ".#"]), [1, 1], "диагональ")
+          expect_eq(islands([]), [], "пустая карта")
+          expect_eq(islands(["..."]), [], "только вода")
+      - name: большой остров
+        hidden: true
+        code: |
+          expect_eq(islands(["#" * 40] * 40), [1600], "остров 40 на 40")
+    wrong:
+      - |
+        def islands(grid):
+            seen = set()
+
+            def size(r, c):
+                if not (0 <= r < len(grid) and 0 <= c < len(grid[0])):
+                    return 0
+                if grid[r][c] != "#" or (r, c) in seen:
+                    return 0
+                seen.add((r, c))
+                return 1 + size(r + 1, c) + size(r - 1, c) + size(r, c + 1) + size(r, c - 1)
+
+            sizes = [size(r, c) for r in range(len(grid)) for c in range(len(grid[0]))]
+            return sorted((s for s in sizes if s), reverse=True)
+
+  - id: deep-sum
+    kind: code
+    title: Сумма без рекурсии
+    difficulty: 3
+    topics: [stack, recursion]
+    prompt: |
+      В списке лежат числа и другие списки, внутри них тоже. Напиши `deep_sum(data)`: сумма всех чисел. Вложенность может быть в несколько тысяч уровней, поэтому рекурсия упадёт с `RecursionError`. Заведи свой стек. `data` менять нельзя.
+    starter: |
+      def deep_sum(data):
+          return sum(deep_sum(x) if isinstance(x, list) else x for x in data)
+    solution: |
+      def deep_sum(data):
+          total = 0
+          stack = [data]
+          while stack:
+              for x in stack.pop():
+                  if isinstance(x, list):
+                      stack.append(x)
+                  else:
+                      total += x
+          return total
+    hints:
+      - "В стеке лежат списки, которые ещё не разобраны. Сначала там один: data."
+      - "Достань список, числа прибавь, вложенные списки положи в стек."
+      - "Цикл идёт, пока стек не пуст."
+    tests:
+      - name: обычная вложенность
+        code: |
+          expect_eq(deep_sum([1, [2, [3, []], 4], 5]), 15, "deep_sum")
+          expect_eq(deep_sum([]), 0, "пустой список")
+      - name: очень глубоко
+        code: |
+          deep = [1]
+          for _ in range(3000):
+              deep = [1, deep]
+          expect_eq(deep_sum(deep), 3001, "3000 уровней")
+      - name: данные целы
+        hidden: true
+        code: |
+          data = [1, [2, 3]]
+          deep_sum(data)
+          expect_eq(data, [1, [2, 3]], "data после вызова")
+    wrong:
+      - |
+        def deep_sum(data):
+            total = 0
+            while data:
+                x = data.pop()
+                if isinstance(x, list):
+                    data.extend(x)
+                else:
+                    total += x
+            return total
+
+  - id: install-order
+    kind: code
+    title: Порядок установки
+    difficulty: 4
+    topics: [graph, topological-sort]
+    prompt: |
+      `needs` это словарь «пакет: что нужно установить до него». Напиши `install_order(needs)`: список **всех** пакетов, где каждый идёт после своих зависимостей. Зависимость может не иметь своей записи в словаре, но в списке она должна быть. Если есть круг, брось `ValueError`.
+
+      Подойдёт любой верный порядок. Напиши сам, без `graphlib`.
+    starter: |
+      def install_order(needs):
+          pass
+    solution: |
+      def install_order(needs):
+          waiting = {}
+          for package, deps in needs.items():
+              waiting[package] = set(deps)
+              for dep in deps:
+                  waiting.setdefault(dep, set())
+          waiting.update({p: set(d) for p, d in needs.items()})
+          order = []
+          while waiting:
+              ready = [p for p, deps in waiting.items() if not deps]
+              if not ready:
+                  raise ValueError("круг в зависимостях")
+              for package in ready:
+                  del waiting[package]
+                  order.append(package)
+              for deps in waiting.values():
+                  deps.difference_update(ready)
+          return order
+    hints:
+      - "Собери словарь «пакет: множество того, чего он ждёт», включая пакеты без записи."
+      - "На каждом круге бери тех, кто никого не ждёт, и вычёркивай их у остальных."
+      - "Ждущие остались, а готовых нет: raise ValueError."
+    tests:
+      - name: верный порядок
+        code: |
+          needs = {"сайт": ["сервер", "стили"], "сервер": ["база", "логи"], "база": ["логи"]}
+          order = install_order(needs)
+          expect_eq(sorted(order), ["база", "логи", "сайт", "сервер", "стили"], "все пакеты по одному разу")
+          for package, deps in needs.items():
+              for dep in deps:
+                  assert order.index(dep) < order.index(package), f"{dep} должен стоять раньше, чем {package}: {order}"
+      - name: круг
+        code: |
+          for needs in ({"a": ["b"], "b": ["a"]}, {"ok": [], "a": ["b"], "b": ["c"], "c": ["a"]}, {"a": ["a"]}):
+              try:
+                  install_order(needs)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError(f"круг не найден: {needs}")
+      - name: пусто и аргумент цел
+        hidden: true
+        code: |
+          expect_eq(install_order({}), [], "пустой словарь")
+          needs = {"a": ["b"]}
+          install_order(needs)
+          expect_eq(needs, {"a": ["b"]}, "needs после вызова")
+    wrong:
+      - |
+        def install_order(needs):
+            order = []
+            for package, deps in needs.items():
+                for dep in deps:
+                    if dep not in order:
+                        order.append(dep)
+                if package not in order:
+                    order.append(package)
+            return order
+
+  - id: predict-bfs
+    kind: predict
+    title: Порядок обхода
+    difficulty: 2
+    topics: [bfs]
+    code: |
+      from collections import deque
+
+      g = {1: [2, 3], 2: [4], 3: [4, 5], 4: [], 5: [1]}
+      dist = {1: 0}
+      queue = deque([1])
+      while queue:
+          node = queue.popleft()
+          for other in g[node]:
+              if other not in dist:
+                  dist[other] = dist[node] + 1
+                  queue.append(other)
+      print(list(dist))
+      print(dist[4], dist[5])
+    output: |
+      [1, 2, 3, 4, 5]
+      2 2
+    explanation: |
+      Обход идёт волнами: 1, затем 2 и 3, затем 4 и 5. Вершину 4 нашла двойка, тройка увидела, что она уже известна. Связь 5 → 1 ничего не ломает, потому что 1 давно в `dist`.
+
+  - id: predict-dfs-stack
+    kind: predict
+    title: Стек меняет порядок
+    difficulty: 3
+    topics: [dfs, stack]
+    code: |
+      g = {"a": ["b", "c"], "b": ["d"], "c": ["e"], "d": [], "e": []}
+      stack = ["a"]
+      order = []
+      while stack:
+          node = stack.pop()
+          order.append(node)
+          stack.extend(g[node])
+      print("".join(order))
+    output: |
+      acebd
+    explanation: |
+      В стек легли `b`, `c`, а достаётся последний, `c`. Его ветка проходится до конца (`e`), и только потом очередь доходит до `b` и `d`. Памяти об увиденных здесь нет: для дерева без кругов это допустимо, для графа с кругом цикл был бы вечным.
+
+  - id: bug-visited-late
+    kind: findbug
+    inline: true
+    title: Письмо пришло дважды
+    difficulty: 3
+    topics: [bfs, visited]
+    prompt: |
+      Приглашение рассылается по цепочке друзей, каждому один раз. Глеб дружит и с Борисом, и с Верой, и получил два письма. Найди строку, которая стоит не там.
+    code: |
+      from collections import deque
+
+
+      def invite(friends, start):
+          sent = []
+          seen = set()
+          queue = deque([start])
+          while queue:
+              person = queue.popleft()
+              seen.add(person)
+              sent.append(person)
+              for friend in friends[person]:
+                  if friend not in seen:
+                      queue.append(friend)
+          return sent
+    bugLines: [10]
+    alsoOk: [13, 14]
+    explanation: |
+      Человек помечается, только когда его достали из очереди. Пока Глеб ждёт, Вера видит его непомеченным и добавляет второй раз. Помечать надо в момент добавления: `seen.add(friend)` рядом с `queue.append(friend)`, а `start` положить в `seen` сразу. На больших графах такой баг ещё и раздувает очередь.
+    solution: |
+      from collections import deque
+
+
+      def invite(friends, start):
+          sent = []
+          seen = {start}
+          queue = deque([start])
+          while queue:
+              person = queue.popleft()
+              sent.append(person)
+              for friend in friends[person]:
+                  if friend not in seen:
+                      seen.add(friend)
+                      queue.append(friend)
+          return sent
+    hints:
+      - "Кто и когда кладёт Глеба в очередь?"
+      - "Помечен ли Глеб, пока стоит в очереди?"
+      - "Перенеси пометку к queue.append(friend)."
+    tests:
+      - name: два пути к одному
+        code: |
+          f = {"Аня": ["Борис", "Вера"], "Борис": ["Аня", "Глеб"], "Вера": ["Аня", "Глеб"], "Глеб": ["Борис", "Вера"]}
+          expect_eq(invite(f, "Аня"), ["Аня", "Борис", "Вера", "Глеб"], "кому отправлено")
+      - name: один человек
+        code: |
+          expect_eq(invite({"Аня": []}, "Аня"), ["Аня"], "без друзей")
+
+  - id: bug-grid-wrap
+    kind: findbug
+    title: Телепорт через край карты
+    difficulty: 3
+    topics: [grid, negative-index]
+    prompt: |
+      Функция считает мины вокруг клетки в «Сапёре». Для клетки в верхнем левом углу поля `["..*", "...", "*.*"]` получается 3 мины, хотя рядом с ней ни одной. Найди строку.
+    code: |
+      def mines_near(field, r, c):
+          count = 0
+          for dr in (-1, 0, 1):
+              for dc in (-1, 0, 1):
+                  if dr == 0 and dc == 0:
+                      continue
+                  y, x = r + dr, c + dc
+                  if y < len(field) and x < len(field[0]):
+                      if field[y][x] == "*":
+                          count += 1
+          return count
+    bugLines: [8]
+    explanation: |
+      Проверена только верхняя граница. При `y = -1` Python берёт последний ряд, при `x = -1` последний столбец, и мины «видны» с другого края. Нужно `0 <= y < len(field) and 0 <= x < len(field[0])`. Ошибки нет, поэтому баг заметен только по неверным числам.
+    solution: |
+      def mines_near(field, r, c):
+          count = 0
+          for dr in (-1, 0, 1):
+              for dc in (-1, 0, 1):
+                  if dr == 0 and dc == 0:
+                      continue
+                  y, x = r + dr, c + dc
+                  if 0 <= y < len(field) and 0 <= x < len(field[0]):
+                      if field[y][x] == "*":
+                          count += 1
+          return count
+    hints:
+      - "Чему равны y и x для соседа слева сверху от угла?"
+      - "Что значит field[-1]?"
+      - "Добавь нижнюю границу: 0 <= y и 0 <= x."
+    tests:
+      - name: угол
+        code: |
+          expect_eq(mines_near(["..*", "...", "*.*"], 0, 0), 0, "верхний левый угол")
+      - name: середина
+        code: |
+          expect_eq(mines_near(["..*", "...", "*.*"], 1, 1), 3, "центр")
+
+  - id: bug-path-not-shortest
+    kind: findbug
+    title: Маршрут с крюком
+    difficulty: 3
+    topics: [bfs, dfs]
+    prompt: |
+      Функция должна вернуть наименьшее число перегонов между станциями. От A до D можно доехать через E за 2 перегона, а она отвечает 3. Найди строку.
+    code: |
+      def transfers(routes, start, goal):
+          todo = [(start, 0)]
+          seen = {start}
+          while todo:
+              station, steps = todo.pop()
+              if station == goal:
+                  return steps
+              for other in routes[station]:
+                  if other not in seen:
+                      seen.add(other)
+                      todo.append((other, steps + 1))
+          return None
+    bugLines: [5]
+    alsoOk: [2]
+    explanation: |
+      `pop()` берёт последнюю добавленную станцию, это обход в глубину. Он находит какой-нибудь путь, а не кратчайший. Нужна очередь: `deque` и `popleft()`. Для схем без обходных путей оба варианта дают одно и то же, поэтому простой тест ошибку не покажет.
+    solution: |
+      from collections import deque
+
+
+      def transfers(routes, start, goal):
+          todo = deque([(start, 0)])
+          seen = {start}
+          while todo:
+              station, steps = todo.popleft()
+              if station == goal:
+                  return steps
+              for other in routes[station]:
+                  if other not in seen:
+                      seen.add(other)
+                      todo.append((other, steps + 1))
+          return None
+    hints:
+      - "Это BFS или DFS?"
+      - "Какой обход гарантирует кратчайший путь?"
+      - "deque и popleft()."
+    tests:
+      - name: линия
+        code: |
+          expect_eq(transfers({"A": ["B"], "B": ["C"], "C": []}, "A", "C"), 2, "прямая линия")
+      - name: есть короткий путь
+        code: |
+          r = {"A": ["E", "B"], "B": ["C"], "C": ["D"], "E": ["D"], "D": []}
+          expect_eq(transfers(r, "A", "D"), 2, "от A до D")
+
+quiz:
+  - q: "Какой обход находит кратчайший путь по числу шагов?"
+    options: ["DFS", "BFS", "Любой", "Никакой"]
+    answer: 1
+    explain: "BFS идёт волнами, поэтому первый найденный путь самый короткий."
+  - q: "Обход графа не заканчивается. Что проверить первым?"
+    options: ["Версию Python", "Размер графа", "Помнит ли код увиденные вершины", "Сортировку соседей"]
+    answer: 2
+    explain: "В графе с кругом без такой памяти обход вечный."
+  - q: "Что вернёт grid[-1] для списка из трёх строк?"
+    options: ["Последнюю строку", "IndexError", "None", "Первую строку"]
+    answer: 0
+    explain: "Поэтому в сетке обязательно проверяют нижнюю границу."
+  - q: "Когда лучше свой стек, а не рекурсия?"
+    options: ["Всегда", "Когда данные вложены на 3 уровня", "Когда нужен кратчайший путь", "Когда глубина неизвестна и может быть большой"]
+    answer: 3
+    explain: "Глубина рекурсии ограничена, длина списка нет."
+  - q: "В зависимостях a ждёт b, b ждёт a. Какой порядок установки?"
+    options: ["a, b", "b, a", "Порядка не существует", "Любой"]
+    answer: 2
+    explain: "Это круг. Код должен сообщить об ошибке, а не зависнуть."

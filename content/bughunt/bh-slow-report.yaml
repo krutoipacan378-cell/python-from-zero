@@ -1,0 +1,49 @@
+title: Отчёт, который не дождались
+difficulty: 1
+after: 09-algorithms
+task: |
+  Напиши `new_customers(today, known)`: клиенты из `today`, которых нет в `known`, без повторов, в порядке появления. В `known` бывает сто тысяч записей, отчёт должен строиться быстро.
+code: |
+  def new_customers(today, known):
+      seen = set()
+      result = []
+      for name in today:
+          if name in seen:
+              continue
+          seen.add(name)
+          if name not in list(known):
+              result.append(name)
+      return result
+bugs:
+  - lines: [8]
+    category: performance
+    also: [logic]
+    explanation: |
+      На каждом шаге строится новый список из ста тысяч клиентов, и поиск обходит его целиком. Ответ верный, но работа растёт как `O(n²)`. Нужно один раз до цикла сделать `known = set(known)`.
+fixed: |
+  def new_customers(today, known):
+      known = set(known)
+      seen = set()
+      result = []
+      for name in today:
+          if name in seen:
+              continue
+          seen.add(name)
+          if name not in known:
+              result.append(name)
+      return result
+tests:
+  - name: новые клиенты
+    code: |
+      expect_eq(new_customers(["Яна", "Аня", "Яна", "Глеб"], ["Аня"]), ["Яна", "Глеб"], "new_customers")
+  - name: большая база
+    code: |
+      class S(str):
+          ops = 0
+          def __eq__(self, other):
+              S.ops += 1
+              return str.__eq__(self, other)
+          __hash__ = str.__hash__
+      got = new_customers([S(f"t{i}") for i in range(300)], [S(f"k{i}") for i in range(300)])
+      expect_eq(len(got), 300, "число новых клиентов")
+      assert S.ops < 3000, f"сравнений имён: {S.ops}, а клиентов всего 300"

@@ -8,6 +8,8 @@
 #             "heap": {id: object}, "out", "ret"?, "exc"?}
 # A value is either {"p": repr, "t": type} (shown inline) or {"ref": id}.
 import builtins as _b
+import collections as _collections
+import itertools as _itertools
 import io as _io
 import json as _json
 import sys as _sys
@@ -55,11 +57,11 @@ def _enc(v, heap, depth):
 
 def _describe(v, heap, depth):
     t = type(v).__name__
-    if isinstance(v, (list, tuple)):
+    if isinstance(v, (list, tuple, _collections.deque)):
         return {
             "kind": "tuple" if isinstance(v, tuple) else "list",
             "type": t,
-            "items": [_enc(x, heap, depth) for x in v[:_MAX_ITEMS]],
+            "items": [_enc(x, heap, depth) for x in _itertools.islice(v, _MAX_ITEMS)],
             "more": max(0, len(v) - _MAX_ITEMS),
         }
     if isinstance(v, (set, frozenset)):

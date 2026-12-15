@@ -1,0 +1,63 @@
+title: Лимит, который наказывает
+difficulty: 3
+after: 09-algorithms
+task: |
+  Класс `Limiter(limit, period)`: метод `allow(now)` разрешает не больше `limit` запросов за последние `period` секунд. Запрос ровно `period` секунд назад уже не считается. Отклонённые запросы в лимит не входят.
+code: |
+  from collections import deque
+
+
+  class Limiter:
+      def __init__(self, limit, period):
+          self.limit = limit
+          self.period = period
+          self.times = deque()
+
+      def allow(self, now):
+          while self.times and self.times[0] < now - self.period:
+              self.times.popleft()
+          self.times.append(now)
+          return len(self.times) <= self.limit
+bugs:
+  - lines: [11]
+    category: off-by-one
+    also: [edge-case]
+    explanation: |
+      Запрос ровно `period` секунд назад по заданию уже не считается, но `<` его оставляет. Нужно `<=`. Такие границы проверяют отдельным тестом на равенство.
+  - lines: [13, 14]
+    category: logic
+    explanation: |
+      Время записывается раньше, чем принято решение, поэтому отклонённые запросы тоже занимают место в окне. Нетерпеливый пользователь, который нажимает кнопку каждую секунду, не пройдёт никогда. Сначала проверка, потом `append`.
+fixed: |
+  from collections import deque
+
+
+  class Limiter:
+      def __init__(self, limit, period):
+          self.limit = limit
+          self.period = period
+          self.times = deque()
+
+      def allow(self, now):
+          while self.times and self.times[0] <= now - self.period:
+              self.times.popleft()
+          if len(self.times) >= self.limit:
+              return False
+          self.times.append(now)
+          return True
+tests:
+  - name: обычный лимит
+    code: |
+      r = Limiter(2, 10)
+      expect_eq([r.allow(t) for t in (0, 1, 2)], [True, True, False], "три запроса подряд")
+  - name: граница окна
+    code: |
+      r = Limiter(1, 10)
+      expect_eq([r.allow(0), r.allow(10)], [True, True], "ровно через period секунд")
+  - name: настойчивый пользователь
+    code: |
+      r = Limiter(1, 10)
+      r.allow(0)
+      for t in range(1, 10):
+          r.allow(t)
+      expect_eq(r.allow(11), True, "через 11 секунд после единственного разрешённого")

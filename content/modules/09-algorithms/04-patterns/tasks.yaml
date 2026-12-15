@@ -1,0 +1,500 @@
+title: Приёмы решения задач
+minutes: 240
+summary: "Словарь увиденного, два указателя, скользящее окно, слияние промежутков, накопленные суммы."
+topics: [hash-map, two-pointers, sliding-window, intervals]
+
+tasks:
+  - id: count-pairs
+    kind: code
+    title: Сколько пар
+    difficulty: 3
+    topics: [hash-map]
+    prompt: |
+      Напиши `count_pairs(nums, target)`: сколько пар **разных позиций** даёт в сумме `target`. Для `[1, 3, 1, 3]` и 4 это 4 пары. Один проход, без вложенного цикла.
+    starter: |
+      def count_pairs(nums, target):
+          pass
+    solution: |
+      def count_pairs(nums, target):
+          seen = {}
+          pairs = 0
+          for x in nums:
+              pairs += seen.get(target - x, 0)
+              seen[x] = seen.get(x, 0) + 1
+          return pairs
+    hints:
+      - "Храни в словаре, сколько раз каждое число уже встретилось."
+      - "Новое число x образует пару с каждым увиденным target - x."
+      - "Сначала прибавь seen.get(target - x, 0), потом увеличь счётчик x."
+    tests:
+      - name: повторы
+        code: |
+          expect_eq(count_pairs([1, 3, 1, 3], 4), 4, "count_pairs([1, 3, 1, 3], 4)")
+          expect_eq(count_pairs([2, 2, 2], 4), 3, "count_pairs([2, 2, 2], 4)")
+      - name: само с собой не пара
+        code: |
+          expect_eq(count_pairs([2, 5], 4), 0, "count_pairs([2, 5], 4)")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __eq__(self, other):
+                  N.ops += 1
+                  return int.__eq__(self, other)
+              __hash__ = int.__hash__
+              def __add__(self, other):
+                  N.ops += 1
+                  return int(self) + int(other)
+              __radd__ = __add__
+          expect_eq(count_pairs([N(i) for i in range(500)], 499), 250, "count_pairs на 500 числах")
+          assert N.ops < 8000, f"операций: {N.ops}, похоже на перебор всех пар"
+    wrong:
+      - |
+        def count_pairs(nums, target):
+            s = set(nums)
+            return sum(1 for x in s if target - x in s) // 2
+      - |
+        def count_pairs(nums, target):
+            return sum(nums[i] + nums[j] == target for i in range(len(nums)) for j in range(i + 1, len(nums)))
+
+  - id: group-anagrams
+    kind: code
+    title: Анаграммы вместе
+    difficulty: 2
+    topics: [hash-map, grouping]
+    prompt: |
+      Напиши `group_anagrams(words)`: список групп, в каждой слова из одних и тех же букв. Регистр не важен, но слова в ответе остаются как были. Группы и слова идут в порядке появления.
+    starter: |
+      def group_anagrams(words):
+          pass
+    solution: |
+      def group_anagrams(words):
+          groups = {}
+          for word in words:
+              key = "".join(sorted(word.lower()))
+              groups.setdefault(key, []).append(word)
+          return list(groups.values())
+    hints:
+      - "Что одинаково у «кот» и «ток»?"
+      - "Ключ: отсортированные буквы в нижнем регистре."
+      - "Словарь хранит порядок добавления, верни list(groups.values())."
+    tests:
+      - name: группы
+        code: |
+          expect_eq(group_anagrams(["Кот", "лес", "ток", "Сел", "дом"]), [["Кот", "ток"], ["лес", "Сел"], ["дом"]], "group_anagrams")
+      - name: число букв важно
+        code: |
+          expect_eq(group_anagrams(["аб", "ааб", "ба"]), [["аб", "ба"], ["ааб"]], "повторы букв")
+          expect_eq(group_anagrams([]), [], "пусто")
+    wrong:
+      - |
+        def group_anagrams(words):
+            groups = {}
+            for word in words:
+                groups.setdefault(frozenset(word.lower()), []).append(word)
+            return list(groups.values())
+
+  - id: clean-palindrome
+    kind: code
+    title: Палиндром с мусором
+    difficulty: 2
+    topics: [two-pointers]
+    prompt: |
+      Напиши `is_palindrome(text)`, которая игнорирует регистр, пробелы и знаки препинания: учитываются только буквы и цифры. `"А роза упала на лапу Азора"` это палиндром. Строка без букв и цифр тоже. Попробуй решить двумя указателями.
+    starter: |
+      def is_palindrome(text):
+          pass
+    solution: |
+      def is_palindrome(text):
+          left, right = 0, len(text) - 1
+          while left < right:
+              if not text[left].isalnum():
+                  left += 1
+              elif not text[right].isalnum():
+                  right -= 1
+              elif text[left].lower() != text[right].lower():
+                  return False
+              else:
+                  left += 1
+                  right -= 1
+          return True
+    hints:
+      - "isalnum() говорит, буква это или цифра."
+      - "Если слева мусор, сдвинь левый указатель и начни шаг заново. Справа так же."
+      - "Оба указателя двигаются только когда символы совпали."
+    tests:
+      - name: фраза
+        code: |
+          expect_eq(is_palindrome("А роза упала на лапу Азора"), True, "фраза")
+          expect_eq(is_palindrome("Привет, мир"), False, "не палиндром")
+      - name: мусор
+        code: |
+          expect_eq(is_palindrome("!?.. "), True, "без букв")
+          expect_eq(is_palindrome(",а"), True, "одна буква")
+          expect_eq(is_palindrome("1а,2"), False, "1а,2")
+    wrong:
+      - |
+        def is_palindrome(text):
+            s = text.lower().replace(" ", "")
+            return s == s[::-1]
+
+  - id: best-window
+    kind: code
+    title: Лучшая неделя
+    difficulty: 3
+    topics: [sliding-window]
+    prompt: |
+      Напиши `best_start(values, k)`: индекс начала окна из `k` элементов подряд с наибольшей суммой. При равных суммах верни самое раннее. Если элементов меньше `k`, верни `None`. Значения бывают отрицательными.
+
+      Сумму каждого окна не считай заново.
+    starter: |
+      def best_start(values, k):
+          pass
+    solution: |
+      def best_start(values, k):
+          if len(values) < k:
+              return None
+          window = sum(values[:k])
+          best, start = window, 0
+          for i in range(k, len(values)):
+              window += values[i] - values[i - k]
+              if window > best:
+                  best, start = window, i - k + 1
+          return start
+    hints:
+      - "Первое окно посчитай через sum, дальше прибавляй вошедший и вычитай вышедший."
+      - "best начинай с первого окна, а не с нуля."
+      - "Окно, которое кончается на i, начинается на i - k + 1."
+    tests:
+      - name: обычный
+        code: |
+          expect_eq(best_start([5, 1, 9, 2, 8, 3], 3), 2, "окно из 3")
+      - name: отрицательные
+        code: |
+          expect_eq(best_start([-5, -1, -2, -9], 2), 1, "убытки")
+      - name: края
+        code: |
+          expect_eq(best_start([1, 2], 3), None, "мало данных")
+          expect_eq(best_start([1, 2], 2), 0, "ровно одно окно")
+          expect_eq(best_start([3, 0, 3], 1), 0, "равные суммы")
+      - name: большие данные
+        code: |
+          class N(int):
+              ops = 0
+              def __add__(self, other):
+                  N.ops += 1
+                  return N(int(self) + int(other))
+              __radd__ = __add__
+              def __sub__(self, other):
+                  N.ops += 1
+                  return N(int(self) - int(other))
+              def __rsub__(self, other):
+                  N.ops += 1
+                  return N(int(other) - int(self))
+          expect_eq(best_start([N(i) for i in range(400)], 200), 200, "400 чисел, окно 200")
+          assert N.ops < 2500, f"сложений: {N.ops}, окна считаются заново"
+    wrong:
+      - |
+        def best_start(values, k):
+            best, start = 0, None
+            for i in range(len(values) - k + 1):
+                s = sum(values[i:i + k])
+                if s > best:
+                    best, start = s, i
+            return start
+
+  - id: longest-unique
+    kind: code
+    title: Самый длинный кусок без повторов
+    difficulty: 4
+    topics: [sliding-window, hash-map]
+    prompt: |
+      Напиши `longest_unique(s)`: длина самого длинного куска строки подряд, в котором символы не повторяются. Для `"abcabcbb"` это 3, для `"abba"` это 2.
+    starter: |
+      def longest_unique(s):
+          pass
+    solution: |
+      def longest_unique(s):
+          last = {}
+          start = best = 0
+          for i, ch in enumerate(s):
+              if ch in last and last[ch] >= start:
+                  start = last[ch] + 1
+              last[ch] = i
+              best = max(best, i - start + 1)
+          return best
+    hints:
+      - "Правый край идёт по строке, левый сдвигается, когда встретился повтор."
+      - "Запоминай последнюю позицию каждого символа."
+      - "Левый край никогда не идёт назад: сдвигай, только если last[ch] >= start."
+    tests:
+      - name: примеры
+        code: |
+          expect_eq(longest_unique("abcabcbb"), 3, "abcabcbb")
+          expect_eq(longest_unique("aaaa"), 1, "aaaa")
+          expect_eq(longest_unique("aabbcc"), 2, "aabbcc")
+          expect_eq(longest_unique(""), 0, "пустая строка")
+      - name: левый край не идёт назад
+        code: |
+          expect_eq(longest_unique("abba"), 2, "abba")
+          expect_eq(longest_unique("tmmzuxt"), 5, "tmmzuxt")
+    wrong:
+      - |
+        def longest_unique(s):
+            return len(set(s))
+      - |
+        def longest_unique(s):
+            last = {}
+            start = best = 0
+            for i, ch in enumerate(s):
+                if ch in last:
+                    start = last[ch] + 1
+                last[ch] = i
+                best = max(best, i - start + 1)
+            return best
+
+  - id: free-slots
+    kind: code
+    title: Свободные окна в календаре
+    difficulty: 4
+    topics: [intervals]
+    prompt: |
+      Напиши `free_slots(meetings, day_start, day_end)`: список свободных промежутков `(начало, конец)` внутри рабочего дня. Встречи `(начало, конец)` приходят в любом порядке, могут пересекаться, вкладываться друг в друга и выходить за границы дня. Промежутки нулевой длины не нужны. `meetings` не меняй.
+    starter: |
+      def free_slots(meetings, day_start, day_end):
+          pass
+    solution: |
+      def free_slots(meetings, day_start, day_end):
+          free = []
+          cursor = day_start
+          for start, end in sorted(meetings):
+              if start >= day_end:
+                  break
+              if start > cursor:
+                  free.append((cursor, start))
+              cursor = max(cursor, end)
+          if cursor < day_end:
+              free.append((cursor, day_end))
+          return free
+    hints:
+      - "Иди по отсортированным встречам и помни cursor: до какого времени всё уже занято."
+      - "Встреча началась позже cursor, значит между ними свободно. Потом cursor = max(cursor, end)."
+      - "После цикла проверь остаток дня. Встречи, начавшиеся после конца дня, пропусти."
+    tests:
+      - name: обычный день
+        code: |
+          expect_eq(free_slots([(14, 15), (9, 10), (12, 13)], 9, 18), [(10, 12), (13, 14), (15, 18)], "три встречи")
+          expect_eq(free_slots([], 9, 18), [(9, 18)], "встреч нет")
+      - name: вложенные
+        code: |
+          expect_eq(free_slots([(9, 13), (10, 11), (12, 14)], 9, 18), [(14, 18)], "пересечения")
+      - name: за границами дня
+        code: |
+          expect_eq(free_slots([(7, 10), (17, 20)], 9, 18), [(10, 17)], "раньше и позже дня")
+          expect_eq(free_slots([(19, 20)], 9, 18), [(9, 18)], "встреча вечером")
+          expect_eq(free_slots([(6, 8)], 9, 18), [(9, 18)], "встреча до начала дня")
+          expect_eq(free_slots([(8, 19)], 9, 18), [], "занят весь день")
+      - name: аргумент цел
+        hidden: true
+        code: |
+          m = [(14, 15), (9, 10)]
+          free_slots(m, 9, 18)
+          expect_eq(m, [(14, 15), (9, 10)], "meetings после вызова")
+    wrong:
+      - |
+        def free_slots(meetings, day_start, day_end):
+            free = []
+            cursor = day_start
+            for start, end in sorted(meetings):
+                if start > cursor:
+                    free.append((cursor, start))
+                cursor = end
+            if cursor < day_end:
+                free.append((cursor, day_end))
+            return free
+
+  - id: predict-window
+    kind: predict
+    title: Окно едет
+    difficulty: 2
+    topics: [sliding-window]
+    code: |
+      nums = [4, 2, 7, 1]
+      window = sum(nums[:2])
+      print(window)
+      for i in range(2, len(nums)):
+          window += nums[i] - nums[i - 2]
+          print(window)
+    output: |
+      6
+      9
+      8
+    explanation: |
+      Окна: 4 + 2, затем вошла 7 и вышла 4, затем вошла 1 и вышла 2. Каждый сдвиг стоит двух действий при любом размере окна.
+
+  - id: predict-seen-order
+    kind: predict
+    title: Словарь увиденного
+    difficulty: 2
+    topics: [hash-map]
+    code: |
+      def pair(nums, target):
+          seen = {}
+          for i, x in enumerate(nums):
+              if target - x in seen:
+                  return seen[target - x], i
+              seen[x] = i
+
+      print(pair([3, 3, 4, 2], 6))
+      print(pair([3, 4, 2], 6))
+      print(pair([3, 1], 6))
+    output: |
+      (0, 1)
+      (1, 2)
+      None
+    explanation: |
+      Две разные тройки образуют пару, а одна сама с собой нет: в момент проверки её ещё нет в `seen`. В последнем вызове пары не нашлось, функция закончилась без `return` и вернула `None`.
+
+  - id: bug-self-pair
+    kind: findbug
+    inline: true
+    title: Товар в паре с самим собой
+    difficulty: 2
+    topics: [hash-map]
+    prompt: |
+      Нужно найти два товара ровно на сумму подарочной карты. Для цен `[500, 300]` и карты на 1000 ИИ отвечает `(0, 0)`: купить первый товар дважды. Найди строку, которая стоит не на своём месте.
+    code: |
+      def two_items(prices, card):
+          seen = {}
+          for i, price in enumerate(prices):
+              seen[price] = i
+              if card - price in seen:
+                  return seen[card - price], i
+          return None
+    bugLines: [4]
+    alsoOk: [5]
+    explanation: |
+      Цена попала в словарь до проверки, и 500 нашла парой саму себя. Запись должна стоять **после** проверки. По той же причине ломаются два товара с одинаковой ценой: первый индекс затирается.
+    solution: |
+      def two_items(prices, card):
+          seen = {}
+          for i, price in enumerate(prices):
+              if card - price in seen:
+                  return seen[card - price], i
+              seen[price] = i
+          return None
+    hints:
+      - "Что лежит в seen в момент первой проверки?"
+      - "Должен ли там быть текущий товар?"
+      - "Сначала if, потом seen[price] = i."
+    tests:
+      - name: нет пары
+        code: |
+          expect_eq(two_items([500, 300], 1000), None, "two_items([500, 300], 1000)")
+      - name: есть пара
+        code: |
+          expect_eq(two_items([700, 200, 300], 1000), (0, 2), "two_items")
+          expect_eq(two_items([500, 500], 1000), (0, 1), "одинаковые цены")
+
+  - id: bug-best-zero
+    kind: findbug
+    title: Лучший результат убыточного магазина
+    difficulty: 2
+    topics: [accumulator]
+    prompt: |
+      Функция ищет лучшую прибыль за `k` дней подряд. Магазин в минусе каждый день, `[-5, -2, -3]` при `k = 2`, правильный ответ -5. Функция отвечает 0: такой прибыли не было ни разу. Найди строку.
+    code: |
+      def best_sum(days, k):
+          window = sum(days[:k])
+          best = 0
+          for i in range(k, len(days)):
+              window += days[i] - days[i - k]
+              best = max(best, window)
+          return best
+    bugLines: [3]
+    explanation: |
+      Ноль это придуманное значение, которого нет в данных. `best` нужно начинать с первого окна: `best = window`. Заодно исправится второй случай: для ровно одного окна цикл не выполняется, и функция тоже отвечала 0.
+    solution: |
+      def best_sum(days, k):
+          window = sum(days[:k])
+          best = window
+          for i in range(k, len(days)):
+              window += days[i] - days[i - k]
+              best = max(best, window)
+          return best
+    hints:
+      - "Откуда взялся 0 в ответе?"
+      - "Учтено ли первое окно?"
+      - "best = window"
+    tests:
+      - name: прибыль
+        code: |
+          expect_eq(best_sum([1, 5, 2, 8], 2), 10, "best_sum")
+      - name: убытки
+        code: |
+          expect_eq(best_sum([-5, -2, -3], 2), -5, "убыточный магазин")
+      - name: одно окно
+        code: |
+          expect_eq(best_sum([3, 4], 2), 7, "ровно k дней")
+
+  - id: bug-interval-nested
+    kind: findbug
+    title: Короткая встреча обрезала длинную
+    difficulty: 3
+    topics: [intervals]
+    prompt: |
+      Занятое время собирается из броней. Для `[(9, 18), (10, 11)]` получается `[[9, 11]]`, и зал продают ещё раз на 15 часов. Найди строку.
+    code: |
+      def busy(bookings):
+          result = []
+          for start, end in sorted(bookings):
+              if result and start <= result[-1][1]:
+                  result[-1][1] = end
+              else:
+                  result.append([start, end])
+          return result
+    bugLines: [5]
+    explanation: |
+      Код верит, что следующая бронь всегда заканчивается позже. Если она лежит внутри предыдущей, конец сдвигается назад. Нужно `max(result[-1][1], end)`.
+    solution: |
+      def busy(bookings):
+          result = []
+          for start, end in sorted(bookings):
+              if result and start <= result[-1][1]:
+                  result[-1][1] = max(result[-1][1], end)
+              else:
+                  result.append([start, end])
+          return result
+    hints:
+      - "Что станет с концом 18, когда придёт (10, 11)?"
+      - "Какой из двух концов правильный?"
+      - "max(result[-1][1], end)"
+    tests:
+      - name: цепочка
+        code: |
+          expect_eq(busy([(9, 11), (10, 13), (15, 16)]), [[9, 13], [15, 16]], "цепочка")
+      - name: вложенная
+        code: |
+          expect_eq(busy([(9, 18), (10, 11)]), [[9, 18]], "вложенная бронь")
+
+quiz:
+  - q: "Задача: не больше 5 запросов за последнюю минуту. Какой приём?"
+    options: ["Двоичный поиск", "Скользящее окно", "Стек", "Сортировка слиянием"]
+    answer: 1
+    explain: "«За последние N» это окно: старое выходит, новое входит."
+  - q: "Почему в поиске пары проверка стоит до записи в словарь?"
+    options: ["Чтобы элемент не нашёл парой сам себя", "Так быстрее", "Иначе KeyError", "Порядок не важен"]
+    answer: 0
+    explain: "В словаре должны быть только предыдущие элементы."
+  - q: "С чего начинать слияние промежутков?"
+    options: ["С поиска самого длинного", "Со множества", "С удаления вложенных", "С сортировки по началу"]
+    answer: 3
+    explain: "Тогда достаточно сравнивать с последним собранным."
+  - q: "Внутри for стоит while, который двигает левый край окна. Какая сложность?"
+    options: ["Всегда O(n²)", "O(log n)", "O(n), если край только растёт", "O(1)"]
+    answer: 2
+    explain: "За всё время левый край пройдёт не больше n позиций."
+  - q: "best = 0 перед поиском максимума. Когда это баг?"
+    options: ["Когда все значения отрицательные", "Когда данных много", "Когда есть повторы", "Никогда"]
+    answer: 0
+    explain: "Ни одно значение не станет больше нуля, и ответ будет выдуманным."
