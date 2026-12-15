@@ -1,0 +1,57 @@
+title: Вечная распродажа
+difficulty: 2
+after: 08-advanced
+task: |
+  Менеджер контекста `sale(shop, percent)` включает скидку на время блока `with`, а после него возвращает прежнюю скидку, что бы внутри ни случилось.
+code: |
+  from contextlib import contextmanager
+
+
+  @contextmanager
+  def sale(shop, percent):
+      old = shop["discount"]
+      shop["discount"] = percent
+      yield shop
+      shop["discount"] = old
+
+
+  def price(shop, amount):
+      return amount * (100 - shop["discount"]) // 100
+bugs:
+  - lines: [8, 9]
+    category: edge-case
+    also: [logic]
+    explanation: |
+      Если внутри `with` случится ошибка, она возникнет на строке `yield`, и строка возврата не выполнится: скидка останется навсегда. Нужно `try: yield shop`, `finally: shop["discount"] = old`.
+fixed: |
+  from contextlib import contextmanager
+
+
+  @contextmanager
+  def sale(shop, percent):
+      old = shop["discount"]
+      shop["discount"] = percent
+      try:
+          yield shop
+      finally:
+          shop["discount"] = old
+
+
+  def price(shop, amount):
+      return amount * (100 - shop["discount"]) // 100
+tests:
+  - name: обычная распродажа
+    code: |
+      shop = {"discount": 5}
+      with sale(shop, 50):
+          expect_eq(price(shop, 200), 100, "цена во время распродажи")
+      expect_eq(shop["discount"], 5, "скидка после блока")
+  - name: ошибка внутри
+    code: |
+      shop = {"discount": 5}
+      try:
+          with sale(shop, 50):
+              raise ValueError("касса сломалась")
+      except ValueError:
+          pass
+      expect_eq(shop["discount"], 5, "скидка после ошибки")

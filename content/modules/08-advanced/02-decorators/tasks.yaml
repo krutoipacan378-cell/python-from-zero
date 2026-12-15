@@ -1,0 +1,540 @@
+title: Замыкания и декораторы
+minutes: 150
+summary: Функция как значение, замыкания и nonlocal, декораторы, wraps, параметры, cache.
+topics: [closure, decorator, wraps, cache]
+
+tasks:
+  - id: make-limiter
+    kind: code
+    title: Функция с памятью
+    difficulty: 2
+    topics: [closure, nonlocal]
+    prompt: |
+      Напиши `make_wallet(start)`, которая возвращает функцию `spend(amount)`. Каждый вызов `spend` уменьшает остаток и возвращает его. Если денег не хватает, `spend` бросает `ValueError`, а остаток не меняется. Класс и глобальные переменные не используй.
+    starter: |
+      def make_wallet(start):
+          def spend(amount):
+              pass
+          return spend
+    solution: |
+      def make_wallet(start):
+          left = start
+
+          def spend(amount):
+              nonlocal left
+              if amount > left:
+                  raise ValueError("не хватает денег")
+              left -= amount
+              return left
+          return spend
+    hints:
+      - "Остаток храни в переменной внешней функции."
+      - "Чтобы менять её изнутри, объяви nonlocal."
+      - "nonlocal left; проверка; left -= amount; return left"
+    tests:
+      - name: траты
+        code: |
+          spend = make_wallet(100)
+          expect_eq(spend(30), 70, "spend(30)")
+          expect_eq(spend(70), 0, "spend(70)")
+      - name: не хватает
+        code: |
+          spend = make_wallet(50)
+          try:
+              spend(60)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("spend(60) при остатке 50 должен бросить ValueError")
+          expect_eq(spend(50), 0, "остаток после ошибки не изменился")
+      - name: два кошелька
+        code: |
+          a, b = make_wallet(10), make_wallet(100)
+          a(10)
+          expect_eq(b(1), 99, "второй кошелёк не зависит от первого")
+    wrong:
+      - |
+        left = 0
+
+        def make_wallet(start):
+            global left
+            left = start
+
+            def spend(amount):
+                global left
+                if amount > left:
+                    raise ValueError
+                left -= amount
+                return left
+            return spend
+
+  - id: shout-decorator
+    kind: code
+    title: Громкий декоратор
+    difficulty: 2
+    topics: [decorator, wraps]
+    prompt: |
+      Напиши декоратор `shout`: результат функции (строка) возвращается в верхнем регистре с `!` на конце. Функция может принимать любые аргументы, в том числе именованные. Имя функции (`__name__`) должно сохраниться.
+    starter: |
+      from functools import wraps
+
+
+      def shout(func):
+          pass
+    solution: |
+      from functools import wraps
+
+
+      def shout(func):
+          @wraps(func)
+          def wrapper(*args, **kwargs):
+              return func(*args, **kwargs).upper() + "!"
+          return wrapper
+    hints:
+      - "Внутри shout опиши wrapper(*args, **kwargs) и верни его без скобок."
+      - "wrapper вызывает func с теми же аргументами."
+      - "Над wrapper поставь @wraps(func)."
+    tests:
+      - name: без аргументов
+        code: |
+          @shout
+          def hi():
+              return "привет"
+          expect_eq(hi(), "ПРИВЕТ!", "hi()")
+      - name: с аргументами
+        code: |
+          @shout
+          def greet(name, sign="и"):
+              return f"{name} {sign} все"
+          expect_eq(greet("Аня", sign="плюс"), "АНЯ ПЛЮС ВСЕ!", "greet")
+      - name: имя функции
+        hidden: true
+        code: |
+          @shout
+          def greet():
+              return ""
+          expect_eq(greet.__name__, "greet", "__name__")
+    wrong:
+      - |
+        def shout(func):
+            def wrapper(*args, **kwargs):
+                return func(*args, **kwargs).upper() + "!"
+            return wrapper
+      - |
+        from functools import wraps
+
+
+        def shout(func):
+            @wraps(func)
+            def wrapper(name=""):
+                return func().upper() + "!"
+            return wrapper
+
+  - id: memoize
+    kind: code
+    title: Свой кеш
+    difficulty: 3
+    topics: [decorator, cache]
+    prompt: |
+      Напиши декоратор `memoize` для функций с позиционными аргументами: повторный вызов с теми же аргументами возвращает запомненный ответ и **не вызывает** функцию. У каждой функции свой кеш. `None` это тоже ответ, его надо запоминать. `functools.cache` не используй.
+    starter: |
+      def memoize(func):
+          pass
+    solution: |
+      def memoize(func):
+          saved = {}
+
+          def wrapper(*args):
+              if args not in saved:
+                  saved[args] = func(*args)
+              return saved[args]
+          return wrapper
+    hints:
+      - "Словарь создавай внутри memoize, но снаружи wrapper."
+      - "args это кортеж, он годится ключом словаря."
+      - "if args not in saved: saved[args] = func(*args)"
+    tests:
+      - name: один вызов
+        code: |
+          calls = []
+          @memoize
+          def add(a, b):
+              calls.append((a, b))
+              return a + b
+          expect_eq([add(1, 2), add(1, 2), add(2, 2)], [3, 3, 4], "результаты")
+          expect_eq(calls, [(1, 2), (2, 2)], "настоящие вызовы")
+      - name: None
+        code: |
+          calls = []
+          @memoize
+          def find(x):
+              calls.append(x)
+              return None
+          find(1)
+          find(1)
+          expect_eq(len(calls), 1, "вызовов функции, которая возвращает None")
+      - name: две функции
+        hidden: true
+        code: |
+          @memoize
+          def inc(x):
+              return x + 1
+          @memoize
+          def dec(x):
+              return x - 1
+          expect_eq((inc(5), dec(5)), (6, 4), "кеши не смешиваются")
+    wrong:
+      - |
+        saved = {}
+
+        def memoize(func):
+            def wrapper(*args):
+                if args not in saved:
+                    saved[args] = func(*args)
+                return saved[args]
+            return wrapper
+      - |
+        def memoize(func):
+            saved = {}
+
+            def wrapper(*args):
+                result = saved.get(args)
+                if result is None:
+                    result = saved[args] = func(*args)
+                return result
+            return wrapper
+
+  - id: retry-decorator
+    kind: code
+    title: Повторить при сбое
+    difficulty: 4
+    topics: [decorator, parameters, exceptions]
+    prompt: |
+      Напиши декоратор с параметром `retry(times)`. Он вызывает функцию до `times` раз. Если вызов бросил `ConnectionError`, пробует снова, а после последней неудачи **эта ошибка идёт дальше**. Другие исключения не перехватываются и не повторяются. Успешный результат возвращается сразу.
+    starter: |
+      from functools import wraps
+
+
+      def retry(times):
+          pass
+    solution: |
+      from functools import wraps
+
+
+      def retry(times):
+          def decorator(func):
+              @wraps(func)
+              def wrapper(*args, **kwargs):
+                  for attempt in range(1, times + 1):
+                      try:
+                          return func(*args, **kwargs)
+                      except ConnectionError:
+                          if attempt == times:
+                              raise
+              return wrapper
+          return decorator
+    hints:
+      - "Три уровня: retry(times), decorator(func), wrapper(*args, **kwargs)."
+      - "В цикле: try: return func(...). Успех сразу закончит и цикл, и функцию."
+      - "except ConnectionError: if attempt == times: raise"
+    tests:
+      - name: получилось с третьего раза
+        code: |
+          calls = []
+          @retry(3)
+          def load(x):
+              calls.append(x)
+              if len(calls) < 3:
+                  raise ConnectionError("сеть")
+              return x * 2
+          expect_eq(load(5), 10, "результат")
+          expect_eq(len(calls), 3, "число попыток")
+      - name: все попытки неудачны
+        code: |
+          calls = []
+          @retry(2)
+          def load():
+              calls.append(1)
+              raise ConnectionError("сеть")
+          try:
+              load()
+          except ConnectionError:
+              pass
+          else:
+              raise AssertionError("после последней попытки ConnectionError должен дойти до вызывающего")
+          expect_eq(len(calls), 2, "число попыток")
+      - name: чужая ошибка
+        code: |
+          calls = []
+          @retry(5)
+          def load():
+              calls.append(1)
+              raise ValueError("плохие данные")
+          try:
+              load()
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ValueError не должен исчезать")
+          expect_eq(len(calls), 1, "ValueError не повторяется")
+      - name: сразу успех
+        hidden: true
+        code: |
+          calls = []
+          @retry(3)
+          def load():
+              calls.append(1)
+          load()
+          expect_eq(len(calls), 1, "успешный вызов, который вернул None, не повторяется")
+    wrong:
+      - |
+        def retry(times):
+            def decorator(func):
+                def wrapper(*args, **kwargs):
+                    for _ in range(times):
+                        try:
+                            return func(*args, **kwargs)
+                        except ConnectionError:
+                            pass
+                return wrapper
+            return decorator
+      - |
+        def retry(times):
+            def decorator(func):
+                def wrapper(*args, **kwargs):
+                    for attempt in range(times):
+                        try:
+                            return func(*args, **kwargs)
+                        except Exception:
+                            if attempt == times - 1:
+                                raise
+                return wrapper
+            return decorator
+
+  - id: predict-decorator-time
+    kind: predict
+    title: Когда работает декоратор
+    difficulty: 3
+    topics: [decorator]
+    code: |
+      def deco(func):
+          print("оборачиваю", func.__name__)
+          def wrapper():
+              print("до")
+              func()
+              print("после")
+          return wrapper
+
+      @deco
+      def task():
+          print("задача")
+
+      print("программа")
+      task()
+    output: |
+      оборачиваю task
+      программа
+      до
+      задача
+      после
+    explanation: |
+      Тело самого `deco` выполняется один раз, в момент `def task`, ещё до слова «программа». Код внутри `wrapper` выполняется при каждом вызове `task()`.
+
+  - id: predict-late-binding
+    kind: predict
+    title: Скидки из цикла
+    difficulty: 3
+    topics: [closure, late-binding]
+    code: |
+      sales = {}
+      for percent in (10, 20, 50):
+          sales[percent] = lambda price: price * (100 - percent) // 100
+
+      print(sales[10](200))
+      print(sales[50](200))
+      percent = 0
+      print(sales[10](200))
+    output: |
+      100
+      100
+      200
+    explanation: |
+      Все три функции читают одну и ту же переменную `percent` **в момент вызова**. После цикла в ней 50, поэтому и «скидка 10%» даёт 100. Присвоили 0, и скидка исчезла. Правильно: `lambda price, percent=percent: ...`.
+
+  - id: bug-decorator-none
+    kind: findbug
+    inline: true
+    title: Счётчик съел результат
+    difficulty: 2
+    topics: [decorator, return]
+    prompt: |
+      ИИ добавил декоратор, который считает вызовы. После этого программа сломалась:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 14, in <module>
+          print(total([100, 250]) + 50)
+      TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'
+      ```
+      Функция `total` верная. Отметь строку декоратора, где теряется результат.
+    code: |
+      def counted(func):
+          def wrapper(*args, **kwargs):
+              wrapper.calls += 1
+              func(*args, **kwargs)
+          wrapper.calls = 0
+          return wrapper
+
+
+      @counted
+      def total(prices):
+          return sum(prices)
+
+
+      print(total([100, 250]) + 50)
+    bugLines: [4]
+    alsoOk: [2]
+    explanation: |
+      `wrapper` вызвал настоящую функцию, но ничего не вернул, значит вернул `None`. Имя `total` теперь указывает на `wrapper`, поэтому `None` получает вся программа. Нужно `return func(*args, **kwargs)`.
+    solution: |
+      def counted(func):
+          def wrapper(*args, **kwargs):
+              wrapper.calls += 1
+              return func(*args, **kwargs)
+          wrapper.calls = 0
+          return wrapper
+
+
+      @counted
+      def total(prices):
+          return sum(prices)
+
+
+      print(total([100, 250]) + 50)
+    hints:
+      - "На какую функцию указывает имя total после @counted?"
+      - "Что возвращает wrapper?"
+      - "return func(*args, **kwargs)"
+    tests:
+      - name: сумма
+        output: "400"
+      - name: счётчик работает
+        code: |
+          expect_eq(total([1, 2]), 3, "total([1, 2])")
+          expect_eq(total.calls, 2, "число вызовов вместе с первым")
+
+  - id: bug-buttons-loop
+    kind: findbug
+    title: Все кнопки удаляют последнего
+    difficulty: 3
+    topics: [closure, late-binding]
+    prompt: |
+      Для каждого пользователя создаётся кнопка. Какую ни нажми, приходит `удалить Вера`, последний в списке. Найди строку.
+    code: |
+      def make_buttons(names):
+          buttons = {}
+          for name in names:
+              def on_click():
+                  return f"удалить {name}"
+              buttons[name] = on_click
+          return buttons
+    bugLines: [4]
+    alsoOk: [5]
+    explanation: |
+      `on_click` не запоминает имя, а смотрит на переменную `name` в момент нажатия. Цикл к этому времени закончился, в `name` последний пользователь. Параметр по умолчанию вычисляется сразу, при создании функции: `def on_click(name=name)`.
+    solution: |
+      def make_buttons(names):
+          buttons = {}
+          for name in names:
+              def on_click(name=name):
+                  return f"удалить {name}"
+              buttons[name] = on_click
+          return buttons
+    hints:
+      - "Чему равно name, когда нажимают кнопку?"
+      - "Как запомнить значение в момент создания функции?"
+      - "def on_click(name=name):"
+    tests:
+      - name: три кнопки
+        code: |
+          b = make_buttons(["Аня", "Борис", "Вера"])
+          expect_eq([b["Аня"](), b["Вера"]()], ["удалить Аня", "удалить Вера"], "нажатия")
+
+  - id: bug-called-too-early
+    kind: findbug
+    title: Декоратор без декоратора
+    difficulty: 2
+    topics: [decorator, call]
+    prompt: |
+      Программа падает ещё до вызова `price`:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 7, in <module>
+          @rounded
+        File "<main.py>", line 4, in rounded
+          return wrapper()
+        File "<main.py>", line 3, in wrapper
+          return round(func(*args), 2)
+      TypeError: price() missing 1 required positional argument: 'x'
+      ```
+      Найди строку с лишним вызовом.
+    code: |
+      def rounded(func):
+          def wrapper(*args):
+              return round(func(*args), 2)
+          return wrapper()
+
+
+      @rounded
+      def price(x):
+          return x * 1.2346
+
+
+      print(price(10))
+    bugLines: [4]
+    explanation: |
+      Скобки вызывают `wrapper` прямо во время декорирования, без аргументов. Декоратор должен вернуть **саму функцию**: `return wrapper`. Запомни вид traceback: ошибка указывает на строку с `@`, значит проблема внутри декоратора.
+    solution: |
+      def rounded(func):
+          def wrapper(*args):
+              return round(func(*args), 2)
+          return wrapper
+
+
+      @rounded
+      def price(x):
+          return x * 1.2346
+
+
+      print(price(10))
+    hints:
+      - "Почему wrapper вызван до print?"
+      - "Что должен вернуть декоратор: функцию или результат?"
+      - "return wrapper, без скобок."
+    tests:
+      - name: цена
+        output: "12.35"
+      - name: ещё раз
+        code: |
+          expect_eq(price(100), 123.46, "price(100)")
+
+quiz:
+  - q: "Чему равносильна запись @log над def f?"
+    options: ["log(f())", "f = log(f)", "f = log", "log = f"]
+    answer: 1
+    explain: "Декоратор получает функцию, и её имя начинает указывать на то, что он вернул."
+  - q: "После добавления декоратора функция стала возвращать None. Где искать?"
+    options: ["В wrapper нет return", "Забыт import", "Нет @wraps", "Неверный порядок декораторов"]
+    answer: 0
+    explain: "wrapper вызвал функцию, но не вернул её результат."
+  - q: "Что делает @wraps(func)?"
+    options: ["Ускоряет функцию", "Ловит ошибки", "Сохраняет имя и docstring исходной функции", "Запоминает результаты"]
+    answer: 2
+    explain: "Без него в логах и traceback будет имя wrapper."
+  - q: "Какую функцию нельзя оборачивать в @cache?"
+    options: ["Факториал", "Длину строки", "Перевод градусов", "Текущий баланс счёта из базы"]
+    answer: 3
+    explain: "Баланс меняется, а кеш продолжит отдавать старый ответ."
+  - q: "@a стоит над @b, ниже def f. Что получится?"
+    options: ["f = b(a(f))", "f = a(b(f))", "f = a(f) + b(f)", "Ошибка"]
+    answer: 1
+    explain: "Ближайший к функции применяется первым."

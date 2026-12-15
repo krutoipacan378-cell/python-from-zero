@@ -1,0 +1,541 @@
+title: Контекстные менеджеры
+minutes: 110
+summary: "Гарантии with, @contextmanager, try/finally вокруг yield, откат, suppress, ловушки с файлами."
+topics: [context-manager, contextlib, with]
+
+tasks:
+  - id: html-tag
+    kind: code
+    title: Тег, который закроется сам
+    difficulty: 2
+    topics: [contextmanager]
+    prompt: |
+      Напиши контекстный менеджер `tag(name)`: при входе печатает `<name>`, при выходе `</name>`, в том числе при ошибке внутри блока.
+    starter: |
+      from contextlib import contextmanager
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def tag(name):
+          print(f"<{name}>")
+          try:
+              yield
+          finally:
+              print(f"</{name}>")
+    hints:
+      - "Функция с одним yield и @contextmanager над ней."
+      - "До yield печатай открывающий тег, после закрывающий."
+      - "try: yield, finally: print(...)"
+    tests:
+      - name: вложенные теги
+        code: |
+          with tag("ul"):
+              with tag("li"):
+                  print("чай")
+          expect_eq(printed(), "<ul>\n<li>\nчай\n</li>\n</ul>\n", "вывод")
+      - name: при ошибке
+        code: |
+          try:
+              with tag("b"):
+                  raise ValueError("сбой")
+          except ValueError:
+              print("поймано")
+          expect_eq(printed(), "<b>\n</b>\nпоймано\n", "вывод при ошибке")
+    wrong:
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def tag(name):
+            print(f"<{name}>")
+            yield
+            print(f"</{name}>")
+
+  - id: temp-setting
+    kind: code
+    title: Настройка на время
+    difficulty: 3
+    topics: [contextmanager, dict]
+    prompt: |
+      Напиши менеджер `override(settings, key, value)`: внутри блока `settings[key]` равно `value`, а после блока всё возвращается как было, даже при ошибке. Если ключа раньше **не было**, после блока его быть не должно.
+    starter: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def override(settings, key, value):
+          settings[key] = value
+          yield
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def override(settings, key, value):
+          existed = key in settings
+          old = settings.get(key)
+          settings[key] = value
+          try:
+              yield
+          finally:
+              if existed:
+                  settings[key] = old
+              else:
+                  del settings[key]
+    hints:
+      - "До изменения запомни старое значение и был ли ключ."
+      - "Отличить «ключа не было» от «значение None» поможет key in settings."
+      - "В finally: если ключ был, верни старое значение, иначе del settings[key]."
+    tests:
+      - name: ключ был
+        code: |
+          s = {"debug": False}
+          with override(s, "debug", True):
+              expect_eq(s["debug"], True, "внутри блока")
+          expect_eq(s, {"debug": False}, "после блока")
+      - name: ключа не было
+        code: |
+          s = {}
+          with override(s, "lang", "ru"):
+              expect_eq(s, {"lang": "ru"}, "внутри блока")
+          expect_eq(s, {}, "после блока")
+      - name: ошибка внутри
+        code: |
+          s = {"debug": False}
+          try:
+              with override(s, "debug", True):
+                  raise ValueError("сбой")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ошибка должна выйти из блока")
+          expect_eq(s, {"debug": False}, "после ошибки")
+      - name: старое значение None
+        hidden: true
+        code: |
+          s = {"user": None}
+          with override(s, "user", "Аня"):
+              pass
+          expect_eq(s, {"user": None}, "ключ со значением None остаётся")
+    wrong:
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def override(settings, key, value):
+            old = settings.get(key)
+            settings[key] = value
+            try:
+                yield
+            finally:
+                settings[key] = old
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def override(settings, key, value):
+            old = settings.get(key)
+            settings[key] = value
+            try:
+                yield
+            finally:
+                if old is None:
+                    del settings[key]
+                else:
+                    settings[key] = old
+
+  - id: capture-output
+    kind: code
+    title: Поймать вывод
+    difficulty: 2
+    topics: [redirect_stdout]
+    prompt: |
+      Напиши функцию `captured(func)`, которая вызывает `func()` и возвращает строкой всё, что та напечатала. На экран при этом ничего не попадает. Используй `io.StringIO` и `redirect_stdout`.
+    starter: |
+      import io
+      from contextlib import redirect_stdout
+    solution: |
+      import io
+      from contextlib import redirect_stdout
+
+
+      def captured(func):
+          buffer = io.StringIO()
+          with redirect_stdout(buffer):
+              func()
+          return buffer.getvalue()
+    hints:
+      - "StringIO ведёт себя как файл в памяти."
+      - "Вызов func() помести внутрь with redirect_stdout(buffer)."
+      - "После блока: return buffer.getvalue()"
+    tests:
+      - name: две строки
+        code: |
+          def f():
+              print("раз")
+              print("два")
+          text = captured(f)
+          expect_eq(text, "раз\nдва\n", "captured(f)")
+          expect_eq(printed(), "", "на экран ничего не вышло")
+      - name: ничего не печатает
+        hidden: true
+        code: |
+          expect_eq(captured(lambda: 5), "", "функция без print")
+    wrong:
+      - |
+        import io
+        from contextlib import redirect_stdout
+
+
+        def captured(func):
+            return str(func())
+
+  - id: safe-write
+    kind: code
+    title: Запись без полуфабрикатов
+    difficulty: 4
+    topics: [contextmanager, files]
+    prompt: |
+      Если программа упадёт посреди записи, файл останется испорченным. Напиши менеджер `safe_write(path)`:
+      - внутри блока отдаёт файл, открытый на запись, но это **временный** файл `path + ".tmp"`;
+      - если блок прошёл успешно, временный файл заменяет настоящий (`os.replace`);
+      - если была ошибка, настоящий файл не меняется, временный удаляется, а ошибка идёт дальше.
+    starter: |
+      import os
+      from contextlib import contextmanager
+    solution: |
+      import os
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def safe_write(path):
+          tmp = path + ".tmp"
+          try:
+              with open(tmp, "w", encoding="utf-8") as f:
+                  yield f
+          except BaseException:
+              os.remove(tmp)
+              raise
+          os.replace(tmp, path)
+    hints:
+      - "Внутри менеджера свой with open(tmp, \"w\", ...) as f: yield f."
+      - "Оберни его в try, в except удали временный файл и сделай raise."
+      - "os.replace(tmp, path) выполняется только после успешного блока и закрытия файла."
+    tests:
+      - name: успех
+        code: |
+          import os
+          with safe_write("data.txt") as f:
+              f.write("новое")
+          with open("data.txt", encoding="utf-8") as f:
+              expect_eq(f.read(), "новое", "содержимое data.txt")
+          expect_eq(os.path.exists("data.txt.tmp"), False, "временный файл остался")
+      - name: ошибка посреди записи
+        files:
+          data.txt: "старое"
+        code: |
+          import os
+          try:
+              with safe_write("data.txt") as f:
+                  f.write("полов")
+                  raise ValueError("сбой")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ошибка должна выйти из блока")
+          with open("data.txt", encoding="utf-8") as f:
+              expect_eq(f.read(), "старое", "data.txt после ошибки")
+          expect_eq(os.path.exists("data.txt.tmp"), False, "временный файл остался")
+      - name: до конца блока файл старый
+        hidden: true
+        files:
+          data.txt: "старое"
+        code: |
+          with safe_write("data.txt") as f:
+              f.write("новое")
+              f.flush()
+              with open("data.txt", encoding="utf-8") as g:
+                  expect_eq(g.read(), "старое", "data.txt во время записи")
+    wrong:
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def safe_write(path):
+            with open(path, "w", encoding="utf-8") as f:
+                yield f
+      - |
+        import os
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def safe_write(path):
+            tmp = path + ".tmp"
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    yield f
+            finally:
+                os.replace(tmp, path)
+
+  - id: predict-nested-with
+    kind: predict
+    title: Порядок выхода
+    difficulty: 3
+    topics: [with, exceptions]
+    code: |
+      from contextlib import contextmanager
+
+      @contextmanager
+      def door(name):
+          print("открыл", name)
+          try:
+              yield name.upper()
+          finally:
+              print("закрыл", name)
+
+      try:
+          with door("a") as x, door("b") as y:
+              print(x, y)
+              int("не число")
+              print("после")
+      except ValueError:
+          print("ошибка")
+    output: |
+      открыл a
+      открыл b
+      A B
+      закрыл b
+      закрыл a
+      ошибка
+    explanation: |
+      Менеджеры закрываются в обратном порядке. Уборка происходит **до** того, как ошибка попадёт во внешний `except`, поэтому «ошибка» печатается последней. Строка «после» не выполнилась.
+
+  - id: predict-suppress
+    kind: predict
+    title: Что пропустит suppress
+    difficulty: 2
+    topics: [suppress]
+    code: |
+      from contextlib import suppress
+
+      data = {"a": "1", "b": "x", "c": "3"}
+      total = 0
+      with suppress(ValueError):
+          for value in data.values():
+              total += int(value)
+      print(total)
+
+      total = 0
+      for value in data.values():
+          with suppress(ValueError):
+              total += int(value)
+      print(total)
+    output: |
+      1
+      4
+    explanation: |
+      В первом случае ошибка на `"x"` прервала **весь блок** вместе с циклом, и `"3"` не посчитали. Во втором `with` стоит внутри цикла, пропускается только одна плохая запись. Если потери важны, лучше `try/except` с записью в лог.
+
+  - id: bug-no-finally
+    kind: findbug
+    inline: true
+    title: Замок не открылся
+    difficulty: 3
+    topics: [contextmanager, finally]
+    prompt: |
+      Пока идёт загрузка, повторный запуск запрещён. ИИ сделал менеджер `busy`. Всё работает до первой ошибки в загрузке, а потом программа навсегда отвечает «уже выполняется». Отметь строку, на которой при ошибке обрывается менеджер.
+    code: |
+      from contextlib import contextmanager
+
+      state = {"busy": False}
+
+
+      @contextmanager
+      def busy():
+          if state["busy"]:
+              raise RuntimeError("уже выполняется")
+          state["busy"] = True
+          yield
+          state["busy"] = False
+    bugLines: [11]
+    alsoOk: [12]
+    explanation: |
+      Ошибка из тела `with` возникает внутри генератора на строке `yield`, и до `state["busy"] = False` дело не доходит. Нужно `try: yield`, `finally: state["busy"] = False`.
+    solution: |
+      from contextlib import contextmanager
+
+      state = {"busy": False}
+
+
+      @contextmanager
+      def busy():
+          if state["busy"]:
+              raise RuntimeError("уже выполняется")
+          state["busy"] = True
+          try:
+              yield
+          finally:
+              state["busy"] = False
+    hints:
+      - "Где внутри генератора «всплывает» ошибка из тела with?"
+      - "Что гарантирует выполнение строки при любой ошибке?"
+      - "try: yield, finally: state[\"busy\"] = False"
+    tests:
+      - name: обычная работа
+        code: |
+          with busy():
+              expect_eq(state["busy"], True, "внутри блока")
+          expect_eq(state["busy"], False, "после блока")
+      - name: после ошибки
+        code: |
+          try:
+              with busy():
+                  raise ValueError("сеть")
+          except ValueError:
+              pass
+          expect_eq(state["busy"], False, "замок после ошибки")
+
+  - id: bug-lazy-closed-file
+    kind: findbug
+    title: Чтение закрытого файла
+    difficulty: 3
+    topics: [with, generator, files]
+    prompt: |
+      ИИ «оптимизировал» чтение, чтобы не держать всё в памяти. Теперь падает:
+      ```
+      ValueError: I/O operation on closed file.
+      ```
+      Найди строку.
+    files:
+      nums.txt: "3\n4\n5\n"
+    code: |
+      def read_numbers(path):
+          with open(path, encoding="utf-8") as f:
+              return (int(line) for line in f)
+
+
+      print(sum(read_numbers("nums.txt")))
+    bugLines: [3]
+    explanation: |
+      Круглые скобки создают ленивый генератор. `return` выходит из `with`, файл закрывается, и только потом `sum` пытается читать строки. Варианты: вернуть список в квадратных скобках или написать `for line in f: yield int(line)` внутри `with`, тогда файл закроется, когда генератор дочитают.
+    solution: |
+      def read_numbers(path):
+          with open(path, encoding="utf-8") as f:
+              for line in f:
+                  yield int(line)
+
+
+      print(sum(read_numbers("nums.txt")))
+    hints:
+      - "Когда на самом деле читаются строки?"
+      - "Что происходит с файлом при return из with?"
+      - "Замени круглые скобки на квадратные или используй yield."
+    tests:
+      - name: сумма
+        output: "12"
+      - name: числа
+        code: |
+          expect_eq(list(read_numbers("nums.txt")), [3, 4, 5], "read_numbers")
+
+  - id: bug-rollback-silent
+    kind: findbug
+    title: Перевод «прошёл»
+    difficulty: 3
+    topics: [contextmanager, silent-except]
+    prompt: |
+      При сбое деньги возвращаются правильно, но программа считает, что перевод удался: `transfer` возвращает `"готово"` даже после отката. Найди, где теряется ошибка.
+    code: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def atomic(accounts):
+          backup = dict(accounts)
+          try:
+              yield
+          except ValueError:
+              accounts.update(backup)
+
+
+      def transfer(accounts, src, dst, amount):
+          with atomic(accounts):
+              accounts[src] -= amount
+              if accounts[src] < 0:
+                  raise ValueError("недостаточно денег")
+              accounts[dst] += amount
+          return "готово"
+    bugLines: [9]
+    alsoOk: [10]
+    explanation: |
+      `except` в менеджере перехватил ошибку и не передал дальше. Для `with` это значит «всё в порядке», и `transfer` идёт к `return "готово"`. После отката нужен `raise`.
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def atomic(accounts):
+          backup = dict(accounts)
+          try:
+              yield
+          except ValueError:
+              accounts.update(backup)
+              raise
+
+
+      def transfer(accounts, src, dst, amount):
+          with atomic(accounts):
+              accounts[src] -= amount
+              if accounts[src] < 0:
+                  raise ValueError("недостаточно денег")
+              accounts[dst] += amount
+          return "готово"
+    hints:
+      - "Узнаёт ли transfer, что внутри with была ошибка?"
+      - "Что делает except без raise?"
+      - "Добавь raise после отката."
+    tests:
+      - name: обычный перевод
+        code: |
+          acc = {"a": 100, "b": 0}
+          expect_eq(transfer(acc, "a", "b", 30), "готово", "transfer")
+          expect_eq(acc, {"a": 70, "b": 30}, "счета")
+      - name: не хватает денег
+        code: |
+          acc = {"a": 10, "b": 0}
+          try:
+              transfer(acc, "a", "b", 30)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ValueError не дошёл до вызывающего")
+          expect_eq(acc, {"a": 10, "b": 0}, "счета после отката")
+
+quiz:
+  - q: "Когда выполняется код после yield в функции с @contextmanager?"
+    options: ["При входе в with", "При выходе из with", "Сразу при вызове", "Никогда"]
+    answer: 1
+    explain: "До yield вход, после yield выход."
+  - q: "Зачем try/finally вокруг yield?"
+    options: ["Чтобы уборка произошла и при ошибке", "Так требует синтаксис", "Чтобы поймать ошибку", "Для скорости"]
+    answer: 0
+    explain: "Без finally код после yield при ошибке пропускается."
+  - q: "with A(), B(): ... В каком порядке закроются?"
+    options: ["A, потом B", "Одновременно", "B, потом A", "Не определено"]
+    answer: 2
+    explain: "Как вложенные блоки: внутренний закрывается первым."
+  - q: "Внутри with suppress(KeyError) три строки, ошибка в первой. Что с остальными?"
+    options: ["Выполнятся", "Выполнится только последняя", "Программа упадёт", "Не выполнятся"]
+    answer: 3
+    explain: "Ошибка прерывает блок, suppress только не даёт ей выйти наружу."
+  - q: "Функция делает return (line for line in f) внутри with open(...). Что не так?"
+    options: ["Ничего", "Файл закроется раньше, чем генератор начнёт читать", "Файл не закроется", "Синтаксическая ошибка"]
+    answer: 1
+    explain: "Генератор ленивый, а return сразу завершает with."

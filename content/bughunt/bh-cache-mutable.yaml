@@ -1,0 +1,49 @@
+title: Меню, которое помнит лишнее
+difficulty: 2
+after: 08-advanced
+task: |
+  `menu(day)` строит список блюд на день, работа долгая, поэтому результат надо кешировать. `menu_for(day, extra)` возвращает меню с добавленным блюдом для одного гостя. Меню остальных гостей меняться не должно.
+code: |
+  from functools import cache
+
+
+  @cache
+  def menu(day):
+      base = ["суп", "каша"]
+      if day == "вс":
+          base.append("пирог")
+      return base
+
+
+  def menu_for(day, extra):
+      dishes = menu(day)
+      dishes.append(extra)
+      return dishes
+bugs:
+  - lines: [13, 14]
+    category: shared-state
+    explanation: |
+      `@cache` возвращает один и тот же список каждому, кто спросит. `dishes.append(extra)` дописывает блюдо прямо в кеш, и оно достаётся всем следующим гостям. Нужна копия: `return menu(day) + [extra]` или `list(menu(day))`.
+fixed: |
+  from functools import cache
+
+
+  @cache
+  def menu(day):
+      base = ["суп", "каша"]
+      if day == "вс":
+          base.append("пирог")
+      return base
+
+
+  def menu_for(day, extra):
+      return menu(day) + [extra]
+tests:
+  - name: один гость
+    code: |
+      expect_eq(menu_for("вс", "чай"), ["суп", "каша", "пирог", "чай"], "menu_for('вс', 'чай')")
+  - name: следующий гость
+    code: |
+      menu_for("пн", "кофе")
+      expect_eq(menu_for("пн", "чай"), ["суп", "каша", "чай"], "меню второго гостя")
+      expect_eq(menu("пн"), ["суп", "каша"], "общее меню")

@@ -1,0 +1,76 @@
+title: Повторы, которые врут
+difficulty: 3
+after: 08-advanced
+task: |
+  Декоратор `retry(times)`: вызвать функцию до `times` раз, пока не получится. Повторять только при `ConnectionError`. Если не вышло ни разу, последняя ошибка должна дойти до вызывающего кода.
+code: |
+  from functools import wraps
+
+
+  def retry(times):
+      def decorator(func):
+          @wraps(func)
+          def wrapper(*args, **kwargs):
+              for attempt in range(1, times):
+                  try:
+                      return func(*args, **kwargs)
+                  except ConnectionError as e:
+                      print(f"попытка {attempt} не удалась: {e}")
+              return None
+          return wrapper
+      return decorator
+bugs:
+  - lines: [8]
+    category: off-by-one
+    explanation: |
+      `range(1, times)` даёт на одну попытку меньше. При `times=1` функция не вызовется вообще. Нужно `range(1, times + 1)`.
+  - lines: [13]
+    category: silent-except
+    also: [none]
+    explanation: |
+      После последней неудачи возвращается `None`, хотя по заданию должна прийти ошибка. Вызывающий код решит, что данные получены, и упадёт позже с непонятным `NoneType`. На последней попытке нужен `raise`.
+fixed: |
+  from functools import wraps
+
+
+  def retry(times):
+      def decorator(func):
+          @wraps(func)
+          def wrapper(*args, **kwargs):
+              for attempt in range(1, times + 1):
+                  try:
+                      return func(*args, **kwargs)
+                  except ConnectionError as e:
+                      print(f"попытка {attempt} не удалась: {e}")
+                      if attempt == times:
+                          raise
+          return wrapper
+      return decorator
+tests:
+  - name: сразу успех
+    code: |
+      @retry(3)
+      def ok(x):
+          return x + 1
+      expect_eq(ok(1), 2, "результат")
+  - name: успех на последней попытке
+    code: |
+      calls = []
+      @retry(3)
+      def load():
+          calls.append(1)
+          if len(calls) < 3:
+              raise ConnectionError("сеть")
+          return "данные"
+      expect_eq(load(), "данные", "результат третьей попытки")
+  - name: ни одной удачной
+    code: |
+      @retry(2)
+      def load():
+          raise ConnectionError("сеть")
+      try:
+          load()
+      except ConnectionError:
+          pass
+      else:
+          raise AssertionError("ConnectionError должен дойти до вызывающего")

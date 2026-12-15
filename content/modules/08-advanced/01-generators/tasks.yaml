@@ -1,0 +1,490 @@
+title: Итераторы и генераторы
+minutes: 150
+summary: iter и next, yield, ленивые вычисления, генераторные выражения, одноразовость, itertools.
+topics: [iterator, generator, yield, itertools]
+
+tasks:
+  - id: even-gen
+    kind: code
+    title: Первый генератор
+    difficulty: 1
+    topics: [yield]
+    prompt: |
+      Напиши генератор `evens(limit)`, который по одному отдаёт чётные числа от 0 до `limit` включительно. Список строить не нужно, используй `yield`.
+    starter: |
+      def evens(limit):
+          pass
+    solution: |
+      def evens(limit):
+          n = 0
+          while n <= limit:
+              yield n
+              n += 2
+    hints:
+      - "Вместо append и return используй yield."
+      - "Подойдёт while или range(0, limit + 1, 2)."
+      - "for n in range(0, limit + 1, 2): yield n"
+    tests:
+      - name: до 6
+        code: |
+          expect_eq(list(evens(6)), [0, 2, 4, 6], "list(evens(6))")
+      - name: нечётная граница
+        code: |
+          expect_eq(list(evens(5)), [0, 2, 4], "list(evens(5))")
+      - name: это генератор
+        code: |
+          g = evens(10)
+          expect_eq(hasattr(g, "__next__"), True, "evens() возвращает генератор, а не список")
+          expect_eq((next(g), next(g)), (0, 2), "первые два значения")
+    wrong:
+      - |
+        def evens(limit):
+            return [n for n in range(0, limit + 1, 2)]
+      - |
+        def evens(limit):
+            for n in range(0, limit, 2):
+                yield n
+
+  - id: chunks
+    kind: code
+    title: Порциями
+    difficulty: 2
+    topics: [yield, slicing]
+    prompt: |
+      API принимает не больше `size` записей за раз. Напиши генератор `chunks(items, size)`, который отдаёт куски списка по `size` элементов. Последний кусок может быть короче, для пустого списка кусков нет.
+    starter: |
+      def chunks(items, size):
+          pass
+    solution: |
+      def chunks(items, size):
+          for start in range(0, len(items), size):
+              yield items[start:start + size]
+    hints:
+      - "Начала кусков: 0, size, 2 * size, ..."
+      - "range умеет шагать: range(0, len(items), size)."
+      - "yield items[start:start + size], срез сам обрежется в конце."
+    tests:
+      - name: с остатком
+        code: |
+          expect_eq(list(chunks([1, 2, 3, 4, 5], 2)), [[1, 2], [3, 4], [5]], "chunks по 2")
+      - name: ровно
+        code: |
+          expect_eq(list(chunks([1, 2, 3, 4], 2)), [[1, 2], [3, 4]], "без пустого куска в конце")
+      - name: пусто и большой размер
+        hidden: true
+        code: |
+          expect_eq(list(chunks([], 3)), [], "пустой список")
+          expect_eq(list(chunks([1], 10)), [[1]], "размер больше списка")
+    wrong:
+      - |
+        def chunks(items, size):
+            for i in range(len(items) // size + 1):
+                yield items[i * size:(i + 1) * size]
+      - |
+        def chunks(items, size):
+            for i in range(len(items) // size):
+                yield items[i * size:(i + 1) * size]
+
+  - id: first-match
+    kind: code
+    title: Первый подходящий
+    difficulty: 2
+    topics: [next, generator-expression]
+    prompt: |
+      Напиши `first(items, test, default=None)`: возвращает первый элемент, для которого `test(item)` истинно, или `default`, если такого нет. `items` может быть **бесконечным** генератором, поэтому превращать его в список нельзя.
+    starter: |
+      def first(items, test, default=None):
+          matches = [x for x in items if test(x)]
+          return matches[0] if matches else default
+    solution: |
+      def first(items, test, default=None):
+          return next((x for x in items if test(x)), default)
+    hints:
+      - "Квадратные скобки строят весь список сразу."
+      - "next принимает второй параметр: значение по умолчанию."
+      - "next((x for x in items if test(x)), default)"
+    tests:
+      - name: список
+        code: |
+          expect_eq(first([1, 5, 8, 10], lambda x: x > 4), 5, "первый больше 4")
+          expect_eq(first([1, 2], lambda x: x > 4), None, "нет подходящих")
+          expect_eq(first([1, 2], lambda x: x > 4, -1), -1, "default")
+      - name: найденный ноль
+        hidden: true
+        code: |
+          expect_eq(first([3, 0], lambda x: x < 1, 99), 0, "0 это тоже результат")
+      - name: лишнего не читает
+        code: |
+          seen = []
+          def source():
+              for n in range(1000):
+                  seen.append(n)
+                  yield n
+          expect_eq(first(source(), lambda x: x == 3), 3, "первый равный 3")
+          expect_eq(len(seen), 4, "сколько элементов прочитано")
+    wrong:
+      - |
+        def first(items, test, default=None):
+            return next((x for x in items if test(x)), None) or default
+      - |
+        def first(items, test, default=None):
+            matches = list(filter(test, items))
+            return matches[0] if matches else default
+
+  - id: paginate
+    kind: code
+    title: Все страницы API
+    difficulty: 3
+    topics: [yield, api]
+    prompt: |
+      API отдаёт данные страницами: `get_page(1)` вернёт список записей первой страницы, `get_page(2)` второй, а за последней страницей вернётся пустой список. Напиши генератор `fetch_all(get_page)`, который отдаёт **записи по одной** со всех страниц.
+
+      Страница не должна запрашиваться, пока до неё не дошла очередь: если нужны только первые записи, лишних запросов быть не должно.
+    starter: |
+      def fetch_all(get_page):
+          pass
+    solution: |
+      def fetch_all(get_page):
+          number = 1
+          while True:
+              page = get_page(number)
+              if not page:
+                  return
+              yield from page
+              number += 1
+    hints:
+      - "Бесконечный цикл с номером страницы."
+      - "Пустая страница: return заканчивает генератор."
+      - "yield from page отдаёт записи страницы по одной."
+    tests:
+      - name: три страницы
+        code: |
+          pages = {1: ["a", "b"], 2: ["c", "d"], 3: ["e"]}
+          expect_eq(list(fetch_all(lambda n: pages.get(n, []))), ["a", "b", "c", "d", "e"], "все записи")
+      - name: ленивость
+        code: |
+          calls = []
+          def get_page(n):
+              calls.append(n)
+              return [n * 10, n * 10 + 1]
+          g = fetch_all(get_page)
+          expect_eq(calls, [], "запросы до начала обхода")
+          expect_eq([next(g), next(g)], [10, 11], "первые две записи")
+          expect_eq(calls, [1], "запрошенные страницы")
+      - name: нет данных
+        hidden: true
+        code: |
+          expect_eq(list(fetch_all(lambda n: [])), [], "пустое API")
+    wrong:
+      - |
+        def fetch_all(get_page):
+            number = 1
+            result = []
+            while page := get_page(number):
+                result.extend(page)
+                number += 1
+                if number > 100:
+                    break
+            return iter(result)
+      - |
+        def fetch_all(get_page):
+            number = 1
+            page = get_page(number)
+            while page:
+                yield page
+                number += 1
+                page = get_page(number)
+
+  - id: pipeline-log
+    kind: code
+    title: Конвейер из генераторов
+    difficulty: 3
+    topics: [generator, files]
+    prompt: |
+      Собери обработку лога из трёх генераторов, каждый получает итерируемое и отдаёт элементы по одному:
+      - `clean(lines)`: строки без пробелов по краям, пустые пропускаются;
+      - `parse(lines)`: кортежи `(уровень, текст)`, где уровень это первое слово;
+      - `only(level, records)`: тексты записей с этим уровнем.
+
+      Файл `app.log` лежит рядом. Программа должна вывести тексты ошибок (`ERROR`), по одному на строке.
+    files:
+      app.log: |
+        INFO старт программы
+
+        ERROR нет сети
+          INFO повтор
+        ERROR диск полон
+    starter: |
+      def clean(lines):
+          pass
+
+
+      def parse(lines):
+          pass
+
+
+      def only(level, records):
+          pass
+
+
+      with open("app.log", encoding="utf-8") as f:
+          for text in only("ERROR", parse(clean(f))):
+              print(text)
+    solution: |
+      def clean(lines):
+          for line in lines:
+              line = line.strip()
+              if line:
+                  yield line
+
+
+      def parse(lines):
+          for line in lines:
+              level, _, text = line.partition(" ")
+              yield level, text
+
+
+      def only(level, records):
+          for record_level, text in records:
+              if record_level == level:
+                  yield text
+
+
+      with open("app.log", encoding="utf-8") as f:
+          for text in only("ERROR", parse(clean(f))):
+              print(text)
+    hints:
+      - "В каждом генераторе один цикл for и yield внутри."
+      - "Разделить на первое слово и остальное: line.split(maxsplit=1) или line.partition(\" \")."
+      - "only: сравни уровень точно, через ==, а не ищи подстроку."
+    tests:
+      - name: ошибки из файла
+        output: "нет сети\nдиск полон"
+      - name: каждая часть
+        code: |
+          expect_eq(list(clean(["  a \n", "\n", "b"])), ["a", "b"], "clean")
+          expect_eq(list(parse(["INFO всё хорошо"])), [("INFO", "всё хорошо")], "parse")
+          expect_eq(list(only("INFO", [("INFO", "x"), ("ERROR", "y")])), ["x"], "only")
+      - name: ленивость
+        hidden: true
+        code: |
+          def endless():
+              while True:
+                  yield "ERROR сбой\n"
+          expect_eq(next(only("ERROR", parse(clean(endless())))), "сбой", "работа с бесконечным потоком")
+    wrong:
+      - |
+        def clean(lines):
+            return [line.strip() for line in list(lines)[:1000] if line.strip()]
+
+
+        def parse(lines):
+            for line in lines:
+                parts = line.split()
+                yield parts[0], parts[1]
+
+
+        def only(level, records):
+            for record_level, text in records:
+                if record_level == level:
+                    yield text
+
+
+        with open("app.log", encoding="utf-8") as f:
+            for text in only("ERROR", parse(clean(f))):
+                print(text)
+
+  - id: predict-lazy-order
+    kind: predict
+    title: Кто печатает первым
+    difficulty: 3
+    topics: [yield]
+    code: |
+      def gen():
+          print("A")
+          yield 1
+          print("B")
+          yield 2
+          print("C")
+
+      g = gen()
+      print("старт")
+      print(next(g))
+      for x in g:
+          print(x)
+      print("конец")
+    output: |
+      старт
+      A
+      1
+      B
+      2
+      C
+      конец
+    explanation: |
+      Вызов `gen()` ничего не печатает. Первый `next` доходит до `yield 1`. Цикл `for` продолжает **с места паузы**, а не сначала: печатает `B`, отдаёт 2. Потом просит ещё, тело доходит до конца, печатает `C`, и цикл заканчивается.
+
+  - id: predict-zip-eats
+    kind: predict
+    title: Куда делись числа
+    difficulty: 3
+    topics: [iterator]
+    code: |
+      nums = iter([1, 2, 3, 4, 5])
+      for n in nums:
+          print(n)
+          if n == 2:
+              break
+      print(list(nums))
+      print(list(nums))
+    output: |
+      1
+      2
+      [3, 4, 5]
+      []
+    explanation: |
+      `nums` это итератор, закладка одна на всех. Цикл остановился на 2, `list` забрал остаток с того же места, а второй `list` получил пустоту. Если бы `nums` был обычным списком, оба раза вышло бы `[1, 2, 3, 4, 5]`.
+
+  - id: bug-exhausted-stats
+    kind: findbug
+    inline: true
+    title: Лучшая оценка не находится
+    difficulty: 2
+    topics: [generator, exhausted]
+    prompt: |
+      ИИ посчитал статистику по оценкам. Запуск на строке `5 3 4`:
+      ```
+      сумма: 12
+      Traceback (most recent call last):
+        File "<main.py>", line 5, in <module>
+          print("лучшая:", max(grades))
+      ValueError: max() iterable argument is empty
+      ```
+      Оценки точно есть, сумма посчиталась. Найди строку с причиной.
+    code: |
+      grades = map(int, input().split())
+
+      total = sum(grades)
+      print("сумма:", total)
+      print("лучшая:", max(grades))
+    bugLines: [1]
+    alsoOk: [3]
+    explanation: |
+      `map` возвращает одноразовый итератор. `sum` прочитал его до конца, и для `max` ничего не осталось. Падает строка 5, а причина в строке 1: данные, которые нужны дважды, надо сохранить списком.
+    solution: |
+      grades = list(map(int, input().split()))
+
+      total = sum(grades)
+      print("сумма:", total)
+      print("лучшая:", max(grades))
+    hints:
+      - "Что возвращает map: список или что-то другое?"
+      - "Сколько раз используется grades?"
+      - "grades = list(map(int, input().split()))"
+    tests:
+      - name: три оценки
+        stdin: ["5 3 4"]
+        output: "сумма: 12\nлучшая: 5"
+      - name: одна
+        stdin: ["2"]
+        output: "сумма: 2\nлучшая: 2"
+
+  - id: bug-generator-not-run
+    kind: findbug
+    title: Функция ничего не делает
+    difficulty: 3
+    topics: [yield]
+    prompt: |
+      `save_all(users, db)` должна сохранить имена в список `db` и отдать число сохранённых. Вызов проходит без ошибок, но `db` пустой. ИИ сначала писал генератор, потом передумал. Найди строку, из-за которой тело функции не выполняется.
+    code: |
+      def save_all(users, db):
+          saved = 0
+          for user in users:
+              db.append(user.strip())
+              saved += 1
+              yield user
+          return saved
+    bugLines: [6]
+    explanation: |
+      Одного `yield` где угодно в теле достаточно, чтобы вся функция стала генератором. Вызов `save_all(...)` только создаёт его, и никто не делает `next`, поэтому не выполняется ни одна строка. `yield` здесь лишний.
+    solution: |
+      def save_all(users, db):
+          saved = 0
+          for user in users:
+              db.append(user.strip())
+              saved += 1
+          return saved
+    hints:
+      - "Что вернёт print(save_all([...], []))?"
+      - "Чем функция с yield отличается от обычной при вызове?"
+      - "Удали строку с yield."
+    tests:
+      - name: сохраняет
+        code: |
+          db = []
+          result = save_all([" Аня ", "Борис"], db)
+          expect_eq(db, ["Аня", "Борис"], "db после вызова")
+          expect_eq(result, 2, "результат")
+
+  - id: bug-groupby-unsorted
+    kind: findbug
+    title: Город посчитан дважды
+    difficulty: 3
+    topics: [itertools, groupby]
+    prompt: |
+      Функция считает заказы по городам. Для `["Казань", "Москва", "Казань"]` ожидали `{"Казань": 2, "Москва": 1}`, а получили `{"Казань": 1, "Москва": 1}`. Найди строку.
+    code: |
+      from itertools import groupby
+
+
+      def count_by_city(cities):
+          result = {}
+          for city, group in groupby(cities):
+              result[city] = len(list(group))
+          return result
+    bugLines: [6]
+    alsoOk: [7]
+    explanation: |
+      `groupby` собирает только соседние одинаковые элементы. Казань встретилась двумя отдельными группами, и вторая перезаписала первую в словаре. Нужен `groupby(sorted(cities))`. Ещё проще `Counter(cities)`: для подсчёта он подходит лучше.
+    solution: |
+      from itertools import groupby
+
+
+      def count_by_city(cities):
+          result = {}
+          for city, group in groupby(sorted(cities)):
+              result[city] = len(list(group))
+          return result
+    hints:
+      - "Сколько групп вернёт groupby для этого списка?"
+      - "Что нужно сделать со списком перед groupby?"
+      - "groupby(sorted(cities))"
+    tests:
+      - name: вперемешку
+        code: |
+          expect_eq(count_by_city(["Казань", "Москва", "Казань"]), {"Казань": 2, "Москва": 1}, "count_by_city")
+      - name: подряд
+        code: |
+          expect_eq(count_by_city(["Уфа", "Уфа"]), {"Уфа": 2}, "count_by_city")
+
+quiz:
+  - q: "Что происходит при вызове функции, в которой есть yield?"
+    options: ["Выполняется всё тело", "Выполняется до первого yield", "Создаётся генератор, тело ещё не выполняется", "Возвращается список"]
+    answer: 2
+    explain: "Тело начнёт работать только при первом next или в цикле."
+  - q: "g = (x for x in [1, 2, 3]). Чему равен второй вызов sum(g)?"
+    options: ["6", "0", "Ошибка", "3"]
+    answer: 1
+    explain: "Первый sum дочитал генератор до конца, а сумма пустоты равна 0. Ошибки при этом нет."
+  - q: "Что из этого можно обойти несколько раз?"
+    options: ["map(...)", "zip(...)", "Открытый файл", "Список"]
+    answer: 3
+    explain: "Остальные одноразовые итераторы."
+  - q: "Как взять первый элемент по условию или None?"
+    options: ["next((x for x in items if test(x)), None)", "items[0] or None", "first(items)", "iter(items).get(0)"]
+    answer: 0
+    explain: "Второй аргумент next возвращается, когда элементов нет."
+  - q: "Зачем сортировать список перед groupby?"
+    options: ["Так быстрее", "groupby объединяет только соседние элементы", "Иначе ошибка", "Незачем"]
+    answer: 1
+    explain: "Без сортировки один ключ попадёт в несколько групп."

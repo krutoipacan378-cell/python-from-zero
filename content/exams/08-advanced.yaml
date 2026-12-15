@@ -1,0 +1,250 @@
+title: Продвинутый Python
+minutes: 60
+pass: 70
+theory:
+  - q: "Что напечатает код?"
+    code: |
+      g = (x * 2 for x in [1, 2, 3])
+      print(sum(g), sum(g))
+    options: ["`12 12`", "`12 0`", "`6 6`", "Ошибка"]
+    answer: 1
+    explain: "Генератор одноразовый, второй `sum` получил пустоту."
+  - q: "Функция с `yield` вызвана, но ничего не сделала. Почему?"
+    options: ["Ошибка в коде", "Нет `return`", "Генератор никто не начал обходить", "Нужен `async`"]
+    answer: 2
+    explain: "Тело выполняется только при `next` или в цикле."
+  - q: "Что напечатает код?"
+    code: |
+      fs = [lambda: i for i in range(3)]
+      print([f() for f in fs])
+    options: ["`[0, 1, 2]`", "`[2, 2, 2]`", "`[0, 0, 0]`", "Ошибка"]
+    answer: 1
+    explain: "Все функции читают одну переменную `i` в момент вызова."
+  - q: "Чему равносильно `@deco(5)` над `def f`?"
+    options: ["`f = deco(5)(f)`", "`f = deco(f, 5)`", "`f = deco(5, f)`", "`f(5)`"]
+    answer: 0
+    explain: "Сначала вызывается `deco(5)`, а он возвращает настоящий декоратор."
+  - q: "Где в функции с `@contextmanager` выполняется уборка при ошибке?"
+    options: ["После `yield` в любом случае", "До `yield`", "Только в `finally` или `except` вокруг `yield`", "Нигде"]
+    answer: 2
+    explain: "Ошибка возникает на строке `yield`, обычный код после неё пропускается."
+  - q: "Какую функцию можно безопасно кешировать через `@cache`?"
+    options: ["Курс валюты сейчас", "`random.random`", "Остаток на складе", "Число букв в слове"]
+    answer: 3
+    explain: "Ответ зависит только от аргумента и никогда не меняется."
+  - q: "`def find(x) -> User | None`. Что не так в `find(1).name`?"
+    options: ["Ничего", "Не учтён случай `None`", "Нужен `str()`", "Нужен `await`"]
+    answer: 1
+    explain: "Тип прямо говорит, что результата может не быть."
+  - q: "`class S(Enum): OK = \"ok\"`. Чему равно `S.OK == \"ok\"`?"
+    options: ["`True`", "Ошибка", "`False`", "`\"ok\"`"]
+    answer: 2
+    explain: "Обычный `Enum` не равен своему значению, `StrEnum` равен."
+code:
+  - id: sliding-window
+    title: Скользящее окно
+    difficulty: 3
+    prompt: |
+      Генератор `windows(items, size)` отдаёт списки из `size` соседних элементов: для `[1, 2, 3, 4]` и 2 это `[1, 2]`, `[2, 3]`, `[3, 4]`. `items` может быть **любым итерируемым**, в том числе бесконечным генератором. Если элементов меньше `size`, не отдаёт ничего. Отданные списки не должны меняться потом.
+    starter: |
+      def windows(items, size):
+          pass
+    solution: |
+      def windows(items, size):
+          current = []
+          for item in items:
+              current.append(item)
+              if len(current) > size:
+                  current.pop(0)
+              if len(current) == size:
+                  yield list(current)
+    hints: ["Обходи items циклом for и храни последние size элементов.", "Добавил новый, убрал самый старый.", "Отдавай копию: yield list(current)."]
+    tests:
+      - name: список
+        code: |
+          expect_eq(list(windows([1, 2, 3, 4], 2)), [[1, 2], [2, 3], [3, 4]], "окна по 2")
+      - name: мало элементов
+        code: |
+          expect_eq(list(windows([1, 2], 3)), [], "окно больше списка")
+      - name: бесконечный источник
+        code: |
+          from itertools import count
+          g = windows(count(1), 3)
+          expect_eq([next(g), next(g)], [[1, 2, 3], [2, 3, 4]], "первые два окна")
+    wrong:
+      - |
+        def windows(items, size):
+            for i in range(len(items) - size + 1):
+                yield items[i:i + size]
+      - |
+        def windows(items, size):
+            current = []
+            for item in items:
+                current.append(item)
+                if len(current) > size:
+                    current.pop(0)
+                if len(current) == size:
+                    yield current
+  - id: limit-calls
+    title: Ограничитель вызовов
+    difficulty: 4
+    prompt: |
+      Декоратор `limit(times)`: функцию можно успешно вызвать не больше `times` раз, после этого вызов бросает `RuntimeError`, а сама функция **не выполняется**. Вызов, который закончился исключением, в счёт не идёт. Результат и имя функции сохраняются, у каждой функции свой счётчик.
+    starter: |
+      from functools import wraps
+
+
+      def limit(times):
+          pass
+    solution: |
+      from functools import wraps
+
+
+      def limit(times):
+          def decorator(func):
+              used = 0
+
+              @wraps(func)
+              def wrapper(*args, **kwargs):
+                  nonlocal used
+                  if used >= times:
+                      raise RuntimeError("лимит вызовов исчерпан")
+                  result = func(*args, **kwargs)
+                  used += 1
+                  return result
+              return wrapper
+          return decorator
+    hints: ["Счётчик живёт в decorator, а не в limit.", "Менять его из wrapper поможет nonlocal.", "Увеличивай счётчик после успешного вызова func."]
+    tests:
+      - name: лимит
+        code: |
+          calls = []
+          @limit(2)
+          def ping(x):
+              calls.append(x)
+              return x * 10
+          expect_eq([ping(1), ping(2)], [10, 20], "результаты")
+          try:
+              ping(3)
+          except RuntimeError:
+              pass
+          else:
+              raise AssertionError("третий вызов должен бросить RuntimeError")
+          expect_eq(calls, [1, 2], "настоящие вызовы")
+          expect_eq(ping.__name__, "ping", "__name__")
+      - name: ошибки не считаются
+        code: |
+          @limit(1)
+          def half(x):
+              return 10 // x
+          try:
+              half(0)
+          except ZeroDivisionError:
+              pass
+          expect_eq(half(5), 2, "вызов после ошибки")
+      - name: свой счётчик
+        code: |
+          once = limit(1)
+          @once
+          def a():
+              return "a"
+          @once
+          def b():
+              return "b"
+          expect_eq((a(), b()), ("a", "b"), "две функции")
+    wrong:
+      - |
+        from functools import wraps
+
+
+        def limit(times):
+            def decorator(func):
+                used = 0
+
+                @wraps(func)
+                def wrapper(*args, **kwargs):
+                    nonlocal used
+                    used += 1
+                    if used > times:
+                        raise RuntimeError("лимит")
+                    return func(*args, **kwargs)
+                return wrapper
+            return decorator
+      - |
+        from functools import wraps
+
+
+        def limit(times):
+            used = 0
+
+            def decorator(func):
+                @wraps(func)
+                def wrapper(*args, **kwargs):
+                    nonlocal used
+                    if used >= times:
+                        raise RuntimeError("лимит")
+                    result = func(*args, **kwargs)
+                    used += 1
+                    return result
+                return wrapper
+            return decorator
+  - id: undo-list
+    title: Черновик списка
+    difficulty: 3
+    prompt: |
+      Менеджер контекста `draft(items)` отдаёт **копию** списка. Если блок прошёл без ошибок, содержимое исходного списка заменяется содержимым копии (сам объект списка остаётся тем же). При ошибке исходный список не меняется, а ошибка идёт дальше.
+    starter: |
+      from contextlib import contextmanager
+    solution: |
+      from contextlib import contextmanager
+
+
+      @contextmanager
+      def draft(items):
+          copy = list(items)
+          yield copy
+          items[:] = copy
+    hints: ["Здесь код после yield должен выполниться только при успехе.", "Значит, finally не нужен.", "Заменить содержимое того же списка: items[:] = copy."]
+    tests:
+      - name: успех
+        code: |
+          data = [1, 2]
+          same = data
+          with draft(data) as d:
+              d.append(3)
+              expect_eq(data, [1, 2], "исходный список внутри блока")
+          expect_eq(same, [1, 2, 3], "исходный список после блока")
+      - name: ошибка
+        code: |
+          data = [1, 2]
+          try:
+              with draft(data) as d:
+                  d.clear()
+                  raise ValueError("передумал")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ошибка должна выйти из блока")
+          expect_eq(data, [1, 2], "исходный список после ошибки")
+    wrong:
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def draft(items):
+            copy = list(items)
+            try:
+                yield copy
+            finally:
+                items[:] = copy
+      - |
+        from contextlib import contextmanager
+
+
+        @contextmanager
+        def draft(items):
+            copy = list(items)
+            yield copy
+            items = copy
+bughunt: [bh-cache-mutable, bh-retry-lies]

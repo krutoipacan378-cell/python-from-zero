@@ -1,0 +1,34 @@
+title: Доля дорогих покупок
+difficulty: 1
+after: 08-advanced
+task: |
+  Напиши `expensive_share(prices)`: сколько процентов покупок дороже 1000, целым числом. Для пустого списка верни 0. Нечисловые строки пропускай.
+code: |
+  def expensive_share(prices):
+      valid = (int(p) for p in prices if p.isdigit())
+      expensive = sum(1 for p in valid if p > 1000)
+      total = len(list(valid))
+      if total == 0:
+          return 0
+      return expensive * 100 // total
+bugs:
+  - lines: [2, 4]
+    category: iterator
+    also: [logic]
+    explanation: |
+      `valid` в круглых скобках это одноразовый генератор. Подсчёт дорогих прочитал его до конца, поэтому `list(valid)` пустой, `total` всегда 0, и функция отвечает 0. Ошибки при этом нет. Нужны квадратные скобки.
+fixed: |
+  def expensive_share(prices):
+      valid = [int(p) for p in prices if p.isdigit()]
+      expensive = sum(1 for p in valid if p > 1000)
+      total = len(valid)
+      if total == 0:
+          return 0
+      return expensive * 100 // total
+tests:
+  - name: половина
+    code: |
+      expect_eq(expensive_share(["500", "1500", "x", "2000", "10"]), 50, "expensive_share")
+  - name: пусто
+    code: |
+      expect_eq(expensive_share([]), 0, "expensive_share([])")

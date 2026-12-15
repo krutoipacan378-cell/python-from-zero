@@ -1,0 +1,230 @@
+`@app.get("/users")`, `@dataclass`, `@property`, `@cache`, `@retry(3)`. Строчки с собакой над функцией стоят в каждом проекте. Это **декораторы**: они берут твою функцию и возвращают вместо неё другую. Чтобы понять их без магии, нужны две идеи: функция это обычное значение, и внутренняя функция помнит переменные внешней.
+
+## Функция это значение
+
+```python run
+def hello(name):
+    return f"привет, {name}"
+
+f = hello
+print(f("Аня"))
+
+def twice(func, x):
+    return func(func(x))
+
+print(twice(lambda x: x * 10, 5))
+```
+
+`hello` без скобок это сама функция, её можно положить в переменную или передать дальше. `hello("Аня")` со скобками это **результат** вызова. Половина ошибок с декораторами и обработчиками событий это лишние или забытые скобки.
+
+## Замыкание: функция с памятью
+
+```python run
+def make_multiplier(k):
+    def multiply(x):
+        return x * k
+    return multiply
+
+double = make_multiplier(2)
+triple = make_multiplier(3)
+print(double(10), triple(10))
+```
+
+`make_multiplier` уже закончилась, но внутренняя функция помнит свой `k`. Функцию вместе с запомненными переменными называют **замыканием**.
+
+Чтобы внутренняя функция могла **менять** переменную внешней, нужно слово `nonlocal`:
+
+```python run
+def make_counter():
+    count = 0
+    def tick():
+        nonlocal count
+        count += 1
+        return count
+    return tick
+
+a = make_counter()
+b = make_counter()
+print(a(), a(), a(), b())
+```
+
+Без `nonlocal` будет `UnboundLocalError`: Python решит, что `count` это новая локальная переменная. У каждого счётчика своя память.
+
+### Ловушка: замыкание помнит переменную, а не значение
+
+```python run
+buttons = []
+for i in range(3):
+    buttons.append(lambda: i)
+
+print([b() for b in buttons])
+
+fixed = []
+for i in range(3):
+    fixed.append(lambda i=i: i)
+
+print([b() for b in fixed])
+```
+
+Все три функции смотрят на **одну** переменную `i`, а к моменту вызова в ней уже 2. Запись `i=i` запоминает текущее значение как параметр по умолчанию. Так ломаются кнопки, обработчики и отложенные задачи, созданные в цикле.
+
+## Первый декоратор
+
+Хотим печатать имя каждой вызванной функции, не трогая её код:
+
+```python run
+def logged(func):
+    def wrapper(*args, **kwargs):
+        print("вызов", func.__name__, args)
+        result = func(*args, **kwargs)
+        print("вернула", result)
+        return result
+    return wrapper
+
+@logged
+def add(a, b):
+    return a + b
+
+print(add(2, 3))
+```
+
+Строка `@logged` это короткая запись для `add = logged(add)`. Ничего больше. После неё имя `add` указывает на `wrapper`, а настоящая `add` живёт внутри него под именем `func`.
+
+Шаблон всегда один:
+
+1. Внешняя функция получает `func`.
+2. Внутренняя `wrapper(*args, **kwargs)` принимает любые аргументы.
+3. Внутри вызывает `func` и **возвращает его результат**.
+4. Внешняя возвращает `wrapper` **без скобок**.
+
+<Note tone="ai">
+Проверка декоратора от ИИ занимает полминуты. Есть ли `return` у результата `func(...)`? Есть ли `*args, **kwargs` и там, и там? Написано `return wrapper`, а не `return wrapper()`? Стоит ли `@wraps(func)`? Первый пункт забывают чаще всего, и все функции под декоратором начинают возвращать `None`.
+</Note>
+
+<AiBug task="bug-decorator-none" />
+
+## functools.wraps
+
+После декоратора у функции чужое имя:
+
+```python run
+from functools import wraps
+
+def plain(func):
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    return wrapper
+
+def polite(func):
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        return func(*args, **kwargs)
+    return wrapper
+
+@plain
+def one():
+    """Первая."""
+
+@polite
+def two():
+    """Вторая."""
+
+print(one.__name__, one.__doc__)
+print(two.__name__, two.__doc__)
+```
+
+`@wraps(func)` копирует имя и docstring. Без него в логах и traceback все функции называются `wrapper`, а некоторые фреймворки ругаются на одинаковые имена.
+
+## Декоратор с параметрами
+
+Если у декоратора есть скобки, добавляется ещё один уровень: функция, которая **возвращает декоратор**.
+
+```python run
+from functools import wraps
+
+def repeat(times):
+    def decorator(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for _ in range(times):
+                result = func(*args, **kwargs)
+            return result
+        return wrapper
+    return decorator
+
+@repeat(times=2)
+def ping():
+    print("ping")
+    return "ok"
+
+print(ping())
+```
+
+Читай изнутри наружу: `repeat(times=2)` вызывается первой и возвращает `decorator`, а он уже получает `ping`. То есть `ping = repeat(times=2)(ping)`.
+
+## Порядок нескольких декораторов
+
+```python run
+def bold(func):
+    def wrapper():
+        return "<b>" + func() + "</b>"
+    return wrapper
+
+def italic(func):
+    def wrapper():
+        return "<i>" + func() + "</i>"
+    return wrapper
+
+@bold
+@italic
+def text():
+    return "привет"
+
+print(text())
+```
+
+Ближайший к функции применяется первым: `text = bold(italic(text))`. Порядок важен: если проверка прав стоит под кешем, кеш отдаст чужой ответ, и проверка не выполнится.
+
+## Готовый кеш: functools.cache
+
+```python run
+from functools import cache
+
+calls = 0
+
+@cache
+def slow_square(n):
+    global calls
+    calls += 1
+    return n * n
+
+print(slow_square(9), slow_square(9), slow_square(9))
+print("настоящих вызовов:", calls)
+```
+
+`@cache` запоминает ответ для каждого набора аргументов. У него есть правила:
+
+- аргументы должны быть хешируемыми: список передать нельзя, будет `TypeError: unhashable type: 'list'`;
+- функция должна зависеть **только от аргументов**. Кешировать «текущую погоду» или «баланс счёта» нельзя, ответ застынет;
+- если функция возвращает список, все получат **один и тот же** список, и правка одного испортит кеш.
+
+```python run
+from functools import cache
+
+@cache
+def default_tags():
+    return ["новое"]
+
+mine = default_tags()
+mine.append("моё")
+print(default_tags())
+```
+
+## Итог
+
+- `@deco` над `def f` это `f = deco(f)`.
+- Внутри: `wrapper(*args, **kwargs)`, вызов `func`, **`return` результата**, `@wraps(func)`.
+- Скобки у декоратора значат ещё один уровень вложенности.
+- Несколько декораторов применяются снизу вверх.
+- Замыкание помнит переменную, а не её значение. В цикле спасает `i=i`.
+- `@cache` только для функций, чей ответ зависит лишь от аргументов.

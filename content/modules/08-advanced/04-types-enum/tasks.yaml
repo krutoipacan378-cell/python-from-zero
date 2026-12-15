@@ -1,0 +1,459 @@
+title: Типы и Enum
+minutes: 120
+summary: "Чтение сложных сигнатур, X | None, Callable, Literal, TypedDict, Protocol, Enum и StrEnum."
+topics: [types, optional, enum, protocol]
+
+tasks:
+  - id: annotate-signature
+    kind: code
+    title: Подпиши функцию
+    difficulty: 2
+    topics: [annotations]
+    prompt: |
+      Функция работает, но без типов непонятно, что в неё передавать. Добавь аннотации параметров и результата, тело не меняй:
+      - `prices`: словарь «название: целая цена»;
+      - `limit`: целое число;
+      - результат: список строк.
+    starter: |
+      def cheaper_than(prices, limit):
+          return sorted(name for name, price in prices.items() if price < limit)
+    solution: |
+      def cheaper_than(prices: dict[str, int], limit: int) -> list[str]:
+          return sorted(name for name, price in prices.items() if price < limit)
+    hints:
+      - "Тип параметра пишется после двоеточия, результат после стрелки."
+      - "Словарь со строками и числами: dict[str, int]."
+      - "def cheaper_than(prices: dict[str, int], limit: int) -> list[str]:"
+    tests:
+      - name: типы
+        code: |
+          from typing import get_type_hints
+          hints = get_type_hints(cheaper_than)
+          expect_eq(hints.get("prices"), dict[str, int], "тип prices")
+          expect_eq(hints.get("limit"), int, "тип limit")
+          expect_eq(hints.get("return"), list[str], "тип результата")
+      - name: работает как раньше
+        code: |
+          expect_eq(cheaper_than({"чай": 100, "хлеб": 50, "сыр": 400}, 200), ["хлеб", "чай"], "cheaper_than")
+    wrong:
+      - |
+        def cheaper_than(prices: dict, limit: int) -> list:
+            return sorted(name for name, price in prices.items() if price < limit)
+
+  - id: optional-discount
+    kind: code
+    title: Скидка, которой может не быть
+    difficulty: 2
+    topics: [optional, none]
+    prompt: |
+      Функция `find_discount(code)` возвращает процент скидки или `None`, если промокода нет. Напиши `final_price(price, code)`: цена со скидкой (целая, `//`), а для неизвестного кода цена без изменений. Промокод `TEST` даёт скидку 0, это нормальный код.
+
+      Добавь третий случай: если `price` отрицательная, бросай `ValueError`.
+    starter: |
+      CODES = {"SALE": 20, "HALF": 50, "TEST": 0}
+
+
+      def find_discount(code: str) -> int | None:
+          return CODES.get(code)
+
+
+      def final_price(price: int, code: str) -> int:
+          return price * (100 - find_discount(code)) // 100
+    solution: |
+      CODES = {"SALE": 20, "HALF": 50, "TEST": 0}
+
+
+      def find_discount(code: str) -> int | None:
+          return CODES.get(code)
+
+
+      def final_price(price: int, code: str) -> int:
+          if price < 0:
+              raise ValueError("цена не может быть отрицательной")
+          discount = find_discount(code)
+          if discount is None:
+              return price
+          return price * (100 - discount) // 100
+    hints:
+      - "Сохрани результат find_discount в переменную."
+      - "Проверка is None, а не not discount."
+      - "if discount is None: return price"
+    tests:
+      - name: известные коды
+        code: |
+          expect_eq(final_price(200, "SALE"), 160, "SALE")
+          expect_eq(final_price(200, "TEST"), 200, "TEST")
+      - name: неизвестный код
+        code: |
+          expect_eq(final_price(200, "НЕТ"), 200, "неизвестный код")
+      - name: отрицательная цена
+        code: |
+          for code in ("SALE", "НЕТ"):
+              try:
+                  final_price(-1, code)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError(f"final_price(-1, {code!r}) должен бросить ValueError")
+    wrong:
+      - |
+        CODES = {"SALE": 20, "HALF": 50, "TEST": 0}
+
+
+        def find_discount(code: str) -> int | None:
+            return CODES.get(code)
+
+
+        def final_price(price: int, code: str) -> int:
+            discount = find_discount(code)
+            if discount is None:
+                return price
+            if price < 0:
+                raise ValueError
+            return price * (100 - discount) // 100
+
+  - id: parse-priority
+    kind: code
+    title: Приоритет из текста
+    difficulty: 3
+    topics: [enum, parsing]
+    prompt: |
+      Напиши `Priority(IntEnum)` со значениями `LOW = 1`, `NORMAL = 2`, `HIGH = 3` и функцию `parse_priority(text)`:
+      - понимает имя в любом регистре (`"high"`, `" High "`) и число строкой (`"3"`);
+      - для всего остального бросает `ValueError` с текстом, в котором есть исходная строка.
+    starter: |
+      from enum import IntEnum
+    solution: |
+      from enum import IntEnum
+
+
+      class Priority(IntEnum):
+          LOW = 1
+          NORMAL = 2
+          HIGH = 3
+
+
+      def parse_priority(text: str) -> Priority:
+          clean = text.strip().upper()
+          if clean in Priority.__members__:
+              return Priority[clean]
+          try:
+              return Priority(int(clean))
+          except ValueError:
+              raise ValueError(f"неизвестный приоритет: {text!r}") from None
+    hints:
+      - "По имени: Priority[\"HIGH\"], неизвестное имя даёт KeyError."
+      - "По значению: Priority(3), неизвестное значение даёт ValueError."
+      - "Проверить имя можно так: clean in Priority.__members__."
+    tests:
+      - name: имена
+        code: |
+          expect_eq(parse_priority("high") is Priority.HIGH, True, "high")
+          expect_eq(parse_priority("  Low ") is Priority.LOW, True, "'  Low '")
+      - name: числа
+        code: |
+          expect_eq(parse_priority("2") is Priority.NORMAL, True, "'2'")
+      - name: мусор
+        code: |
+          for bad in ("срочно", "7", ""):
+              try:
+                  parse_priority(bad)
+              except ValueError as e:
+                  assert bad in str(e), f"в сообщении нет исходной строки {bad!r}: {e}"
+              else:
+                  raise AssertionError(f"parse_priority({bad!r}) должен бросить ValueError")
+      - name: сравнение
+        hidden: true
+        code: |
+          expect_eq(sorted([Priority.HIGH, Priority.LOW])[0] is Priority.LOW, True, "сортировка")
+    wrong:
+      - |
+        from enum import IntEnum
+
+
+        class Priority(IntEnum):
+            LOW = 1
+            NORMAL = 2
+            HIGH = 3
+
+
+        def parse_priority(text):
+            return Priority[text.strip().upper()]
+
+  - id: validate-typed
+    kind: code
+    title: Проверка словаря по схеме
+    difficulty: 4
+    topics: [type-hints, validation]
+    prompt: |
+      Аннотации никто не проверяет, но их можно прочитать из кода. Напиши `check(data, schema)`, где `schema` это словарь «ключ: тип», например `{"name": str, "age": int}`. Функция возвращает **список** сообщений об ошибках в порядке схемы:
+      - `нет ключа age`, если ключа нет;
+      - `age: ожидался int, получен str`, если тип другой.
+
+      Нет ошибок, значит пустой список. Значение `True` не считается целым числом: в JSON это разные вещи.
+    starter: |
+      def check(data: dict, schema: dict[str, type]) -> list[str]:
+          errors = []
+          return errors
+    solution: |
+      def check(data: dict, schema: dict[str, type]) -> list[str]:
+          errors = []
+          for key, expected in schema.items():
+              if key not in data:
+                  errors.append(f"нет ключа {key}")
+              elif type(data[key]) is not expected:
+                  errors.append(f"{key}: ожидался {expected.__name__}, получен {type(data[key]).__name__}")
+          return errors
+    hints:
+      - "Обходи schema.items(), а не data."
+      - "Имя типа: int.__name__ это 'int'."
+      - "isinstance(True, int) это True, поэтому сравнивай type(value) is expected."
+    tests:
+      - name: всё верно
+        code: |
+          expect_eq(check({"name": "Аня", "age": 20}, {"name": str, "age": int}), [], "верные данные")
+      - name: ошибки
+        code: |
+          expect_eq(check({"age": "20"}, {"name": str, "age": int}), ["нет ключа name", "age: ожидался int, получен str"], "две ошибки")
+      - name: None это значение
+        hidden: true
+        code: |
+          expect_eq(check({"age": None}, {"age": int}), ["age: ожидался int, получен NoneType"], "age = None")
+      - name: bool не int
+        hidden: true
+        code: |
+          expect_eq(check({"age": True}, {"age": int}), ["age: ожидался int, получен bool"], "age = True")
+    wrong:
+      - |
+        def check(data, schema):
+            errors = []
+            for key, expected in schema.items():
+                value = data.get(key)
+                if value is None:
+                    errors.append(f"нет ключа {key}")
+                elif not isinstance(value, expected):
+                    errors.append(f"{key}: ожидался {expected.__name__}, получен {type(value).__name__}")
+            return errors
+
+  - id: predict-enum-compare
+    kind: predict
+    title: Равно или не равно
+    difficulty: 2
+    topics: [enum, strenum]
+    code: |
+      from enum import Enum, StrEnum
+
+      class A(Enum):
+          ON = "on"
+          OFF = "off"
+
+      class B(StrEnum):
+          ON = "on"
+
+      print(A.ON == "on", B.ON == "on")
+      print(A("off").name, A["ON"].value)
+      print(A.ON in ["on", "off"], B.ON in ["on", "off"])
+      print(f"{B.ON}", A.ON)
+    output: |
+      False True
+      OFF on
+      False True
+      on A.ON
+    explanation: |
+      Обычный `Enum` не равен своему значению, поэтому `in` со списком строк тоже даёт `False`. `StrEnum` ведёт себя как строка и в сравнении, и при печати. `A("off")` ищет по значению, `A["ON"]` по имени.
+
+  - id: predict-hint-no-check
+    kind: predict
+    title: Обещание без проверки
+    difficulty: 2
+    topics: [annotations]
+    code: |
+      from typing import Literal
+
+      def mode(value: Literal["fast", "slow"] = "fast") -> int:
+          if value == "fast":
+              return 1
+          if value == "slow":
+              return 2
+
+      print(mode("slow"))
+      print(mode("medium"))
+      print(mode.__annotations__["return"].__name__)
+    output: |
+      2
+      None
+      int
+    explanation: |
+      `"medium"` не входит в `Literal`, но Python это не проверяет. Ни одно условие не сработало, функция дошла до конца и вернула `None`, хотя обещала `int`. Проверяльщик типов поймал бы обе проблемы без запуска.
+
+  - id: bug-optional-ignored
+    kind: findbug
+    inline: true
+    title: Город неизвестного пользователя
+    difficulty: 2
+    topics: [optional, none]
+    prompt: |
+      ИИ написал функцию с честными типами, но сам же на них не посмотрел. Для Ани работает, а для незнакомого имени:
+      ```
+      AttributeError: 'NoneType' object has no attribute 'upper'
+      ```
+      Нужно, чтобы для неизвестных возвращалось `"НЕИЗВЕСТНО"`. Найди строку.
+    code: |
+      CITIES = {"Аня": "Казань", "Борис": "Уфа"}
+
+
+      def city_of(name: str) -> str | None:
+          return CITIES.get(name)
+
+
+      def city_label(name: str) -> str:
+          return city_of(name).upper()
+    bugLines: [9]
+    explanation: |
+      Сигнатура `city_of` обещает `str | None`, а результат используют сразу, без проверки. Сама `city_of` написана верно: `None` там задуман. Проверять должен тот, кто вызывает.
+    solution: |
+      CITIES = {"Аня": "Казань", "Борис": "Уфа"}
+
+
+      def city_of(name: str) -> str | None:
+          return CITIES.get(name)
+
+
+      def city_label(name: str) -> str:
+          city = city_of(name)
+          if city is None:
+              return "НЕИЗВЕСТНО"
+          return city.upper()
+    hints:
+      - "Что может вернуть city_of, судя по сигнатуре?"
+      - "Где этот случай не учтён?"
+      - "Сохрани результат в переменную и проверь is None."
+    tests:
+      - name: известный
+        code: |
+          expect_eq(city_label("Аня"), "КАЗАНЬ", "city_label('Аня')")
+      - name: неизвестный
+        code: |
+          expect_eq(city_label("Вера"), "НЕИЗВЕСТНО", "city_label('Вера')")
+
+  - id: bug-hint-lies
+    kind: findbug
+    title: Функция обещала строку
+    difficulty: 3
+    topics: [return, annotations]
+    prompt: |
+      `grade(score) -> str` для некоторых баллов возвращает `None`. Проверяли на 95, 75 и 30, всё было хорошо. Найди строку с условием, из-за которого часть баллов никуда не попадает.
+    code: |
+      def grade(score: int) -> str:
+          if score >= 90:
+              return "отлично"
+          elif score > 70:
+              return "хорошо"
+          elif score < 70:
+              return "плохо"
+    bugLines: [4]
+    alsoOk: [6]
+    explanation: |
+      Балл 70 не проходит ни `> 70`, ни `< 70`, и функция заканчивается без `return`. mypy сообщил бы `Missing return statement`. Исправление: `>= 70`. И последнюю ветку лучше сделать обычным `else` или `return` без условия: тогда функция обязательно что-то вернёт.
+    solution: |
+      def grade(score: int) -> str:
+          if score >= 90:
+              return "отлично"
+          if score >= 70:
+              return "хорошо"
+          return "плохо"
+    hints:
+      - "Проверь значения на границах."
+      - "Что вернёт grade(70)?"
+      - "score >= 70, а последняя ветка без условия."
+    tests:
+      - name: обычные баллы
+        code: |
+          expect_eq([grade(95), grade(75), grade(30)], ["отлично", "хорошо", "плохо"], "оценки")
+      - name: границы
+        code: |
+          expect_eq([grade(90), grade(70), grade(69)], ["отлично", "хорошо", "плохо"], "оценки на границах")
+
+  - id: bug-enum-json
+    kind: findbug
+    title: Статус не сохраняется
+    difficulty: 3
+    topics: [enum, json]
+    prompt: |
+      Сохранение задачи падает:
+      ```
+      TypeError: Object of type Status is not JSON serializable
+      ```
+      В файле должен быть статус строкой, например `"done"`. Найди строку.
+    code: |
+      import json
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          DONE = "done"
+
+
+      def dump_task(title: str, status: Status) -> str:
+          return json.dumps({"title": title, "status": status}, ensure_ascii=False)
+
+
+      def load_task(text: str) -> tuple[str, Status]:
+          data = json.loads(text)
+          return data["title"], Status(data["status"])
+    bugLines: [11]
+    alsoOk: [5]
+    explanation: |
+      `json` не знает, что делать с элементом обычного `Enum`. Варианты: записывать `status.value` или унаследовать класс от `StrEnum`. Функция `load_task` уже умеет собирать статус обратно по значению.
+    solution: |
+      import json
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          DONE = "done"
+
+
+      def dump_task(title: str, status: Status) -> str:
+          return json.dumps({"title": title, "status": status.value}, ensure_ascii=False)
+
+
+      def load_task(text: str) -> tuple[str, Status]:
+          data = json.loads(text)
+          return data["title"], Status(data["status"])
+    hints:
+      - "Какой объект попадает в json.dumps?"
+      - "Как получить из элемента Enum его строку?"
+      - "status.value"
+    tests:
+      - name: запись
+        code: |
+          expect_eq(json.loads(dump_task("чай", Status.DONE)), {"title": "чай", "status": "done"}, "dump_task")
+      - name: туда и обратно
+        code: |
+          title, status = load_task(dump_task("чай", Status.NEW))
+          expect_eq((title, status is Status.NEW), ("чай", True), "load_task(dump_task(...))")
+
+quiz:
+  - q: "Что значит Callable[[int, str], bool]?"
+    options: ["Список из int и str", "Функция: принимает int и str, возвращает bool", "Кортеж из трёх типов", "Функция без параметров"]
+    answer: 1
+    explain: "В квадратных скобках параметры, после запятой результат."
+  - q: "Функция возвращает User | None. Что сделать перед user.name?"
+    options: ["Ничего", "Вызвать str(user)", "Проверить user is None", "Добавить # type: ignore"]
+    answer: 2
+    explain: "None в типе значит, что такой ответ возможен и его надо обработать."
+  - q: "Что из этого защищает от неверного значения при запуске?"
+    options: ["Enum", "Literal", "TypedDict", "Аннотация int"]
+    answer: 0
+    explain: "Status('мусор') бросит ValueError, остальное видит только проверяльщик типов."
+  - q: "Status.PAID = 'paid'. Как получить элемент по строке 'paid' из JSON?"
+    options: ["Status['paid']", "Status.paid", "str(Status.PAID)", "Status('paid')"]
+    answer: 3
+    explain: "Круглые скобки ищут по значению, квадратные по имени."
+  - q: "В диффе ИИ исчезла ошибка mypy, зато появилось # type: ignore. Что это значит?"
+    options: ["Баг исправлен", "Проверку отключили, проблема могла остаться", "Код стал быстрее", "Так положено"]
+    answer: 1
+    explain: "Комментарий только заглушает сообщение."
