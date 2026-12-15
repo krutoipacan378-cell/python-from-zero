@@ -1,0 +1,53 @@
+title: Склад теряет и чужое, и своё
+difficulty: 3
+after: 07-oop
+task: |
+  Сделай класс `Stock(items)`, где `items` это список словарей с ключами `name` и `qty`. Метод `drop_empty()` удаляет товары с нулевым количеством. Список, переданный в конструктор, меняться не должен.
+code: |
+  class Stock:
+      def __init__(self, items):
+          self.items = items
+
+      def drop_empty(self):
+          for item in self.items:
+              if item["qty"] == 0:
+                  self.items.remove(item)
+
+      def names(self):
+          return [item["name"] for item in self.items]
+bugs:
+  - lines: [3]
+    category: shared-state
+    also: [scope]
+    explanation: |
+      Объект запомнил ссылку на чужой список, поэтому `drop_empty` удаляет товары и у того, кто этот список передал. Нужна копия: `self.items = list(items)`.
+  - lines: [6, 8]
+    category: mutation-iteration
+    explanation: |
+      `remove` внутри обхода сдвигает список, и следующий элемент пропускается: из двух пустых товаров подряд удаляется только один. Надёжнее собрать новый список: `[i for i in self.items if i["qty"] != 0]`.
+fixed: |
+  class Stock:
+      def __init__(self, items):
+          self.items = list(items)
+
+      def drop_empty(self):
+          self.items = [item for item in self.items if item["qty"] != 0]
+
+      def names(self):
+          return [item["name"] for item in self.items]
+tests:
+  - name: один пустой
+    code: |
+      s = Stock([{"name": "чай", "qty": 0}, {"name": "хлеб", "qty": 2}])
+      s.drop_empty()
+      expect_eq(s.names(), ["хлеб"], "names()")
+  - name: пустые подряд
+    code: |
+      s = Stock([{"name": "чай", "qty": 0}, {"name": "сыр", "qty": 0}, {"name": "хлеб", "qty": 2}])
+      s.drop_empty()
+      expect_eq(s.names(), ["хлеб"], "names()")
+  - name: исходный список
+    code: |
+      data = [{"name": "чай", "qty": 0}]
+      Stock(data).drop_empty()
+      expect_eq(len(data), 1, "длина исходного списка")

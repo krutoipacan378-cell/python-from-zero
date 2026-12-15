@@ -14,6 +14,7 @@ import { Workspace } from "@/features/workspace/Workspace";
 import { useWorkspace } from "@/features/workspace/store";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/cn";
+import { plural } from "@/lib/plural";
 import { Spinner } from "@/ui/Spinner";
 import { mdxComponents } from "./mdxComponents";
 import { TaskList } from "./Tasks";
@@ -225,7 +226,7 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
                 <dt className="text-subtle">Квиз</dt>
                 <dd className="tnum mt-0.5">
                   <a href="#quiz" className="text-fg transition-colors hover:text-accent">
-                    {stats.quiz ? `${stats.quiz.correct} из ${stats.quiz.total}` : `${lesson.quiz.length} вопроса`}
+                    {stats.quiz ? `${stats.quiz.correct} из ${stats.quiz.total}` : `${lesson.quiz.length} ${plural(lesson.quiz.length, "вопрос", "вопроса", "вопросов")}`}
                   </a>
                 </dd>
               </div>

@@ -1,0 +1,679 @@
+title: Датаклассы
+minutes: 120
+summary: "@dataclass, field и default_factory, __post_init__, frozen и replace, asdict и JSON, Enum."
+topics: [dataclass, enum, json]
+
+tasks:
+  - id: product-dataclass
+    kind: code
+    title: Товар в две строки
+    difficulty: 1
+    topics: [dataclass]
+    prompt: |
+      Перепиши товар датаклассом `Product` с полями `name` (строка), `price` (целое) и `qty` (целое, по умолчанию 1). Добавь свойство `total`: цена, умноженная на количество.
+    starter: |
+      from dataclasses import dataclass
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Product:
+          name: str
+          price: int
+          qty: int = 1
+
+          @property
+          def total(self):
+              return self.price * self.qty
+    hints:
+      - "Каждое поле это строка «имя: тип»."
+      - "Поле с умолчанием идёт последним: qty: int = 1."
+      - "Над total поставь @property."
+    tests:
+      - name: поля
+        code: |
+          p = Product("чай", 100)
+          expect_eq((p.name, p.price, p.qty), ("чай", 100, 1), "поля")
+          expect_eq(repr(p), "Product(name='чай', price=100, qty=1)", "repr")
+      - name: total
+        code: |
+          p = Product("чай", 100, 3)
+          expect_eq(p.total, 300, "total")
+          p.qty = 5
+          expect_eq(p.total, 500, "total после изменения qty")
+      - name: равенство
+        hidden: true
+        code: |
+          expect_eq(Product("чай", 100) == Product("чай", 100), True, "одинаковые товары равны")
+    wrong:
+      - |
+        from dataclasses import dataclass
+
+
+        @dataclass
+        class Product:
+            name: str
+            price: int
+            qty = 1
+
+            @property
+            def total(self):
+                return self.price * self.qty
+
+  - id: playlist-factory
+    kind: code
+    title: Плейлист со списком
+    difficulty: 2
+    topics: [default_factory]
+    prompt: |
+      Датакласс `Playlist` с полями `title` и `songs` (список, по умолчанию пустой, **свой у каждого** плейлиста). Метод `add(song)` добавляет песню, только если её ещё нет, и возвращает `True`, если добавил, иначе `False`.
+    starter: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Playlist:
+          title: str
+          songs: list = []
+    solution: |
+      from dataclasses import dataclass, field
+
+
+      @dataclass
+      class Playlist:
+          title: str
+          songs: list = field(default_factory=list)
+
+          def add(self, song):
+              if song in self.songs:
+                  return False
+              self.songs.append(song)
+              return True
+    hints:
+      - "Запусти заготовку и прочитай сообщение об ошибке."
+      - "from dataclasses import dataclass, field"
+      - "songs: list = field(default_factory=list)"
+    tests:
+      - name: добавление
+        code: |
+          p = Playlist("дорога")
+          expect_eq(p.add("Утекай"), True, "первая")
+          expect_eq(p.add("Утекай"), False, "повтор")
+          expect_eq(p.songs, ["Утекай"], "songs")
+      - name: у каждого свой
+        code: |
+          a, b = Playlist("a"), Playlist("b")
+          a.add("Утекай")
+          expect_eq(b.songs, [], "второй плейлист")
+      - name: готовый список
+        hidden: true
+        code: |
+          expect_eq(Playlist("a", ["x"]).songs, ["x"], "Playlist('a', ['x']).songs")
+    wrong:
+      - |
+        from dataclasses import dataclass
+
+        EMPTY = []
+
+
+        @dataclass
+        class Playlist:
+            title: str
+            songs: list = None
+
+            def __post_init__(self):
+                self.songs = EMPTY
+
+            def add(self, song):
+                if song in self.songs:
+                    return False
+                self.songs.append(song)
+                return True
+
+  - id: validate-signup
+    kind: code
+    title: Анкета с проверкой
+    difficulty: 3
+    topics: [__post_init__, validation]
+    prompt: |
+      Датакласс `Signup(email, age)`. При создании:
+      - email очищается от пробелов по краям и приводится к нижнему регистру;
+      - возраст превращается в `int` (из формы приходит строка);
+      - `ValueError`, если в email нет `@`, если возраст не число или не в диапазоне 14–120.
+    starter: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Signup:
+          email: str
+          age: int
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Signup:
+          email: str
+          age: int
+
+          def __post_init__(self):
+              self.email = self.email.strip().lower()
+              self.age = int(self.age)
+              if "@" not in self.email:
+                  raise ValueError("в email нет @")
+              if not 14 <= self.age <= 120:
+                  raise ValueError("возраст должен быть от 14 до 120")
+    hints:
+      - "Проверки пишут в методе __post_init__(self)."
+      - "Сначала приведи данные в порядок, потом проверяй."
+      - "int(\"abc\") сам бросит ValueError, ловить его не нужно."
+    tests:
+      - name: очистка
+        code: |
+          s = Signup("  Anya@Mail.RU ", "20")
+          expect_eq((s.email, s.age), ("anya@mail.ru", 20), "поля после создания")
+      - name: плохие данные
+        code: |
+          for email, age in [("anya", 20), ("a@x.ru", 13), ("a@x.ru", "121"), ("a@x.ru", "много")]:
+              try:
+                  Signup(email, age)
+              except ValueError:
+                  pass
+              else:
+                  raise AssertionError(f"Signup({email!r}, {age!r}) должен бросить ValueError")
+      - name: границы
+        hidden: true
+        code: |
+          expect_eq(Signup("a@x.ru", 14).age, 14, "14 лет можно")
+          expect_eq(Signup("a@x.ru", 120).age, 120, "120 лет можно")
+    wrong:
+      - |
+        from dataclasses import dataclass
+
+
+        @dataclass
+        class Signup:
+            email: str
+            age: int
+
+            def __post_init__(self):
+                self.email = self.email.strip().lower()
+                self.age = int(self.age)
+                if "@" not in self.email:
+                    raise ValueError("в email нет @")
+                if not 14 < self.age < 120:
+                    raise ValueError("возраст")
+      - |
+        from dataclasses import dataclass
+
+
+        @dataclass
+        class Signup:
+            email: str
+            age: int
+
+            def __post_init__(self):
+                if "@" not in self.email:
+                    raise ValueError("в email нет @")
+                if not 14 <= int(self.age) <= 120:
+                    raise ValueError("возраст")
+
+  - id: orders-json
+    kind: code
+    title: Заказ в JSON и обратно
+    difficulty: 4
+    topics: [asdict, json]
+    prompt: |
+      Даны датаклассы `Item` и `Order`. Напиши функции:
+      - `save(order, path)` записывает заказ в JSON-файл;
+      - `load(path)` читает файл и возвращает `Order`, в котором `items` это список объектов `Item`, а не словарей.
+
+      После `save` и `load` должен получиться равный заказ.
+    starter: |
+      import json
+      from dataclasses import dataclass, field, asdict
+
+
+      @dataclass
+      class Item:
+          name: str
+          price: int
+
+
+      @dataclass
+      class Order:
+          client: str
+          items: list = field(default_factory=list)
+
+          def total(self):
+              return sum(item.price for item in self.items)
+    solution: |
+      import json
+      from dataclasses import dataclass, field, asdict
+
+
+      @dataclass
+      class Item:
+          name: str
+          price: int
+
+
+      @dataclass
+      class Order:
+          client: str
+          items: list = field(default_factory=list)
+
+          def total(self):
+              return sum(item.price for item in self.items)
+
+
+      def save(order, path):
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(asdict(order), f, ensure_ascii=False)
+
+
+      def load(path):
+          with open(path, encoding="utf-8") as f:
+              data = json.load(f)
+          return Order(data["client"], [Item(**d) for d in data["items"]])
+    hints:
+      - "asdict(order) превратит в словари и заказ, и товары внутри."
+      - "После json.load товары это словари, из каждого надо собрать Item."
+      - "[Item(**d) for d in data[\"items\"]]"
+    tests:
+      - name: туда и обратно
+        code: |
+          o = Order("Аня", [Item("чай", 100), Item("хлеб", 50)])
+          save(o, "o.json")
+          back = load("o.json")
+          expect_eq(back == o, True, "load(save(order)) == order")
+          expect_eq(back.total(), 150, "total() загруженного заказа")
+      - name: файл это JSON
+        code: |
+          save(Order("Аня", [Item("чай", 100)]), "o.json")
+          with open("o.json", encoding="utf-8") as f:
+              expect_eq(json.load(f), {"client": "Аня", "items": [{"name": "чай", "price": 100}]}, "содержимое файла")
+      - name: пустой заказ
+        hidden: true
+        code: |
+          save(Order("Борис"), "e.json")
+          expect_eq(load("e.json").total(), 0, "total пустого заказа")
+    wrong:
+      - |
+        import json
+        from dataclasses import dataclass, field, asdict
+
+
+        @dataclass
+        class Item:
+            name: str
+            price: int
+
+
+        @dataclass
+        class Order:
+            client: str
+            items: list = field(default_factory=list)
+
+            def total(self):
+                return sum(item.price for item in self.items)
+
+
+        def save(order, path):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(asdict(order), f, ensure_ascii=False)
+
+
+        def load(path):
+            with open(path, encoding="utf-8") as f:
+                return Order(**json.load(f))
+
+  - id: order-status
+    kind: code
+    title: Статусы заказа
+    difficulty: 3
+    topics: [enum, frozen]
+    prompt: |
+      Напиши `Status(Enum)` со значениями `NEW = "new"`, `PAID = "paid"`, `SENT = "sent"` и **замороженный** датакласс `Order(number, status=Status.NEW)` с методом `next()`. Он возвращает **новый** заказ со следующим статусом: `NEW`, затем `PAID`, затем `SENT`. Для `SENT` бросает `ValueError`.
+    starter: |
+      from dataclasses import dataclass, replace
+      from enum import Enum
+    solution: |
+      from dataclasses import dataclass, replace
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          PAID = "paid"
+          SENT = "sent"
+
+
+      NEXT = {Status.NEW: Status.PAID, Status.PAID: Status.SENT}
+
+
+      @dataclass(frozen=True)
+      class Order:
+          number: int
+          status: Status = Status.NEW
+
+          def next(self):
+              if self.status not in NEXT:
+                  raise ValueError("заказ уже отправлен")
+              return replace(self, status=NEXT[self.status])
+    hints:
+      - "Переходы удобно хранить словарём: статус и следующий за ним."
+      - "Заморозка: @dataclass(frozen=True)."
+      - "return replace(self, status=NEXT[self.status])"
+    tests:
+      - name: переходы
+        code: |
+          o = Order(7)
+          paid = o.next()
+          expect_eq(paid.status is Status.PAID, True, "после первого next()")
+          expect_eq(paid.next().status is Status.SENT, True, "после второго next()")
+          expect_eq(paid.number, 7, "номер сохранился")
+      - name: исходный не изменился
+        code: |
+          o = Order(7)
+          o.next()
+          expect_eq(o.status is Status.NEW, True, "статус исходного заказа")
+      - name: конец пути
+        code: |
+          try:
+              Order(1, Status.SENT).next()
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("next() для SENT должен бросить ValueError")
+      - name: заморожен
+        hidden: true
+        code: |
+          o = Order(1)
+          try:
+              o.status = Status.PAID
+          except AttributeError:
+              pass
+          else:
+              raise AssertionError("заказ должен быть замороженным")
+          expect_eq(Status("paid") is Status.PAID, True, "Status('paid')")
+    wrong:
+      - |
+        from dataclasses import dataclass
+        from enum import Enum
+
+
+        class Status(Enum):
+            NEW = "new"
+            PAID = "paid"
+            SENT = "sent"
+
+
+        @dataclass
+        class Order:
+            number: int
+            status: Status = Status.NEW
+
+            def next(self):
+                if self.status is Status.SENT:
+                    raise ValueError("отправлен")
+                self.status = Status.PAID if self.status is Status.NEW else Status.SENT
+                return self
+
+  - id: predict-type-ignored
+    kind: predict
+    title: Обещали int
+    difficulty: 2
+    topics: [type-hints]
+    code: |
+      from dataclasses import dataclass
+
+      @dataclass
+      class Ticket:
+          price: int
+          count: int = 2
+
+          def total(self):
+              return self.price * self.count
+
+      print(Ticket(50).total())
+      print(Ticket("50").total())
+      print(Ticket(50) == Ticket(50, 2))
+    output: |
+      100
+      5050
+      True
+    explanation: |
+      Аннотация `int` ничего не проверяет. Строка `"50"`, умноженная на 2, повторяется дважды. Программа не упала, а посчитала чушь, и это хуже ошибки. Третья строка: датаклассы равны, если равны все поля, а `count` по умолчанию 2.
+
+  - id: predict-replace-shared
+    kind: predict
+    title: Копия с секретом
+    difficulty: 4
+    topics: [replace, mutable]
+    code: |
+      from dataclasses import dataclass, field, replace
+
+      @dataclass
+      class Config:
+          name: str
+          tags: list = field(default_factory=list)
+
+      a = Config("a", ["x"])
+      b = replace(a, name="b")
+      b.tags.append("y")
+      b.name = "c"
+      print(a)
+      print(b)
+    output: |
+      Config(name='a', tags=['x', 'y'])
+      Config(name='c', tags=['x', 'y'])
+    explanation: |
+      `replace` создаёт новый объект, но значения полей переносит как есть, поэтому список `tags` у двух объектов один. Имя это строка, её просто переставили. Нужна отдельная копия списка: `replace(a, name="b", tags=list(a.tags))`.
+
+  - id: bug-csv-dataclass
+    kind: findbug
+    inline: true
+    title: Корзина из CSV
+    difficulty: 3
+    topics: [dataclass, types, csv]
+    prompt: |
+      ИИ читает товары из `cart.csv` в датаклассы. В классе написано `price: int`, но запуск падает:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 16, in <module>
+          print(sum(p.price for p in products))
+      TypeError: unsupported operand type(s) for +: 'int' and 'str'
+      ```
+      Строка 16 правильная. Найди, где в объект попадает значение не того типа.
+    files:
+      cart.csv: |
+        name,price
+        чай,100
+        хлеб,50
+    code: |
+      import csv
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Product:
+          name: str
+          price: int
+
+
+      with open("cart.csv", encoding="utf-8", newline="") as f:
+          products = [Product(row["name"], row["price"]) for row in csv.DictReader(f)]
+
+
+      # сумма корзины
+      print(sum(p.price for p in products))
+    bugLines: [12]
+    alsoOk: [8]
+    explanation: |
+      CSV отдаёт только строки, а `price: int` ничего не преобразует: в объекте лежит `"100"`. Либо `int(row["price"])` при чтении, либо `self.price = int(self.price)` в `__post_init__`. Второй вариант защищает от всех источников сразу.
+    solution: |
+      import csv
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Product:
+          name: str
+          price: int
+
+
+      with open("cart.csv", encoding="utf-8", newline="") as f:
+          products = [Product(row["name"], int(row["price"])) for row in csv.DictReader(f)]
+
+
+      # сумма корзины
+      print(sum(p.price for p in products))
+    hints:
+      - "Какого типа все значения из csv.DictReader?"
+      - "Проверяет ли датакласс аннотации?"
+      - "int(row[\"price\"])"
+    tests:
+      - name: корзина
+        output: "150"
+      - name: другие цены
+        files:
+          cart.csv: "name,price\nсыр,9\nмолоко,10\n"
+        output: "19"
+
+  - id: bug-no-annotation
+    kind: findbug
+    title: Лишний аргумент
+    difficulty: 2
+    topics: [dataclass]
+    prompt: |
+      Создание выполненной задачи падает:
+      ```
+      TypeError: Task.__init__() takes 2 positional arguments but 3 were given
+      ```
+      Найди строку.
+    code: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Task:
+          title: str
+          done = False
+
+          def label(self):
+              mark = "x" if self.done else " "
+              return f"[{mark}] {self.title}"
+
+
+      print(Task("хлеб", True).label())
+      print(Task("молоко").label())
+    bugLines: [7]
+    explanation: |
+      У `done` нет аннотации, поэтому для `@dataclass` это не поле, а обычный атрибут класса. В `__init__` попал только `title`. «2 positional arguments» это `self` и `title`. Нужно `done: bool = False`.
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Task:
+          title: str
+          done: bool = False
+
+          def label(self):
+              mark = "x" if self.done else " "
+              return f"[{mark}] {self.title}"
+
+
+      print(Task("хлеб", True).label())
+      print(Task("молоко").label())
+    hints:
+      - "Какие строки класса @dataclass считает полями?"
+      - "Сравни строки 6 и 7."
+      - "done: bool = False"
+    tests:
+      - name: метки
+        output: "[x] хлеб\n[ ] молоко"
+
+  - id: bug-enum-string
+    kind: findbug
+    title: Оплаченные заказы не находятся
+    difficulty: 3
+    topics: [enum]
+    prompt: |
+      `paid_total` всегда возвращает `0`, хотя оплаченные заказы есть. Ошибок нет. Найди строку.
+    code: |
+      from dataclasses import dataclass
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          PAID = "paid"
+
+
+      @dataclass
+      class Order:
+          amount: int
+          status: Status
+
+
+      def paid_total(orders):
+          return sum(o.amount for o in orders if o.status == "paid")
+    bugLines: [17]
+    explanation: |
+      `Status.PAID == "paid"` это `False`: элемент Enum не равен своему значению. Условие никогда не выполняется, и сумма пустой последовательности равна нулю. Сравнивать нужно с `Status.PAID`.
+    solution: |
+      from dataclasses import dataclass
+      from enum import Enum
+
+
+      class Status(Enum):
+          NEW = "new"
+          PAID = "paid"
+
+
+      @dataclass
+      class Order:
+          amount: int
+          status: Status
+
+
+      def paid_total(orders):
+          return sum(o.amount for o in orders if o.status is Status.PAID)
+    hints:
+      - "Какого типа o.status, а какого \"paid\"?"
+      - "Равен ли элемент Enum своему .value?"
+      - "o.status is Status.PAID"
+    tests:
+      - name: есть оплаченные
+        code: |
+          orders = [Order(100, Status.PAID), Order(50, Status.NEW), Order(30, Status.PAID)]
+          expect_eq(paid_total(orders), 130, "paid_total")
+      - name: нет оплаченных
+        code: |
+          expect_eq(paid_total([Order(50, Status.NEW)]), 0, "paid_total")
+
+quiz:
+  - q: "Что создаёт @dataclass без параметров?"
+    options: ["Только __init__", "__init__, __repr__ и __eq__", "Проверку типов", "JSON"]
+    answer: 1
+    explain: "Типы при этом не проверяются."
+  - q: "Как дать полю пустой список по умолчанию?"
+    options: ["items: list = []", "items = list", "items: list = field(default_factory=list)", "items: list = None"]
+    answer: 2
+    explain: "default_factory вызывается для каждого объекта отдельно."
+  - q: "Где проверять данные датакласса при создании?"
+    options: ["В __post_init__", "В __repr__", "В аннотации", "Нигде, Python проверит сам"]
+    answer: 0
+    explain: "__post_init__ вызывается сразу после сгенерированного __init__."
+  - q: "Как получить изменённую копию замороженного датакласса?"
+    options: ["Присвоить полю", "copy()", "asdict(obj)", "replace(obj, поле=значение)"]
+    answer: 3
+    explain: "replace создаёт новый объект, исходный не меняется."
+  - q: "Чему равно Status.PAID == 'paid' для обычного Enum?"
+    options: ["True", "False", "Ошибка", "None"]
+    answer: 1
+    explain: "Сравнивай с элементом Enum или бери .value."

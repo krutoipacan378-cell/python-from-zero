@@ -1,0 +1,651 @@
+title: Классы и объекты
+minutes: 150
+summary: class, __init__, self, атрибуты и методы, общее состояние класса, @property, @classmethod.
+topics: [class, self, property]
+
+tasks:
+  - id: user-class
+    kind: code
+    title: Первый класс
+    difficulty: 1
+    topics: [class, __init__]
+    prompt: |
+      Напиши класс `User` с атрибутами `name` и `age` и методом `greet()`, который **возвращает** строку `Привет, я Аня, мне 20`. Печатать ничего не нужно.
+    starter: |
+      class User:
+          pass
+    solution: |
+      class User:
+          def __init__(self, name, age):
+              self.name = name
+              self.age = age
+
+          def greet(self):
+              return f"Привет, я {self.name}, мне {self.age}"
+    hints:
+      - "Нужны два метода: __init__ и greet."
+      - "В __init__ сохрани оба значения через self."
+      - "greet делает return f-строки с self.name и self.age."
+    tests:
+      - name: приветствие
+        code: |
+          expect_eq(User("Аня", 20).greet(), "Привет, я Аня, мне 20", "greet()")
+      - name: два пользователя
+        code: |
+          a, b = User("Аня", 20), User("Борис", 31)
+          expect_eq(a.greet(), "Привет, я Аня, мне 20", "первый")
+          expect_eq(b.greet(), "Привет, я Борис, мне 31", "второй")
+      - name: возраст изменился
+        hidden: true
+        code: |
+          u = User("Аня", 20)
+          u.age = 21
+          expect_eq(u.greet(), "Привет, я Аня, мне 21", "после изменения age")
+    wrong:
+      - |
+        class User:
+            def __init__(self, name, age):
+                self.name = name
+                self.age = age
+
+            def greet(self):
+                print(f"Привет, я {self.name}, мне {self.age}")
+      - |
+        class User:
+            def __init__(self, name, age):
+                self.name = name
+                self.age = age
+                self.text = f"Привет, я {name}, мне {age}"
+
+            def greet(self):
+                return self.text
+
+  - id: bank-account
+    kind: code
+    title: Банковский счёт
+    difficulty: 2
+    topics: [methods, raise]
+    prompt: |
+      Класс `Account(owner, balance=0)`:
+      - `deposit(amount)` пополняет счёт;
+      - `withdraw(amount)` снимает деньги, а если их не хватает, бросает `ValueError`;
+      - оба метода бросают `ValueError`, если `amount <= 0`, и **возвращают новый баланс**.
+
+      После ошибки баланс не должен измениться.
+    starter: |
+      class Account:
+          def __init__(self, owner, balance=0):
+              self.owner = owner
+              self.balance = balance
+    solution: |
+      class Account:
+          def __init__(self, owner, balance=0):
+              self.owner = owner
+              self.balance = balance
+
+          def deposit(self, amount):
+              if amount <= 0:
+                  raise ValueError("сумма должна быть положительной")
+              self.balance += amount
+              return self.balance
+
+          def withdraw(self, amount):
+              if amount <= 0:
+                  raise ValueError("сумма должна быть положительной")
+              if amount > self.balance:
+                  raise ValueError("недостаточно денег")
+              self.balance -= amount
+              return self.balance
+    hints:
+      - "Сначала проверки, потом изменение баланса."
+      - "Снять ровно весь баланс можно: сравнивай через >."
+      - "В конце каждого метода return self.balance."
+    tests:
+      - name: пополнить и снять
+        code: |
+          a = Account("Аня", 100)
+          expect_eq(a.deposit(50), 150, "deposit(50)")
+          expect_eq(a.withdraw(150), 0, "withdraw(150): можно снять всё")
+      - name: не хватает денег
+        code: |
+          a = Account("Аня", 100)
+          try:
+              a.withdraw(101)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("withdraw(101) при балансе 100 должен бросить ValueError")
+          expect_eq(a.balance, 100, "баланс после ошибки")
+      - name: отрицательная сумма
+        hidden: true
+        code: |
+          a = Account("Аня", 100)
+          for method in (a.deposit, a.withdraw):
+              for amount in (0, -10):
+                  try:
+                      method(amount)
+                  except ValueError:
+                      pass
+                  else:
+                      raise AssertionError(f"{method.__name__}({amount}) должен бросить ValueError")
+          expect_eq(a.balance, 100, "баланс после ошибок")
+    wrong:
+      - |
+        class Account:
+            def __init__(self, owner, balance=0):
+                self.owner = owner
+                self.balance = balance
+
+            def deposit(self, amount):
+                self.balance += amount
+                return self.balance
+
+            def withdraw(self, amount):
+                if amount > self.balance:
+                    raise ValueError("недостаточно денег")
+                self.balance -= amount
+                return self.balance
+      - |
+        class Account:
+            def __init__(self, owner, balance=0):
+                self.owner = owner
+                self.balance = balance
+
+            def deposit(self, amount):
+                if amount <= 0:
+                    raise ValueError("сумма")
+                self.balance += amount
+                return self.balance
+
+            def withdraw(self, amount):
+                if amount <= 0:
+                    raise ValueError("сумма")
+                self.balance -= amount
+                if self.balance < 0:
+                    raise ValueError("недостаточно денег")
+                return self.balance
+
+  - id: todo-list
+    kind: code
+    title: Список дел
+    difficulty: 3
+    topics: [methods, list]
+    prompt: |
+      Класс `TodoList`:
+      - `add(text)` добавляет дело и возвращает его номер, нумерация с 1;
+      - `done(number)` отмечает дело выполненным, для неизвестного номера бросает `KeyError`;
+      - `pending()` возвращает список текстов невыполненных дел в порядке добавления.
+
+      Списки разных объектов `TodoList` не должны смешиваться.
+    starter: |
+      class TodoList:
+          pass
+    solution: |
+      class TodoList:
+          def __init__(self):
+              self._texts = {}
+              self._done = set()
+
+          def add(self, text):
+              number = len(self._texts) + 1
+              self._texts[number] = text
+              return number
+
+          def done(self, number):
+              if number not in self._texts:
+                  raise KeyError(number)
+              self._done.add(number)
+
+          def pending(self):
+              return [text for n, text in self._texts.items() if n not in self._done]
+    hints:
+      - "Удобно хранить словарь «номер: текст» и множество выполненных номеров."
+      - "Оба хранилища создавай в __init__, а не в теле класса."
+      - "done: если номера нет в словаре, raise KeyError(number), иначе добавь его в множество."
+    tests:
+      - name: добавить и отметить
+        code: |
+          t = TodoList()
+          expect_eq(t.add("хлеб"), 1, "номер первого дела")
+          expect_eq(t.add("молоко"), 2, "номер второго дела")
+          t.done(1)
+          expect_eq(t.pending(), ["молоко"], "pending()")
+          expect_eq(t.add("сыр"), 3, "номер после выполнения первого")
+      - name: два списка
+        code: |
+          a, b = TodoList(), TodoList()
+          a.add("хлеб")
+          expect_eq(b.pending(), [], "чужие дела не видны")
+      - name: неизвестный номер
+        code: |
+          t = TodoList()
+          t.add("хлеб")
+          for n in (0, 2):
+              try:
+                  t.done(n)
+              except KeyError:
+                  pass
+              else:
+                  raise AssertionError(f"done({n}) должен бросить KeyError")
+      - name: одинаковые тексты
+        hidden: true
+        code: |
+          t = TodoList()
+          t.add("хлеб")
+          t.add("хлеб")
+          t.done(2)
+          expect_eq(t.pending(), ["хлеб"], "одно из двух одинаковых дел осталось")
+    wrong:
+      - |
+        class TodoList:
+            items = {}
+            finished = set()
+
+            def add(self, text):
+                self.items[len(self.items) + 1] = text
+                return len(self.items)
+
+            def done(self, number):
+                if number not in self.items:
+                    raise KeyError(number)
+                self.finished.add(number)
+
+            def pending(self):
+                return [t for n, t in self.items.items() if n not in self.finished]
+      - |
+        class TodoList:
+            def __init__(self):
+                self.items = []
+
+            def add(self, text):
+                self.items.append(text)
+                return len(self.items)
+
+            def done(self, number):
+                if not 1 <= number <= len(self.items):
+                    raise KeyError(number)
+                self.items.pop(number - 1)
+
+            def pending(self):
+                return self.items
+
+  - id: temperature-property
+    kind: code
+    title: Термометр со свойствами
+    difficulty: 3
+    topics: [property]
+    prompt: |
+      Класс `Temperature(celsius)`:
+      - `celsius` можно читать и менять, значение ниже `-273.15` запрещено (`ValueError`), в том числе при создании;
+      - `fahrenheit` это свойство только для чтения: `celsius * 9 / 5 + 32`.
+    starter: |
+      class Temperature:
+          def __init__(self, celsius):
+              self.celsius = celsius
+    solution: |
+      class Temperature:
+          def __init__(self, celsius):
+              self.celsius = celsius
+
+          @property
+          def celsius(self):
+              return self._celsius
+
+          @celsius.setter
+          def celsius(self, value):
+              if value < -273.15:
+                  raise ValueError("ниже абсолютного нуля")
+              self._celsius = value
+
+          @property
+          def fahrenheit(self):
+              return self._celsius * 9 / 5 + 32
+    hints:
+      - "Значение храни в self._celsius, а celsius сделай свойством."
+      - "Присваивание self.celsius = ... в __init__ само пройдёт через setter."
+      - "@celsius.setter над вторым def celsius(self, value), внутри проверка и self._celsius = value."
+    tests:
+      - name: перевод
+        code: |
+          t = Temperature(100)
+          expect_eq(t.fahrenheit, 212.0, "fahrenheit для 100")
+          t.celsius = 0
+          expect_eq(t.fahrenheit, 32.0, "fahrenheit после изменения celsius")
+      - name: абсолютный ноль
+        code: |
+          t = Temperature(-273.15)
+          try:
+              t.celsius = -300
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("celsius = -300 должно бросить ValueError")
+          expect_eq(t.celsius, -273.15, "старое значение сохранилось")
+      - name: проверка при создании
+        hidden: true
+        code: |
+          try:
+              Temperature(-500)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("Temperature(-500) должно бросить ValueError")
+      - name: только чтение
+        hidden: true
+        code: |
+          t = Temperature(0)
+          try:
+              t.fahrenheit = 100
+          except AttributeError:
+              pass
+          else:
+              raise AssertionError("fahrenheit должен быть только для чтения")
+    wrong:
+      - |
+        class Temperature:
+            def __init__(self, celsius):
+                self.celsius = celsius
+                self.fahrenheit = celsius * 9 / 5 + 32
+      - |
+        class Temperature:
+            def __init__(self, celsius):
+                self._celsius = celsius
+
+            @property
+            def celsius(self):
+                return self._celsius
+
+            @celsius.setter
+            def celsius(self, value):
+                if value < -273.15:
+                    raise ValueError("ниже абсолютного нуля")
+                self._celsius = value
+
+            @property
+            def fahrenheit(self):
+                return self._celsius * 9 / 5 + 32
+
+  - id: from-string
+    kind: code
+    title: Создание из строки
+    difficulty: 2
+    topics: [classmethod]
+    prompt: |
+      Класс `Song` с атрибутами `artist`, `title` и `seconds`. Добавь `@classmethod` `from_line(line)`, который создаёт песню из строки `Кино - Группа крови - 4:46`. Разделитель частей это дефис **с пробелами** по бокам, длительность в формате `минуты:секунды`.
+    starter: |
+      class Song:
+          def __init__(self, artist, title, seconds):
+              self.artist = artist
+              self.title = title
+              self.seconds = seconds
+    solution: |
+      class Song:
+          def __init__(self, artist, title, seconds):
+              self.artist = artist
+              self.title = title
+              self.seconds = seconds
+
+          @classmethod
+          def from_line(cls, line):
+              artist, title, length = line.split(" - ")
+              minutes, seconds = length.split(":")
+              return cls(artist, title, int(minutes) * 60 + int(seconds))
+    hints:
+      - "Над методом пишется @classmethod, первый параметр cls."
+      - "split(\" - \") даст три части, длительность делится ещё раз по двоеточию."
+      - "return cls(artist, title, int(minutes) * 60 + int(seconds))"
+    tests:
+      - name: песня
+        code: |
+          s = Song.from_line("Кино - Группа крови - 4:46")
+          expect_eq((s.artist, s.title, s.seconds), ("Кино", "Группа крови", 286), "поля песни")
+      - name: ноль в секундах
+        code: |
+          expect_eq(Song.from_line("А - Б - 3:05").seconds, 185, "3:05")
+      - name: дефис в имени
+        hidden: true
+        code: |
+          s = Song("А", "Б", 10)
+          expect_eq((s.artist, s.title, s.seconds), ("А", "Б", 10), "Song(...)")
+          expect_eq(Song.from_line("Мумий-Тролль - Утекай - 2:22").artist, "Мумий-Тролль", "дефис внутри имени")
+    wrong:
+      - |
+        class Song:
+            def __init__(self, artist, title, seconds):
+                self.artist = artist
+                self.title = title
+                self.seconds = seconds
+
+            @classmethod
+            def from_line(cls, line):
+                artist, title, length = line.split("-")
+                minutes, seconds = length.split(":")
+                return cls(artist.strip(), title.strip(), int(minutes) * 60 + int(seconds))
+
+  - id: predict-class-counter
+    kind: predict
+    title: Свой или общий
+    difficulty: 3
+    topics: [class-attribute]
+    code: |
+      class Robot:
+          count = 0
+
+          def __init__(self):
+              Robot.count += 1
+
+      a = Robot()
+      b = Robot()
+      print(a.count, b.count)
+      a.count = 10
+      print(a.count, b.count, Robot.count)
+    output: |
+      2 2
+      10 2 2
+    explanation: |
+      `Robot.count` общий, поэтому после двух созданий он равен 2. Запись `a.count = 10` **не меняет** общий атрибут: она создаёт у объекта `a` собственный атрибут `count`, который закрывает общий. У `b` и у класса остаётся 2.
+
+  - id: predict-same-object
+    kind: predict
+    title: Один список на двоих
+    difficulty: 2
+    topics: [reference]
+    code: |
+      class Box:
+          def __init__(self, items):
+              self.items = items
+
+      data = [1, 2]
+      a = Box(data)
+      b = Box(data)
+      a.items.append(3)
+      b.items = [9]
+      print(a.items, b.items, data)
+    output: |
+      [1, 2, 3] [9] [1, 2, 3]
+    explanation: |
+      Объекты `a` и `b` разные, но список им передали один и тот же. `append` меняет этот общий список, его видно через `a.items` и `data`. А `b.items = [9]` просто переставляет атрибут `b` на новый список. Чтобы объект не зависел от чужого списка, в `__init__` делают копию: `self.items = list(items)`.
+
+  - id: bug-shared-cart
+    kind: findbug
+    inline: true
+    title: Чужие товары в корзине
+    difficulty: 2
+    topics: [class-attribute, mutable]
+    prompt: |
+      ИИ написал корзину для магазина. Автор проверил на одном покупателе, всё работало. А с двумя:
+      ```
+      anna = Cart()
+      anna.add("чай", 100)
+      boris = Cart()
+      print(boris.total())   # 100, хотя корзина новая
+      ```
+      Найди строку с причиной и исправь.
+    code: |
+      class Cart:
+          items = []
+
+          def add(self, name, price):
+              self.items.append((name, price))
+
+          def total(self):
+              return sum(price for _, price in self.items)
+    bugLines: [2]
+    alsoOk: [5]
+    explanation: |
+      `items = []` стоит в теле класса, значит список один на все корзины. Симптом виден в `total`, меняется список в `add`, но причина в строке, где он создан. Каждой корзине нужен свой список, его создают в `__init__`.
+    solution: |
+      class Cart:
+          def __init__(self):
+              self.items = []
+
+          def add(self, name, price):
+              self.items.append((name, price))
+
+          def total(self):
+              return sum(price for _, price in self.items)
+    hints:
+      - "Сколько раз выполняется строка items = []?"
+      - "Где надо создавать данные, свои для каждого объекта?"
+      - "Добавь def __init__(self): self.items = []"
+    tests:
+      - name: одна корзина
+        code: |
+          c = Cart()
+          c.add("чай", 100)
+          c.add("сахар", 50)
+          expect_eq(c.total(), 150, "total()")
+      - name: две корзины
+        code: |
+          anna, boris = Cart(), Cart()
+          anna.add("чай", 100)
+          expect_eq(boris.total(), 0, "total() новой корзины")
+          expect_eq(anna.total(), 100, "total() корзины с чаем")
+
+  - id: bug-lost-self
+    kind: findbug
+    title: Счётчик стоит на месте
+    difficulty: 2
+    topics: [self]
+    prompt: |
+      Счётчик лайков не считает: после трёх `like()` метод `show()` возвращает `лайков: 0`. Ошибок в консоли нет. Найди строку.
+    code: |
+      class Post:
+          def __init__(self, text):
+              self.text = text
+              self.likes = 0
+
+          def like(self):
+              likes = self.likes + 1
+
+          def show(self):
+              return f"лайков: {self.likes}"
+    bugLines: [7]
+    explanation: |
+      `likes = ...` создаёт локальную переменную метода, она пропадает в конце вызова. Чтобы изменить объект, нужно присвоить атрибуту: `self.likes += 1`. Python не ругается, потому что код формально правильный.
+    solution: |
+      class Post:
+          def __init__(self, text):
+              self.text = text
+              self.likes = 0
+
+          def like(self):
+              self.likes += 1
+
+          def show(self):
+              return f"лайков: {self.likes}"
+    hints:
+      - "Куда записывается результат сложения?"
+      - "Чем likes отличается от self.likes?"
+      - "self.likes += 1"
+    tests:
+      - name: три лайка
+        code: |
+          p = Post("привет")
+          for _ in range(3):
+              p.like()
+          expect_eq(p.show(), "лайков: 3", "show()")
+
+  - id: bug-property-recursion
+    kind: findbug
+    title: Возраст уходит в рекурсию
+    difficulty: 3
+    topics: [property, recursion]
+    prompt: |
+      ИИ добавил проверку возраста. Теперь падает даже `User(20)`:
+      ```
+      RecursionError: maximum recursion depth exceeded
+      ```
+      Найди строку, из-за которой setter вызывает сам себя.
+    code: |
+      class User:
+          def __init__(self, age):
+              self.age = age
+
+          @property
+          def age(self):
+              return self._age
+
+          @age.setter
+          def age(self, value):
+              if value < 0:
+                  raise ValueError("возраст не может быть отрицательным")
+              self.age = value
+    bugLines: [13]
+    explanation: |
+      Внутри setter строка `self.age = value` снова вызывает тот же setter, и так до предела рекурсии. Само значение нужно положить в другой атрибут, `self._age`, тот самый, который читает геттер. А вот `self.age = age` в `__init__` правильно: так проверка срабатывает и при создании.
+    solution: |
+      class User:
+          def __init__(self, age):
+              self.age = age
+
+          @property
+          def age(self):
+              return self._age
+
+          @age.setter
+          def age(self, value):
+              if value < 0:
+                  raise ValueError("возраст не может быть отрицательным")
+              self._age = value
+    hints:
+      - "Что происходит при любом присваивании self.age?"
+      - "Откуда читает значение геттер?"
+      - "В setter пиши в self._age."
+    tests:
+      - name: создать и изменить
+        code: |
+          u = User(20)
+          expect_eq(u.age, 20, "age")
+          u.age = 21
+          expect_eq(u.age, 21, "age после изменения")
+      - name: проверка при создании
+        code: |
+          try:
+              User(-1)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("User(-1) должен бросить ValueError")
+
+quiz:
+  - q: "Что такое self в методе?"
+    options: ["Ключевое слово Python", "Объект, у которого вызвали метод", "Сам класс", "Имя файла"]
+    answer: 1
+    explain: "obj.method() превращается в Class.method(obj), и obj попадает в первый параметр."
+  - q: "О чём говорит TypeError: Dog.bark() takes 0 positional arguments but 1 was given?"
+    options: ["В вызов передали лишнее", "В методе забыли параметр self", "Не создан объект", "Нет метода bark"]
+    answer: 1
+    explain: "Единственный аргумент это сам объект, Python передал его автоматически."
+  - q: "Где создавать список, который у каждого объекта свой?"
+    options: ["В теле класса", "Снаружи класса", "В __init__ через self", "Не важно"]
+    answer: 2
+    explain: "Тело класса выполняется один раз, и список был бы один на всех."
+  - q: "Чем хорош @property для площади прямоугольника?"
+    options: ["Площадь считается при обращении и не устаревает", "Работает быстрее атрибута", "Запрещает менять стороны", "Сохраняет площадь в файл"]
+    answer: 0
+    explain: "Сохранённая в __init__ площадь осталась бы старой после изменения стороны."
+  - q: "Что получает первым параметром метод с @classmethod?"
+    options: ["Объект", "Ничего", "Родителя", "Класс"]
+    answer: 3
+    explain: "Параметр называют cls, через него создают новый объект: cls(...)."

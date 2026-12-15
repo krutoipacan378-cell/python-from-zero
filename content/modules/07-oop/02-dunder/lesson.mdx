@@ -1,0 +1,250 @@
+`print(obj)`, `a == b`, `len(x)`, `x[0]`, `a + b`. За каждой такой записью стоит метод с двумя подчёркиваниями: `__str__`, `__eq__`, `__len__`, `__getitem__`, `__add__`. Их называют **магическими** или dunder-методами (от double underscore). Ты описываешь метод, а вызывает его сам Python.
+
+## Объект по умолчанию
+
+```python run
+class Book:
+    def __init__(self, title, year):
+        self.title = title
+        self.year = year
+
+a = Book("Дюна", 1965)
+b = Book("Дюна", 1965)
+print(type(a).__name__, "Book object at" in str(a))
+print(a == b)
+```
+
+Если просто напечатать такой объект, увидишь `<__main__.Book object at 0x7f...>`: имя класса и адрес в памяти. А два одинаковых на вид объекта **не равны**: по умолчанию `==` проверяет, один ли это объект. Оба поведения можно задать самому.
+
+## __str__ и __repr__
+
+```python run
+class Book:
+    def __init__(self, title, year):
+        self.title = title
+        self.year = year
+
+    def __str__(self):
+        return f"«{self.title}», {self.year}"
+
+    def __repr__(self):
+        return f"Book({self.title!r}, {self.year})"
+
+b = Book("Дюна", 1965)
+print(b)
+print(f"читаю {b}")
+print(repr(b))
+print([b])
+```
+
+| Метод | Для кого | Где используется |
+|---|---|---|
+| `__str__` | для пользователя | `print(x)`, `str(x)`, f-строка |
+| `__repr__` | для программиста | внутри списков и словарей, в отладке, в `f"{x!r}"` |
+
+Если есть только `__repr__`, `print` возьмёт его. Поэтому, когда пишешь один метод, пиши `__repr__`: он пригодится и там, и там. Договорились, что `__repr__` похож на код, который создаёт объект.
+
+Оба метода обязаны **вернуть** строку. Если внутри `print` вместо `return`, будет ошибка:
+
+```python run error
+class Book:
+    def __str__(self):
+        print("Дюна")
+
+print(Book())
+```
+
+`TypeError: __str__ returned non-string (type NoneType)`.
+
+## __eq__: что значит «равны»
+
+```python run
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __eq__(self, other):
+        if not isinstance(other, Point):
+            return NotImplemented
+        return (self.x, self.y) == (other.x, other.y)
+
+print(Point(1, 2) == Point(1, 2))
+print(Point(1, 2) == Point(3, 4))
+print(Point(1, 2) == "привет")
+print(Point(1, 2) in [Point(5, 5), Point(1, 2)])
+```
+
+Проверка `isinstance` нужна, чтобы сравнение с чужим типом не падало на `other.x`. `NotImplemented` значит «я не умею сравнивать с таким», и Python сам вернёт `False`. Заметь, что `in` для списка тоже пользуется `__eq__`.
+
+### Ловушка: __eq__ отключает хеш
+
+Объект с `__eq__`, но без `__hash__`, нельзя положить в множество и сделать ключом словаря:
+
+```python run error
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __eq__(self, other):
+        return (self.x, self.y) == (other.x, other.y)
+
+print({Point(1, 2), Point(1, 2)})
+```
+
+`TypeError: unhashable type: 'Point'`. Множество сначала сравнивает **хеш** (число), потом `==`. Равные объекты обязаны иметь одинаковый хеш, и Python не может угадать его за тебя. Чинится одним методом по тем же полям:
+
+```python run
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __eq__(self, other):
+        return isinstance(other, Point) and (self.x, self.y) == (other.x, other.y)
+
+    def __hash__(self):
+        return hash((self.x, self.y))
+
+print(len({Point(1, 2), Point(1, 2), Point(0, 0)}))
+```
+
+<AiBug task="bug-unhashable-user" />
+
+## Сравнение и сортировка: __lt__
+
+`sorted`, `min` и `max` сравнивают элементы через `<`, то есть через `__lt__` (less than):
+
+```python run
+class Student:
+    def __init__(self, name, score):
+        self.name = name
+        self.score = score
+
+    def __lt__(self, other):
+        return self.score < other.score
+
+    def __repr__(self):
+        return f"{self.name}:{self.score}"
+
+group = [Student("Аня", 90), Student("Борис", 70), Student("Вера", 85)]
+print(sorted(group))
+print(max(group))
+```
+
+Если порядок нужен один раз, `sorted(group, key=lambda s: s.score)` проще. `__lt__` пишут, когда у объектов есть один естественный порядок: версии, даты, карты.
+
+## Объект как коллекция
+
+```python run
+class Playlist:
+    def __init__(self, songs):
+        self._songs = list(songs)
+
+    def __len__(self):
+        return len(self._songs)
+
+    def __getitem__(self, index):
+        return self._songs[index]
+
+    def __contains__(self, title):
+        return title.lower() in [s.lower() for s in self._songs]
+
+p = Playlist(["Утекай", "Кукушка", "Спокойная ночь"])
+print(len(p))
+print(p[0], p[-1])
+print("кукушка" in p)
+for song in p:
+    print("-", song)
+```
+
+`for` заработал сам: Python вызывает `__getitem__` с 0, 1, 2... до `IndexError`. Более современный способ это метод `__iter__`, который возвращает `iter(self._songs)`.
+
+Есть тонкость. Если у класса есть `__len__`, пустой объект считается **ложным**:
+
+```python run
+class Playlist:
+    def __init__(self, songs):
+        self._songs = list(songs)
+
+    def __len__(self):
+        return len(self._songs)
+
+def describe(playlist):
+    if not playlist:
+        return "плейлиста нет"
+    return f"песен: {len(playlist)}"
+
+print(describe(None))
+print(describe(Playlist([])))
+print(describe(Playlist(["Утекай"])))
+```
+
+Пустой плейлист есть, но функция сказала «нет». Когда важно отличить «ничего не передали» от «пусто», пиши `if playlist is None`.
+
+## Арифметика
+
+`a + b` вызывает `a.__add__(b)`. Метод должен вернуть **новый** объект, а не менять `self`:
+
+```python run
+class Vector:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    def __add__(self, other):
+        return Vector(self.x + other.x, self.y + other.y)
+
+    def __mul__(self, k):
+        return Vector(self.x * k, self.y * k)
+
+    def __repr__(self):
+        return f"Vector({self.x}, {self.y})"
+
+a = Vector(1, 2)
+print(a + Vector(10, 20))
+print(a * 3)
+print(a)
+```
+
+<Note tone="ai">
+Частая ошибка ИИ: в `__add__` написать `self.x += other.x; return self`. Результат выражения верный, но `a` тоже изменился. Никто не ждёт, что `c = a + b` испортит `a`. Проверка простая: после сложения напечатай исходные объекты.
+</Note>
+
+## with: __enter__ и __exit__
+
+`with open(...)` закрывает файл даже при ошибке, потому что у файла есть два метода: `__enter__` выполняется на входе в блок, `__exit__` на выходе, **в любом случае**. Свой вариант:
+
+```python run
+class Section:
+    def __init__(self, title):
+        self.title = title
+
+    def __enter__(self):
+        print(f"начало: {self.title}")
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        print(f"конец: {self.title}, ошибка: {exc_type is not None}")
+        return False
+
+with Section("загрузка"):
+    print("работаю")
+
+try:
+    with Section("деление"):
+        1 / 0
+except ZeroDivisionError:
+    print("ошибка дошла до меня")
+```
+
+Три параметра `__exit__` описывают ошибку (или равны `None`). Важен `return`: если вернуть `True`, ошибка будет **проглочена**, как с `except: pass`. Обычно возвращают `False` или ничего.
+
+## Итог
+
+- Dunder-методы вызывает Python: `print(x)` это `__str__`, `a == b` это `__eq__`, `len(x)` это `__len__`.
+- `__str__` и `__repr__` возвращают строку. Если пишешь один, пиши `__repr__`.
+- Без `__eq__` два одинаковых объекта не равны. С `__eq__` без `__hash__` объект не положить в `set`.
+- `__add__` возвращает новый объект и не трогает `self`.
+- `__exit__`, вернувший `True`, глотает ошибки.

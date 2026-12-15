@@ -1,0 +1,64 @@
+title: Команда из JSON
+difficulty: 2
+after: 07-oop
+task: |
+  Прочитай команду из `team.json` в датаклассы `Team` и `Member` и выведи имя самого опытного участника.
+code: |
+  import json
+  from dataclasses import dataclass
+
+
+  @dataclass
+  class Member:
+      name: str
+      years: int
+
+
+  @dataclass
+  class Team:
+      title: str
+      members: list[Member]
+
+
+  with open("team.json", encoding="utf-8") as f:
+      team = Team(**json.load(f))
+
+  best = max(team.members, key=lambda m: m.years)
+  print(best.name)
+bugs:
+  - lines: [18]
+    category: types
+    explanation: |
+      `Team(**data)` собирает только верхний уровень. В `members` остаются словари, хотя аннотация обещает `list[Member]`, и `m.years` падает с `AttributeError: 'dict' object has no attribute 'years'`. Вложенные объекты надо собрать явно: `[Member(**m) for m in data["members"]]`.
+fixed: |
+  import json
+  from dataclasses import dataclass
+
+
+  @dataclass
+  class Member:
+      name: str
+      years: int
+
+
+  @dataclass
+  class Team:
+      title: str
+      members: list[Member]
+
+
+  with open("team.json", encoding="utf-8") as f:
+      data = json.load(f)
+  team = Team(data["title"], [Member(**m) for m in data["members"]])
+
+  best = max(team.members, key=lambda m: m.years)
+  print(best.name)
+tests:
+  - name: команда
+    files:
+      team.json: '{"title": "Ядро", "members": [{"name": "Аня", "years": 3}, {"name": "Борис", "years": 7}]}'
+    output: "Борис"
+  - name: один участник
+    files:
+      team.json: '{"title": "Соло", "members": [{"name": "Вера", "years": 1}]}'
+    output: "Вера"

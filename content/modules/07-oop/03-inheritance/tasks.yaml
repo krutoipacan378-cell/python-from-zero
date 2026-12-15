@@ -1,0 +1,721 @@
+title: Наследование и композиция
+minutes: 150
+summary: Родитель и наследник, переопределение, super(), полиморфизм, абстрактные классы, композиция.
+topics: [inheritance, super, polymorphism, composition]
+
+tasks:
+  - id: premium-user
+    kind: code
+    title: Премиум-пользователь
+    difficulty: 2
+    topics: [inheritance, super]
+    prompt: |
+      Есть класс `User`. Напиши наследника `PremiumUser(name, discount)`:
+      - `discount` это скидка в процентах;
+      - `price(amount)` возвращает цену со скидкой;
+      - `info()` возвращает строку родителя и добавляет ` [премиум]`.
+
+      Код `User` не меняй и не копируй строку из `info`, вызови родителя.
+    starter: |
+      class User:
+          def __init__(self, name):
+              self.name = name
+              self.orders = []
+
+          def price(self, amount):
+              return amount
+
+          def info(self):
+              return f"{self.name}, заказов: {len(self.orders)}"
+    solution: |
+      class User:
+          def __init__(self, name):
+              self.name = name
+              self.orders = []
+
+          def price(self, amount):
+              return amount
+
+          def info(self):
+              return f"{self.name}, заказов: {len(self.orders)}"
+
+
+      class PremiumUser(User):
+          def __init__(self, name, discount):
+              super().__init__(name)
+              self.discount = discount
+
+          def price(self, amount):
+              return amount * (100 - self.discount) / 100
+
+          def info(self):
+              return super().info() + " [премиум]"
+    hints:
+      - "class PremiumUser(User): и три метода."
+      - "Первая строка __init__: super().__init__(name)."
+      - "info: return super().info() + \" [премиум]\""
+    tests:
+      - name: цена
+        code: |
+          expect_eq(PremiumUser("Аня", 20).price(500), 400.0, "price(500) при скидке 20%")
+          expect_eq(User("Борис").price(500), 500, "обычный пользователь")
+      - name: info
+        code: |
+          p = PremiumUser("Аня", 10)
+          p.orders.append("книга")
+          expect_eq(p.info(), "Аня, заказов: 1 [премиум]", "info()")
+      - name: родство
+        hidden: true
+        code: |
+          expect_eq(isinstance(PremiumUser("Аня", 10), User), True, "isinstance(..., User)")
+      - name: info родителя изменился
+        hidden: true
+        code: |
+          User.info = lambda self: "новый текст"
+          expect_eq(PremiumUser("Аня", 10).info(), "новый текст [премиум]", "info() должен вызывать родителя")
+    wrong:
+      - |
+        class User:
+            def __init__(self, name):
+                self.name = name
+                self.orders = []
+
+            def price(self, amount):
+                return amount
+
+            def info(self):
+                return f"{self.name}, заказов: {len(self.orders)}"
+
+
+        class PremiumUser(User):
+            def __init__(self, name, discount):
+                self.name = name
+                self.discount = discount
+
+            def price(self, amount):
+                return amount * (100 - self.discount) / 100
+
+            def info(self):
+                return super().info() + " [премиум]"
+
+  - id: shapes-total
+    kind: code
+    title: Фигуры без if
+    difficulty: 2
+    topics: [polymorphism]
+    prompt: |
+      Напиши классы `Rect(w, h)` и `Triangle(base, height)` с методом `area()` и функцию `largest(shapes)`, которая возвращает фигуру с наибольшей площадью, а для пустого списка `None`.
+
+      Функция не должна проверять тип фигуры: в тестах есть класс, о котором ты не знаешь.
+    starter: |
+      class Rect:
+          pass
+
+
+      class Triangle:
+          pass
+
+
+      def largest(shapes):
+          pass
+    solution: |
+      class Rect:
+          def __init__(self, w, h):
+              self.w = w
+              self.h = h
+
+          def area(self):
+              return self.w * self.h
+
+
+      class Triangle:
+          def __init__(self, base, height):
+              self.base = base
+              self.height = height
+
+          def area(self):
+              return self.base * self.height / 2
+
+
+      def largest(shapes):
+          return max(shapes, key=lambda s: s.area(), default=None)
+    hints:
+      - "Площадь треугольника: основание * высота / 2."
+      - "max умеет принимать key и default."
+      - "max(shapes, key=lambda s: s.area(), default=None)"
+    tests:
+      - name: площади
+        code: |
+          expect_eq(Rect(3, 4).area(), 12, "Rect(3, 4)")
+          expect_eq(Triangle(3, 4).area(), 6.0, "Triangle(3, 4)")
+      - name: наибольшая
+        code: |
+          big = Rect(5, 5)
+          expect_eq(largest([Rect(1, 1), big, Triangle(4, 4)]) is big, True, "вернулась фигура 5x5")
+      - name: незнакомая фигура
+        hidden: true
+        code: |
+          class Blob:
+              def area(self):
+                  return 1000
+          b = Blob()
+          expect_eq(largest([Rect(1, 1), b]) is b, True, "фигура неизвестного класса")
+      - name: пусто
+        hidden: true
+        code: |
+          expect_eq(largest([]), None, "largest([])")
+    wrong:
+      - |
+        class Rect:
+            def __init__(self, w, h):
+                self.w = w
+                self.h = h
+
+            def area(self):
+                return self.w * self.h
+
+
+        class Triangle:
+            def __init__(self, base, height):
+                self.base = base
+                self.height = height
+
+            def area(self):
+                return self.base * self.height / 2
+
+
+        def largest(shapes):
+            return max(shapes, key=lambda s: s.w * s.h if isinstance(s, Rect) else s.base * s.height / 2, default=None)
+      - |
+        class Rect:
+            def __init__(self, w, h):
+                self.w = w
+                self.h = h
+
+            def area(self):
+                return self.w * self.h
+
+
+        class Triangle:
+            def __init__(self, base, height):
+                self.base = base
+                self.height = height
+
+            def area(self):
+                return self.base * self.height / 2
+
+
+        def largest(shapes):
+            return max(shapes, key=lambda s: s.area())
+
+  - id: abstract-storage
+    kind: code
+    title: Хранилище по договору
+    difficulty: 3
+    topics: [ABC, abstractmethod]
+    prompt: |
+      Дан абстрактный класс `Storage`. Напиши два наследника:
+      - `MemoryStorage` хранит данные в словаре;
+      - `FileStorage(path)` хранит их в JSON-файле, чтобы данные видел и другой объект с тем же путём. Если файла ещё нет, хранилище пустое.
+
+      `load(key)` для неизвестного ключа возвращает `None`.
+    starter: |
+      import json
+      from abc import ABC, abstractmethod
+
+
+      class Storage(ABC):
+          @abstractmethod
+          def save(self, key, value): ...
+
+          @abstractmethod
+          def load(self, key): ...
+    solution: |
+      import json
+      from abc import ABC, abstractmethod
+
+
+      class Storage(ABC):
+          @abstractmethod
+          def save(self, key, value): ...
+
+          @abstractmethod
+          def load(self, key): ...
+
+
+      class MemoryStorage(Storage):
+          def __init__(self):
+              self._data = {}
+
+          def save(self, key, value):
+              self._data[key] = value
+
+          def load(self, key):
+              return self._data.get(key)
+
+
+      class FileStorage(Storage):
+          def __init__(self, path):
+              self.path = path
+
+          def _read(self):
+              try:
+                  with open(self.path, encoding="utf-8") as f:
+                      return json.load(f)
+              except FileNotFoundError:
+                  return {}
+
+          def save(self, key, value):
+              data = self._read()
+              data[key] = value
+              with open(self.path, "w", encoding="utf-8") as f:
+                  json.dump(data, f, ensure_ascii=False)
+
+          def load(self, key):
+              return self._read().get(key)
+    hints:
+      - "Начни с MemoryStorage: словарь в __init__, save и load в одну строку."
+      - "В FileStorage пригодится внутренний метод _read, который возвращает словарь из файла или {}."
+      - "save: прочитать весь словарь, изменить ключ, записать весь словарь обратно."
+    tests:
+      - name: в памяти
+        code: |
+          s = MemoryStorage()
+          s.save("a", 1)
+          expect_eq(s.load("a"), 1, "load('a')")
+          expect_eq(s.load("b"), None, "load('b')")
+          expect_eq(MemoryStorage().load("a"), None, "другой объект пуст")
+      - name: в файле
+        code: |
+          FileStorage("s.json").save("город", "Казань")
+          FileStorage("s.json").save("год", 2026)
+          s = FileStorage("s.json")
+          expect_eq(s.load("город"), "Казань", "load('город') из нового объекта")
+          expect_eq(s.load("год"), 2026, "load('год')")
+      - name: файла нет
+        code: |
+          expect_eq(FileStorage("none.json").load("x"), None, "load без файла")
+      - name: наследники Storage
+        hidden: true
+        code: |
+          expect_eq(issubclass(MemoryStorage, Storage) and issubclass(FileStorage, Storage), True, "оба класса наследуют Storage")
+    wrong:
+      - |
+        import json
+        from abc import ABC, abstractmethod
+
+
+        class Storage(ABC):
+            @abstractmethod
+            def save(self, key, value): ...
+
+            @abstractmethod
+            def load(self, key): ...
+
+
+        class MemoryStorage(Storage):
+            def __init__(self):
+                self._data = {}
+
+            def save(self, key, value):
+                self._data[key] = value
+
+            def load(self, key):
+                return self._data.get(key)
+
+
+        class FileStorage(Storage):
+            def __init__(self, path):
+                self.path = path
+
+            def save(self, key, value):
+                with open(self.path, "w", encoding="utf-8") as f:
+                    json.dump({key: value}, f)
+
+            def load(self, key):
+                try:
+                    with open(self.path, encoding="utf-8") as f:
+                        return json.load(f).get(key)
+                except FileNotFoundError:
+                    return None
+
+  - id: notifier-composition
+    kind: code
+    title: Уведомления из частей
+    difficulty: 3
+    topics: [composition]
+    prompt: |
+      Канал это любой объект с методом `send(text)`. Напиши класс `Notifier(channels)`:
+      - `add(channel)` добавляет канал;
+      - `notify(text)` отправляет текст во **все** каналы и возвращает число успешных отправок. Если один канал бросил исключение, остальные всё равно должны получить сообщение.
+
+      Список, который передали в конструктор, меняться не должен.
+    starter: |
+      class Notifier:
+          def __init__(self, channels):
+              self.channels = channels
+    solution: |
+      class Notifier:
+          def __init__(self, channels):
+              self.channels = list(channels)
+
+          def add(self, channel):
+              self.channels.append(channel)
+
+          def notify(self, text):
+              sent = 0
+              for channel in self.channels:
+                  try:
+                      channel.send(text)
+                  except Exception as e:
+                      print(f"канал {type(channel).__name__} не сработал: {e}")
+                  else:
+                      sent += 1
+              return sent
+    hints:
+      - "Чтобы не менять чужой список, сделай копию: list(channels)."
+      - "try должен быть внутри цикла, а не вокруг него."
+      - "Увеличивай счётчик в else: после send без ошибки."
+    tests:
+      - name: все каналы
+        code: |
+          class Box:
+              def __init__(self):
+                  self.got = []
+              def send(self, text):
+                  self.got.append(text)
+          a, b = Box(), Box()
+          n = Notifier([a])
+          n.add(b)
+          expect_eq(n.notify("привет"), 2, "notify вернул")
+          expect_eq((a.got, b.got), (["привет"], ["привет"]), "полученные сообщения")
+      - name: сломанный канал
+        code: |
+          class Box:
+              def __init__(self):
+                  self.got = []
+              def send(self, text):
+                  self.got.append(text)
+          class Broken:
+              def send(self, text):
+                  raise ConnectionError("нет сети")
+          b = Box()
+          expect_eq(Notifier([Broken(), b]).notify("x"), 1, "успешных отправок")
+          expect_eq(b.got, ["x"], "канал после сломанного")
+      - name: чужой список
+        hidden: true
+        code: |
+          mine = []
+          n = Notifier(mine)
+          n.add(object())
+          expect_eq(len(mine), 0, "исходный список не изменился")
+    wrong:
+      - |
+        class Notifier:
+            def __init__(self, channels):
+                self.channels = channels
+
+            def add(self, channel):
+                self.channels.append(channel)
+
+            def notify(self, text):
+                sent = 0
+                for channel in self.channels:
+                    try:
+                        channel.send(text)
+                        sent += 1
+                    except Exception as e:
+                        print(e)
+                return sent
+      - |
+        class Notifier:
+            def __init__(self, channels):
+                self.channels = list(channels)
+
+            def add(self, channel):
+                self.channels.append(channel)
+
+            def notify(self, text):
+                sent = 0
+                try:
+                    for channel in self.channels:
+                        channel.send(text)
+                        sent += 1
+                except Exception as e:
+                    print(e)
+                return sent
+
+  - id: predict-override
+    kind: predict
+    title: Чей метод вызовется
+    difficulty: 3
+    topics: [inheritance]
+    code: |
+      class Base:
+          def name(self):
+              return "Base"
+
+          def hello(self):
+              return "я " + self.name()
+
+      class Child(Base):
+          def name(self):
+              return "Child"
+
+      class Grand(Child):
+          def hello(self):
+              return super().hello() + "!"
+
+      print(Base().hello())
+      print(Child().hello())
+      print(Grand().hello())
+    output: |
+      я Base
+      я Child
+      я Child!
+    explanation: |
+      `hello` написан в `Base`, но `self.name()` ищется с настоящего класса объекта. У `Grand` своего `name` нет, ближайший вверх по родителям в `Child`.
+
+  - id: predict-init-order
+    kind: predict
+    title: Порядок создания
+    difficulty: 2
+    topics: [super]
+    code: |
+      class A:
+          def __init__(self):
+              print("A начало")
+              self.setup()
+              print("A конец")
+
+          def setup(self):
+              print("setup A")
+
+      class B(A):
+          def __init__(self):
+              print("B начало")
+              super().__init__()
+              print("B конец")
+
+          def setup(self):
+              print("setup B")
+
+      B()
+    output: |
+      B начало
+      A начало
+      setup B
+      A конец
+      B конец
+    explanation: |
+      `super().__init__()` выполняет родительский конструктор и возвращается обратно. `self.setup()` внутри `A` вызывает версию из `B`, потому что объект класса `B`.
+
+  - id: bug-no-super
+    kind: findbug
+    inline: true
+    title: Курьер без заказов
+    difficulty: 2
+    topics: [super, __init__]
+    prompt: |
+      ИИ добавил к сотрудникам курьеров. `Courier("Аня", "велосипед")` создаётся без ошибок, а дальше:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 20, in <module>
+          c.add_task("доставить пиццу")
+        File "<main.py>", line 7, in add_task
+          self.tasks.append(task)
+      AttributeError: 'Courier' object has no attribute 'tasks'
+      ```
+      Строка 7 верная, для обычного `Worker` она работает. Отметь метод, в котором не хватает вызова, и почини.
+    code: |
+      class Worker:
+          def __init__(self, name):
+              self.name = name
+              self.tasks = []
+
+          def add_task(self, task):
+              self.tasks.append(task)
+
+
+      class Courier(Worker):
+          def __init__(self, name, transport):
+              self.name = name
+              self.transport = transport
+
+          def info(self):
+              return f"{self.name} ({self.transport}), задач: {len(self.tasks)}"
+
+
+      c = Courier("Аня", "велосипед")
+      c.add_task("доставить пиццу")
+      print(c.info())
+    bugLines: [11]
+    alsoOk: [12, 13]
+    explanation: |
+      `Courier.__init__` заменил родительский, и строка `self.tasks = []` не выполнилась. ИИ скопировал `self.name = name`, поэтому с виду всё на месте. Нужен `super().__init__(name)`: тогда любые новые атрибуты `Worker` появятся и у курьера.
+    solution: |
+      class Worker:
+          def __init__(self, name):
+              self.name = name
+              self.tasks = []
+
+          def add_task(self, task):
+              self.tasks.append(task)
+
+
+      class Courier(Worker):
+          def __init__(self, name, transport):
+              super().__init__(name)
+              self.transport = transport
+
+          def info(self):
+              return f"{self.name} ({self.transport}), задач: {len(self.tasks)}"
+
+
+      c = Courier("Аня", "велосипед")
+      c.add_task("доставить пиццу")
+      print(c.info())
+    hints:
+      - "Где создаётся self.tasks и выполняется ли эта строка для курьера?"
+      - "Вызывается ли __init__ родителя сам, если у наследника есть свой?"
+      - "super().__init__(name) вместо self.name = name"
+    tests:
+      - name: курьер
+        output: "Аня (велосипед), задач: 1"
+      - name: задачи не общие
+        code: |
+          a, b = Courier("А", "авто"), Courier("Б", "авто")
+          a.add_task("x")
+          expect_eq(len(b.tasks), 0, "задачи второго курьера")
+
+  - id: bug-override-typo
+    kind: findbug
+    title: Скидка, которой нет
+    difficulty: 3
+    topics: [inheritance, typo]
+    prompt: |
+      Для товаров на распродаже ИИ написал отдельный класс, но чек считает полную цену: `total([SaleItem("чай", 100)])` возвращает `100` вместо `70`. Ошибок нет. Найди строку.
+    code: |
+      class Item:
+          def __init__(self, name, price):
+              self.name = name
+              self.price = price
+
+          def final_price(self):
+              return self.price
+
+
+      class SaleItem(Item):
+          def get_final_price(self):
+              return self.price * 70 // 100
+
+
+      def total(items):
+          return sum(item.final_price() for item in items)
+    bugLines: [11]
+    explanation: |
+      Метод назван `get_final_price`, а вызывают `final_price`. Python не знает, что ты хотел переопределить метод, он просто добавил новый, а `total` по-прежнему находит версию родителя. Имя должно совпадать буква в букву. От таких ошибок защищает абстрактный метод в родителе.
+    solution: |
+      class Item:
+          def __init__(self, name, price):
+              self.name = name
+              self.price = price
+
+          def final_price(self):
+              return self.price
+
+
+      class SaleItem(Item):
+          def final_price(self):
+              return self.price * 70 // 100
+
+
+      def total(items):
+          return sum(item.final_price() for item in items)
+    hints:
+      - "Какой метод вызывает total?"
+      - "Есть ли метод с точно таким именем в SaleItem?"
+      - "Переименуй в final_price."
+    tests:
+      - name: распродажа
+        code: |
+          expect_eq(total([SaleItem("чай", 100)]), 70, "total с товаром на распродаже")
+      - name: смешанный чек
+        code: |
+          expect_eq(total([SaleItem("чай", 100), Item("хлеб", 50)]), 120, "total")
+
+  - id: bug-isinstance-order
+    kind: findbug
+    title: Админ с правами гостя
+    difficulty: 2
+    topics: [isinstance]
+    prompt: |
+      `role(Admin())` возвращает `"пользователь"`. Функцию писал ИИ, классы верные. Найди строку, из-за которой до админа дело не доходит.
+    code: |
+      class User:
+          pass
+
+
+      class Admin(User):
+          pass
+
+
+      def role(person):
+          if isinstance(person, User):
+              return "пользователь"
+          if isinstance(person, Admin):
+              return "админ"
+          return "гость"
+    bugLines: [10]
+    alsoOk: [12]
+    explanation: |
+      Админ это тоже `User`, поэтому первая проверка срабатывает и для него. Частный случай должен стоять раньше общего, как и в цепочке `except`.
+    solution: |
+      class User:
+          pass
+
+
+      class Admin(User):
+          pass
+
+
+      def role(person):
+          if isinstance(person, Admin):
+              return "админ"
+          if isinstance(person, User):
+              return "пользователь"
+          return "гость"
+    hints:
+      - "Чему равно isinstance(Admin(), User)?"
+      - "Какая из проверок выполнится первой?"
+      - "Поменяй две проверки местами."
+    tests:
+      - name: админ
+        code: |
+          expect_eq(role(Admin()), "админ", "role(Admin())")
+      - name: остальные
+        code: |
+          expect_eq(role(User()), "пользователь", "role(User())")
+          expect_eq(role(None), "гость", "role(None)")
+
+quiz:
+  - q: "У наследника есть свой __init__. Когда выполнится __init__ родителя?"
+    options: ["Всегда, автоматически", "Только если вызвать super().__init__()", "Перед каждым методом", "Никогда"]
+    answer: 1
+    explain: "Переопределённый метод заменяет родительский полностью."
+  - q: "Метод родителя вызывает self.name(), а name переопределён в наследнике. Какая версия сработает для объекта наследника?"
+    options: ["Родителя", "Обе", "Наследника", "Будет ошибка"]
+    answer: 2
+    explain: "Поиск начинается с настоящего класса объекта."
+  - q: "Как связать Order и Product, если в заказе несколько товаров?"
+    options: ["Композиция: список товаров внутри заказа", "class Order(Product)", "class Product(Order)", "Один общий класс"]
+    answer: 0
+    explain: "Заказ не является товаром, у него есть товары."
+  - q: "В имени переопределяемого метода опечатка. Что произойдёт?"
+    options: ["SyntaxError", "AttributeError при создании", "Метод исправится сам", "Ошибки не будет, сработает метод родителя"]
+    answer: 3
+    explain: "Для Python это просто ещё один новый метод."
+  - q: "Что даёт @abstractmethod?"
+    options: ["Ускоряет вызов", "Не даёт создать объект, пока метод не реализован", "Скрывает метод", "Делает метод общим для класса"]
+    answer: 1
+    explain: "Ошибка появляется сразу при создании объекта, а не при вызове."

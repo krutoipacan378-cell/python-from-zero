@@ -1,0 +1,278 @@
+До сих пор данные жили отдельно, а функции отдельно: словарь `account` здесь, функция `withdraw(account, amount)` там. **Класс** складывает их вместе: описывает, какие данные есть у вещи и что с ней можно делать. Claude пишет классы почти в каждом проекте, поэтому читать их нужно свободно.
+
+## Зачем нужен класс
+
+Счёт на словаре:
+
+```python run
+account = {"owner": "Аня", "balance": 100}
+
+def withdraw(account, amount):
+    if amount > account["balance"]:
+        raise ValueError("недостаточно денег")
+    account["balance"] -= amount
+
+withdraw(account, 30)
+print(account["balance"])
+
+account["balnce"] = 5000   # опечатка, и никто не возразил
+print(account)
+```
+
+Словарь не знает, какие ключи в нём должны быть, а функция лежит где-то отдельно. Тот же счёт классом:
+
+```python run
+class Account:
+    def __init__(self, owner, balance=0):
+        self.owner = owner
+        self.balance = balance
+
+    def withdraw(self, amount):
+        if amount > self.balance:
+            raise ValueError("недостаточно денег")
+        self.balance -= amount
+
+acc = Account("Аня", 100)
+acc.withdraw(30)
+print(acc.owner, acc.balance)
+```
+
+Разбор по словам:
+
+| Слово | Что значит |
+|---|---|
+| `class Account:` | чертёж: как устроен любой счёт |
+| `Account("Аня", 100)` | создание **объекта** (экземпляра) по чертежу |
+| `__init__` | метод, который Python сам вызывает при создании объекта |
+| `self` | тот объект, с которым сейчас работают |
+| `self.balance` | **атрибут**: данные внутри объекта |
+| `withdraw` | **метод**: функция внутри класса |
+
+Имена классов пишут с большой буквы и без подчёркиваний: `BankAccount`, `TodoList`.
+
+## Что такое self
+
+`self` это не магия, а обычный первый параметр. Вызовы `rex.bark()` и `Dog.bark(rex)` делают одно и то же:
+
+```python run
+class Dog:
+    def __init__(self, name):
+        self.name = name
+
+    def bark(self):
+        print(f"{self.name}: гав")
+
+rex = Dog("Рекс")
+bob = Dog("Боб")
+
+rex.bark()
+Dog.bark(rex)
+bob.bark()
+```
+
+Когда ты пишешь `rex.bark()`, Python превращает это в `Dog.bark(rex)`: объект слева от точки становится `self`. Поэтому один метод работает с разными объектами. Нажми «По шагам» и посмотри, на что указывает `self` в каждом вызове.
+
+Отсюда самая частая ошибка новичка. Забыли `self` в параметрах:
+
+```python run error
+class Dog:
+    def bark():
+        print("гав")
+
+Dog().bark()
+```
+
+`takes 0 positional arguments but 1 was given`. Скобки пустые, а аргумент «один»: это и есть объект, который Python подставил сам. Увидел такое сообщение, ищи метод без `self`.
+
+## self.x и просто x
+
+Внутри метода `name` это обычная локальная переменная, она исчезнет в конце вызова. `self.name` останется в объекте.
+
+```python run error
+class User:
+    def __init__(self, name):
+        name = name.strip()
+
+user = User("  Аня ")
+print(user.name)
+```
+
+`AttributeError: 'User' object has no attribute 'name'`. В `__init__` присвоили локальную переменную, а в объект ничего не положили. Должно быть `self.name = name.strip()`.
+
+## Объект передаётся по ссылке
+
+Как и список, объект не копируется при присваивании и при передаче в функцию:
+
+```python run
+class Counter:
+    def __init__(self):
+        self.value = 0
+
+    def add(self):
+        self.value += 1
+
+a = Counter()
+b = a
+c = Counter()
+
+b.add()
+b.add()
+print(a.value, b.value, c.value)
+print(a is b, a is c)
+```
+
+`a` и `b` это два имени одного объекта. `c` создан отдельным вызовом `Counter()`, поэтому живёт сам по себе.
+
+## Атрибут класса и атрибут объекта
+
+Переменная, записанная прямо в теле класса, **одна на всех**:
+
+```python run
+class Player:
+    max_hp = 100          # атрибут класса, общий
+
+    def __init__(self, name):
+        self.name = name  # атрибут объекта, свой у каждого
+        self.hp = Player.max_hp
+
+p = Player("Аня")
+q = Player("Борис")
+p.hp -= 40
+print(p.hp, q.hp, p.max_hp, q.max_hp)
+```
+
+Для констант это удобно. Для списков и словарей это ловушка:
+
+```python run
+class Team:
+    members = []          # один список на ВСЕ команды
+
+    def add(self, name):
+        self.members.append(name)
+
+red = Team()
+blue = Team()
+red.add("Аня")
+print(blue.members)
+```
+
+Аню добавили к красным, а она появилась и у синих. Список создан один раз, когда Python читал класс. Правильно создавать его в `__init__`: `self.members = []`.
+
+<Note tone="ai">
+Это родственник изменяемого аргумента по умолчанию из модуля «Функции». Проверяя класс от ИИ, первым делом смотри на строки между `class X:` и первым `def`. Если там `[]`, `{}` или `set()`, почти наверняка это баг: в тесте с одним объектом он не виден, а с двумя данные смешаются.
+</Note>
+
+<AiBug task="bug-shared-cart" />
+
+## Договорённость про подчёркивание
+
+Имя с `_` в начале значит «внутреннее, снаружи не трогай». Python этого не запрещает, это знак для людей:
+
+```python run
+class Wallet:
+    def __init__(self):
+        self._money = 0
+
+    def put(self, amount):
+        if amount <= 0:
+            raise ValueError("сумма должна быть положительной")
+        self._money += amount
+
+w = Wallet()
+w.put(50)
+print(w._money)   # сработает, но так не делают
+```
+
+Смысл в том, что `put` проверяет сумму, а запись `w._money = -100` проверку обходит.
+
+## @property: вычисляемый атрибут
+
+Метод, который читается как атрибут, без скобок:
+
+```python run
+class Rect:
+    def __init__(self, w, h):
+        self.w = w
+        self.h = h
+
+    @property
+    def area(self):
+        return self.w * self.h
+
+r = Rect(3, 4)
+print(r.area)
+r.w = 10
+print(r.area)
+```
+
+Площадь не хранится, а считается при каждом обращении, поэтому не может устареть. Если бы в `__init__` стояло `self.area = w * h`, после `r.w = 10` площадь осталась бы старой.
+
+Свойству можно добавить **setter**, который проверит значение при записи:
+
+```python run
+class Product:
+    def __init__(self, price):
+        self.price = price      # уже проходит через setter
+
+    @property
+    def price(self):
+        return self._price
+
+    @price.setter
+    def price(self, value):
+        if value < 0:
+            raise ValueError("цена не может быть отрицательной")
+        self._price = value
+
+p = Product(100)
+p.price = 80
+print(p.price)
+try:
+    p.price = -5
+except ValueError as e:
+    print("ошибка:", e)
+```
+
+Обрати внимание: само значение лежит в `_price`. Если в setter написать `self.price = value`, он вызовет сам себя, и получится `RecursionError`.
+
+## @classmethod и @staticmethod
+
+`@classmethod` получает не объект, а класс (`cls`). Чаще всего это запасной способ создать объект:
+
+```python run
+class Point:
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+    @classmethod
+    def from_string(cls, text):
+        x, y = text.split(",")
+        return cls(int(x), int(y))
+
+    @staticmethod
+    def is_valid(text):
+        return text.count(",") == 1
+
+print(Point.is_valid("3,4"))
+p = Point.from_string("3,4")
+print(p.x, p.y)
+```
+
+`@staticmethod` не получает ни объекта, ни класса. Это обычная функция, которую положили в класс, потому что она относится к теме.
+
+## Когда класс не нужен
+
+Класс полезен, когда есть **данные, которые меняются, и правила, как их менять**. Если в классе только `__init__` и один метод, скорее всего, хватило бы функции.
+
+<Note tone="ai">
+ИИ любит обернуть простую задачу в `DataProcessorManager` с одним методом `process`. Это не баг, но лишний код, который тебе потом читать. Смело проси: «перепиши обычной функцией».
+</Note>
+
+## Итог
+
+- `class` это чертёж, `Account(...)` создаёт объект, `__init__` заполняет его.
+- `obj.method()` это `Class.method(obj)`. Забытый `self` даёт «takes 0 positional arguments but 1 was given».
+- Данные объекта всегда через `self.`. Просто `x = ...` внутри метода исчезнет.
+- Изменяемые значения создавай в `__init__`, а не в теле класса.
+- `@property` для вычисляемых значений и проверок, `@classmethod` для запасных конструкторов.

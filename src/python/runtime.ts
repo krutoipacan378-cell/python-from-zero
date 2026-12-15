@@ -132,7 +132,13 @@ class PythonRuntime {
         break;
       case "fatal":
         job.handlers.onStderr?.(`Внутренняя ошибка Python: ${m.message}\n`);
+        // The interpreter is unusable after a fatal error: start a fresh worker.
+        this.worker?.terminate();
+        this.worker = null;
+        this.readyPromise = null;
         this.finish(this.failure(job, m.message));
+        usePython.setState({ status: "loading" });
+        void this.start();
         break;
     }
   }

@@ -1,0 +1,614 @@
+title: Магические методы
+minutes: 150
+summary: __str__ и __repr__, __eq__ и __hash__, __lt__, __len__, __getitem__, __add__, свой контекстный менеджер.
+topics: [dunder, repr, eq, context-manager]
+
+tasks:
+  - id: movie-str
+    kind: code
+    title: Фильм на печать
+    difficulty: 1
+    topics: [__str__, __repr__]
+    prompt: |
+      Добавь классу `Movie`:
+      - `__str__`: `Брат (1997)`;
+      - `__repr__`: `Movie('Брат', 1997)`, название в кавычках через `!r`.
+    starter: |
+      class Movie:
+          def __init__(self, title, year):
+              self.title = title
+              self.year = year
+    solution: |
+      class Movie:
+          def __init__(self, title, year):
+              self.title = title
+              self.year = year
+
+          def __str__(self):
+              return f"{self.title} ({self.year})"
+
+          def __repr__(self):
+              return f"Movie({self.title!r}, {self.year})"
+    hints:
+      - "Оба метода получают только self и возвращают строку."
+      - "{self.title!r} добавит кавычки."
+      - "return f\"Movie({self.title!r}, {self.year})\""
+    tests:
+      - name: str
+        code: |
+          expect_eq(str(Movie("Брат", 1997)), "Брат (1997)", "str(movie)")
+      - name: repr в списке
+        code: |
+          expect_eq(str([Movie("Брат", 1997)]), "[Movie('Брат', 1997)]", "список фильмов")
+      - name: кавычка в названии
+        hidden: true
+        code: |
+          expect_eq(repr(Movie("It's", 2000)), "Movie(\"It's\", 2000)", "repr с апострофом")
+    wrong:
+      - |
+        class Movie:
+            def __init__(self, title, year):
+                self.title = title
+                self.year = year
+
+            def __str__(self):
+                return f"{self.title} ({self.year})"
+
+            def __repr__(self):
+                return f"Movie('{self.title}', {self.year})"
+
+  - id: money-add
+    kind: code
+    title: Деньги с валютой
+    difficulty: 3
+    topics: [__eq__, __add__]
+    prompt: |
+      Класс `Money(amount, currency)`:
+      - `==` сравнивает сумму и валюту, с объектом другого типа даёт `False`, а не ошибку;
+      - `+` возвращает новый `Money`, а для разных валют бросает `ValueError`. Исходные объекты не меняются.
+    starter: |
+      class Money:
+          def __init__(self, amount, currency):
+              self.amount = amount
+              self.currency = currency
+    solution: |
+      class Money:
+          def __init__(self, amount, currency):
+              self.amount = amount
+              self.currency = currency
+
+          def __eq__(self, other):
+              if not isinstance(other, Money):
+                  return NotImplemented
+              return (self.amount, self.currency) == (other.amount, other.currency)
+
+          def __add__(self, other):
+              if self.currency != other.currency:
+                  raise ValueError("разные валюты")
+              return Money(self.amount + other.amount, self.currency)
+
+          def __repr__(self):
+              return f"Money({self.amount}, {self.currency!r})"
+    hints:
+      - "В __eq__ сначала isinstance(other, Money)."
+      - "Сравнить два поля сразу удобно кортежами."
+      - "__add__: проверка валют, затем return Money(сумма, self.currency)."
+    tests:
+      - name: равенство
+        code: |
+          expect_eq(Money(5, "RUB") == Money(5, "RUB"), True, "одинаковые")
+          expect_eq(Money(5, "RUB") == Money(5, "USD"), False, "разная валюта")
+      - name: сложение
+        code: |
+          a, b = Money(5, "RUB"), Money(7, "RUB")
+          c = a + b
+          expect_eq((c.amount, c.currency), (12, "RUB"), "a + b")
+          expect_eq(a.amount, 5, "a после сложения не изменился")
+      - name: разные валюты
+        code: |
+          try:
+              Money(1, "RUB") + Money(1, "USD")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("сложение разных валют должно бросить ValueError")
+      - name: чужой тип
+        hidden: true
+        code: |
+          expect_eq(Money(5, "RUB") == 5, False, "сравнение с числом")
+          expect_eq(Money(5, "RUB") == None, False, "сравнение с None")
+    wrong:
+      - |
+        class Money:
+            def __init__(self, amount, currency):
+                self.amount = amount
+                self.currency = currency
+
+            def __eq__(self, other):
+                return self.amount == other.amount and self.currency == other.currency
+
+            def __add__(self, other):
+                if self.currency != other.currency:
+                    raise ValueError("разные валюты")
+                return Money(self.amount + other.amount, self.currency)
+      - |
+        class Money:
+            def __init__(self, amount, currency):
+                self.amount = amount
+                self.currency = currency
+
+            def __eq__(self, other):
+                return isinstance(other, Money) and self.amount == other.amount and self.currency == other.currency
+
+            def __add__(self, other):
+                if self.currency != other.currency:
+                    raise ValueError("разные валюты")
+                self.amount += other.amount
+                return self
+
+  - id: inventory-collection
+    kind: code
+    title: Инвентарь как коллекция
+    difficulty: 3
+    topics: [__len__, __contains__, __iter__]
+    prompt: |
+      Класс `Inventory` хранит предметы и их количество. Метод `add(name, count=1)` добавляет предметы. Нужно, чтобы работали:
+      - `len(inv)`: общее число предметов (сумма количеств);
+      - `"меч" in inv`;
+      - `inv["меч"]`: количество, для отсутствующего предмета `0`;
+      - `for name in inv`: названия по алфавиту.
+    starter: |
+      class Inventory:
+          def __init__(self):
+              self._items = {}
+
+          def add(self, name, count=1):
+              self._items[name] = self._items.get(name, 0) + count
+    solution: |
+      class Inventory:
+          def __init__(self):
+              self._items = {}
+
+          def add(self, name, count=1):
+              self._items[name] = self._items.get(name, 0) + count
+
+          def __len__(self):
+              return sum(self._items.values())
+
+          def __contains__(self, name):
+              return name in self._items
+
+          def __getitem__(self, name):
+              return self._items.get(name, 0)
+
+          def __iter__(self):
+              return iter(sorted(self._items))
+    hints:
+      - "Четыре метода: __len__, __contains__, __getitem__, __iter__."
+      - "__getitem__ получает то, что в квадратных скобках."
+      - "__iter__ возвращает iter(sorted(self._items))."
+    tests:
+      - name: количество
+        code: |
+          inv = Inventory()
+          inv.add("стрела", 20)
+          inv.add("меч")
+          inv.add("стрела", 5)
+          expect_eq(len(inv), 26, "len(inv)")
+          expect_eq(inv["стрела"], 25, "inv['стрела']")
+      - name: in и отсутствующий
+        code: |
+          inv = Inventory()
+          inv.add("меч")
+          expect_eq("меч" in inv, True, "'меч' in inv")
+          expect_eq("щит" in inv, False, "'щит' in inv")
+          expect_eq(inv["щит"], 0, "inv['щит']")
+      - name: цикл
+        hidden: true
+        code: |
+          inv = Inventory()
+          for name in ("щит", "арбалет", "меч"):
+              inv.add(name)
+          expect_eq(list(inv), ["арбалет", "меч", "щит"], "list(inv)")
+      - name: пустой
+        hidden: true
+        code: |
+          expect_eq(len(Inventory()), 0, "len пустого")
+          expect_eq(list(Inventory()), [], "list пустого")
+    wrong:
+      - |
+        class Inventory:
+            def __init__(self):
+                self._items = {}
+
+            def add(self, name, count=1):
+                self._items[name] = self._items.get(name, 0) + count
+
+            def __len__(self):
+                return len(self._items)
+
+            def __contains__(self, name):
+                return name in self._items
+
+            def __getitem__(self, name):
+                return self._items.get(name, 0)
+
+            def __iter__(self):
+                return iter(sorted(self._items))
+
+  - id: version-sort
+    kind: code
+    title: Сортировка версий
+    difficulty: 3
+    topics: [__lt__, sorting]
+    prompt: |
+      Класс `Version("1.10.2")`. Версии сравниваются по числам: `1.9` меньше `1.10`. Нужны `==`, `<` (чтобы работали `sorted` и `max`) и `str(v)`, который возвращает исходную строку.
+    starter: |
+      class Version:
+          def __init__(self, text):
+              self.text = text
+    solution: |
+      class Version:
+          def __init__(self, text):
+              self.text = text
+              self.parts = [int(p) for p in text.split(".")]
+
+          def __eq__(self, other):
+              return isinstance(other, Version) and self.parts == other.parts
+
+          def __lt__(self, other):
+              return self.parts < other.parts
+
+          def __str__(self):
+              return self.text
+    hints:
+      - "Почему строки сравнивать нельзя: \"1.9\" < \"1.10\" это False."
+      - "Список чисел [1, 10, 2] сравнивается как надо."
+      - "В __init__: self.parts = [int(p) for p in text.split(\".\")]"
+    tests:
+      - name: сортировка
+        code: |
+          vs = [Version(x) for x in ("1.10.0", "1.2.0", "1.9.5")]
+          expect_eq([str(v) for v in sorted(vs)], ["1.2.0", "1.9.5", "1.10.0"], "sorted")
+      - name: максимум
+        code: |
+          expect_eq(str(max(Version("2.0"), Version("10.0"), Version("9.9"))), "10.0", "max")
+      - name: равенство
+        hidden: true
+        code: |
+          expect_eq(Version("1.2") == Version("1.2"), True, "1.2 == 1.2")
+          expect_eq(Version("1.2") == Version("1.3"), False, "1.2 == 1.3")
+    wrong:
+      - |
+        class Version:
+            def __init__(self, text):
+                self.text = text
+
+            def __eq__(self, other):
+                return self.text == other.text
+
+            def __lt__(self, other):
+                return self.text < other.text
+
+            def __str__(self):
+                return self.text
+
+  - id: rollback
+    kind: code
+    title: Откат изменений
+    difficulty: 4
+    topics: [context-manager]
+    prompt: |
+      Напиши контекстный менеджер `Rollback(data)` для словаря. Если блок `with` завершился с ошибкой, словарь возвращается к состоянию на момент входа, а **ошибка идёт дальше**. Если ошибки не было, изменения остаются.
+
+      Менять нужно тот же самый словарь, а не создавать новый. Значения в словаре простые (числа и строки).
+    starter: |
+      class Rollback:
+          def __init__(self, data):
+              self.data = data
+    solution: |
+      class Rollback:
+          def __init__(self, data):
+              self.data = data
+
+          def __enter__(self):
+              self.saved = dict(self.data)
+              return self.data
+
+          def __exit__(self, exc_type, exc, tb):
+              if exc_type is not None:
+                  self.data.clear()
+                  self.data.update(self.saved)
+              return False
+    hints:
+      - "В __enter__ сделай копию: dict(self.data)."
+      - "В __exit__(self, exc_type, exc, tb) при ошибке exc_type не None."
+      - "Восстановить тот же словарь: self.data.clear(), затем self.data.update(self.saved)."
+    tests:
+      - name: без ошибки
+        code: |
+          d = {"a": 1}
+          with Rollback(d):
+              d["a"] = 2
+          expect_eq(d, {"a": 2}, "изменения сохранились")
+      - name: с ошибкой
+        code: |
+          d = {"a": 1, "b": 5}
+          raised = False
+          try:
+              with Rollback(d):
+                  d["a"] = 2
+                  d["c"] = 3
+                  del d["b"]
+                  raise ValueError("сбой")
+          except ValueError:
+              raised = True
+          expect_eq(d, {"a": 1, "b": 5}, "словарь после ошибки")
+          expect_eq(raised, True, "ошибка вышла из блока with")
+    wrong:
+      - |
+        class Rollback:
+            def __init__(self, data):
+                self.data = data
+
+            def __enter__(self):
+                self.saved = dict(self.data)
+
+            def __exit__(self, exc_type, exc, tb):
+                if exc_type is not None:
+                    self.data.clear()
+                    self.data.update(self.saved)
+                return True
+      - |
+        class Rollback:
+            def __init__(self, data):
+                self.data = data
+
+            def __enter__(self):
+                self.saved = self.data
+
+            def __exit__(self, exc_type, exc, tb):
+                if exc_type is not None:
+                    self.data = self.saved
+                return False
+
+  - id: predict-str-repr
+    kind: predict
+    title: str или repr
+    difficulty: 2
+    topics: [__str__, __repr__]
+    code: |
+      class Cat:
+          def __init__(self, name):
+              self.name = name
+
+          def __str__(self):
+              return self.name
+
+          def __repr__(self):
+              return f"Cat({self.name})"
+
+      c = Cat("Мурка")
+      print(c)
+      print([c, c])
+      print({"pet": c})
+      print(f"{c} и {c!r}")
+    output: |
+      Мурка
+      [Cat(Мурка), Cat(Мурка)]
+      {'pet': Cat(Мурка)}
+      Мурка и Cat(Мурка)
+    explanation: |
+      `print(c)` и `{c}` берут `__str__`. Списки и словари печатают свои элементы через `__repr__`, а `!r` просит его явно.
+
+  - id: predict-eq-is
+    kind: predict
+    title: Равны, но не одно и то же
+    difficulty: 2
+    topics: [__eq__, is]
+    code: |
+      class Coin:
+          def __init__(self, value):
+              self.value = value
+
+          def __eq__(self, other):
+              return self.value == other.value
+
+      a = Coin(5)
+      b = Coin(5)
+      coins = [a]
+      print(a == b, a is b)
+      print(b in coins)
+      b.value = 10
+      print(a == b, b in coins)
+    output: |
+      True False
+      True
+      False False
+    explanation: |
+      `==` идёт через `__eq__` и сравнивает значения, `is` проверяет, один ли это объект. `in` для списка ищет элемент, который **равен** искомому, поэтому `b` «нашёлся», хотя в списке лежит `a`. После изменения `value` равенства нет.
+
+  - id: bug-unhashable-user
+    kind: findbug
+    inline: true
+    title: Уникальные пользователи
+    difficulty: 3
+    topics: [__eq__, __hash__]
+    prompt: |
+      ИИ попросили: «пользователи с одинаковым email должны считаться одним, убери дубли через set». Запуск:
+      ```
+      Traceback (most recent call last):
+        File "<main.py>", line 9, in <module>
+          users = {User("a@x.ru"), User("b@x.ru"), User("a@x.ru")}
+      TypeError: unhashable type: 'User'
+      ```
+      Упала строка 9, но она написана правильно. Отметь строку класса, из-за которой объект перестал быть хешируемым, и почини.
+    code: |
+      class User:
+          def __init__(self, email):
+              self.email = email
+
+          def __eq__(self, other):
+              return isinstance(other, User) and self.email == other.email
+
+
+      users = {User("a@x.ru"), User("b@x.ru"), User("a@x.ru")}
+      print(len(users))
+    bugLines: [5]
+    alsoOk: [6]
+    explanation: |
+      Как только в классе появился `__eq__`, Python убрал стандартный `__hash__`: равные объекты обязаны иметь одинаковый хеш, а как его считать, он не знает. Нужен `__hash__` по тем же полям, что и в `__eq__`. Удалить `__eq__` нельзя: ошибка пропадёт, но дубли останутся, и `len` будет 3.
+    solution: |
+      class User:
+          def __init__(self, email):
+              self.email = email
+
+          def __eq__(self, other):
+              return isinstance(other, User) and self.email == other.email
+
+          def __hash__(self):
+              return hash(self.email)
+
+      users = {User("a@x.ru"), User("b@x.ru"), User("a@x.ru")}
+      print(len(users))
+    hints:
+      - "Что нужно множеству кроме сравнения на равенство?"
+      - "Какой метод пропадает, когда пишешь __eq__?"
+      - "def __hash__(self): return hash(self.email)"
+    tests:
+      - name: два уникальных
+        output: "2"
+      - name: равенство сохранилось
+        code: |
+          expect_eq(User("a") == User("a"), True, "User('a') == User('a')")
+
+  - id: bug-add-mutates
+    kind: findbug
+    title: Сложение портит слагаемое
+    difficulty: 2
+    topics: [__add__, mutation]
+    prompt: |
+      Время складывается верно, но исходный объект тоже меняется:
+      ```
+      a = Duration(50)
+      b = a + Duration(20)
+      print(b.minutes, a.minutes)   # 70 70, а ожидали 70 50
+      ```
+      Найди строку, где портится `a`.
+    code: |
+      class Duration:
+          def __init__(self, minutes):
+              self.minutes = minutes
+
+          def __add__(self, other):
+              self.minutes += other.minutes
+              return self
+
+          def __str__(self):
+              return f"{self.minutes // 60}:{self.minutes % 60:02}"
+    bugLines: [6]
+    alsoOk: [7]
+    explanation: |
+      `self` это и есть `a`, поэтому `self.minutes += ...` меняет левое слагаемое, а `return self` отдаёт тот же объект под именем `b`. `__add__` должен создать новый объект: `return Duration(self.minutes + other.minutes)`.
+    solution: |
+      class Duration:
+          def __init__(self, minutes):
+              self.minutes = minutes
+
+          def __add__(self, other):
+              return Duration(self.minutes + other.minutes)
+
+          def __str__(self):
+              return f"{self.minutes // 60}:{self.minutes % 60:02}"
+    hints:
+      - "Чему равен self в выражении a + b?"
+      - "Меняет ли 2 + 3 число 2?"
+      - "return Duration(self.minutes + other.minutes)"
+    tests:
+      - name: сумма
+        code: |
+          expect_eq(str(Duration(50) + Duration(20)), "1:10", "50 + 20 минут")
+      - name: слагаемое не изменилось
+        code: |
+          a = Duration(50)
+          b = a + Duration(20)
+          expect_eq((a.minutes, b.minutes), (50, 70), "a и b")
+
+  - id: bug-exit-swallow
+    kind: findbug
+    title: Блок with молчит об ошибках
+    difficulty: 3
+    topics: [context-manager, silent-except]
+    prompt: |
+      ИИ написал менеджер соединения. Соединение закрывается всегда, но ошибки внутри `with` исчезают без следа: программа идёт дальше, будто всё хорошо. Найди строку.
+    code: |
+      class Connection:
+          def __init__(self):
+              self.is_open = False
+
+          def __enter__(self):
+              self.is_open = True
+              return self
+
+          def __exit__(self, exc_type, exc, tb):
+              self.is_open = False
+              return True
+    bugLines: [11]
+    explanation: |
+      `return True` из `__exit__` значит «я обработал ошибку, не передавай её дальше». Это тот же `except: pass`, только спрятанный в классе: в коде с `with` ничего подозрительного не видно. Нужно вернуть `False` или убрать `return`. Соединение при этом всё равно закроется.
+    solution: |
+      class Connection:
+          def __init__(self):
+              self.is_open = False
+
+          def __enter__(self):
+              self.is_open = True
+              return self
+
+          def __exit__(self, exc_type, exc, tb):
+              self.is_open = False
+              return False
+    hints:
+      - "Что Python делает с ошибкой после вызова __exit__?"
+      - "На что влияет значение, которое вернул __exit__?"
+      - "return False"
+    tests:
+      - name: закрывается
+        code: |
+          c = Connection()
+          with c:
+              expect_eq(c.is_open, True, "внутри with")
+          expect_eq(c.is_open, False, "после with")
+      - name: ошибка видна
+        code: |
+          c = Connection()
+          try:
+              with c:
+                  raise ValueError("сбой")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("ValueError внутри with пропал")
+          expect_eq(c.is_open, False, "соединение закрыто и после ошибки")
+
+quiz:
+  - q: "Какой метод вызовет print([obj]) для объекта внутри списка?"
+    options: ["__str__", "__print__", "__repr__", "__list__"]
+    answer: 2
+    explain: "Коллекции показывают свои элементы через repr."
+  - q: "Класс без __eq__. Чему равно Book('Дюна') == Book('Дюна')?"
+    options: ["True", "False", "Ошибка", "None"]
+    answer: 1
+    explain: "По умолчанию == проверяет, один ли это объект."
+  - q: "В класс добавили __eq__, и объекты перестали помещаться в set. Почему?"
+    options: ["set не хранит объекты", "Вместе с __eq__ нужен __hash__", "Нужен __lt__", "__eq__ написан с ошибкой"]
+    answer: 1
+    explain: "Класс с __eq__ без __hash__ становится нехешируемым."
+  - q: "Что должен вернуть __add__?"
+    options: ["Новый объект", "self после изменения", "None", "Строку"]
+    answer: 0
+    explain: "Выражение a + b не должно менять a."
+  - q: "Что произойдёт, если __exit__ вернёт True?"
+    options: ["Блок with повторится", "Ничего", "Ошибка внутри with будет проглочена", "Файл не закроется"]
+    answer: 2
+    explain: "True значит «ошибка обработана»."

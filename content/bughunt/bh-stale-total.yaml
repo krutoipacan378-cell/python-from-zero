@@ -1,0 +1,50 @@
+title: Сумма застыла
+difficulty: 2
+after: 07-oop
+task: |
+  Сделай класс `Invoice(lines)`, где `lines` это список пар (название, цена). Нужны метод `add(name, price)` и атрибут `total` с суммой всех строк счёта.
+code: |
+  class Invoice:
+      def __init__(self, lines):
+          self.lines = list(lines)
+          self.total = sum(price for _, price in self.lines)
+
+      def add(self, name, price):
+          if price < 0:
+              raise ValueError("цена не может быть отрицательной")
+          self.lines.append((name, price))
+
+      def text(self):
+          return f"строк: {len(self.lines)}, итого: {self.total}"
+bugs:
+  - lines: [4, 9]
+    category: logic
+    also: [accumulator]
+    explanation: |
+      Сумма посчитана один раз при создании, а `add` добавляет строку и про `total` забывает. Два места хранят одно знание и расходятся. Надёжнее не хранить сумму, а считать её в `@property`.
+fixed: |
+  class Invoice:
+      def __init__(self, lines):
+          self.lines = list(lines)
+
+      @property
+      def total(self):
+          return sum(price for _, price in self.lines)
+
+      def add(self, name, price):
+          if price < 0:
+              raise ValueError("цена не может быть отрицательной")
+          self.lines.append((name, price))
+
+      def text(self):
+          return f"строк: {len(self.lines)}, итого: {self.total}"
+tests:
+  - name: без добавлений
+    code: |
+      expect_eq(Invoice([("чай", 100), ("хлеб", 50)]).total, 150, "total")
+  - name: после add
+    code: |
+      i = Invoice([("чай", 100)])
+      i.add("хлеб", 50)
+      expect_eq(i.total, 150, "total после add")
+      expect_eq(i.text(), "строк: 2, итого: 150", "text()")

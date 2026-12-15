@@ -1,0 +1,260 @@
+Половина классов в реальных проектах это просто «коробка с полями»: товар, пользователь, настройки. Писать для них `__init__`, `__repr__` и `__eq__` руками скучно, и там легко ошибиться. `@dataclass` пишет их за тебя. Claude использует датаклассы постоянно.
+
+## Было и стало
+
+```python run
+from dataclasses import dataclass
+
+class ProductOld:
+    def __init__(self, name, price, qty=1):
+        self.name = name
+        self.price = price
+        self.qty = qty
+
+    def __repr__(self):
+        return f"ProductOld(name={self.name!r}, price={self.price!r}, qty={self.qty!r})"
+
+    def __eq__(self, other):
+        return isinstance(other, ProductOld) and (self.name, self.price, self.qty) == (other.name, other.price, other.qty)
+
+@dataclass
+class Product:
+    name: str
+    price: int
+    qty: int = 1
+
+print(ProductOld("чай", 100))
+print(Product("чай", 100))
+print(Product("чай", 100) == Product("чай", 100))
+```
+
+Три строки с полями вместо трёх методов. `@dataclass` читает список полей и создаёт `__init__`, `__repr__` и `__eq__`. Во всём остальном это обычный класс, методы и свойства добавляются как всегда:
+
+```python run
+from dataclasses import dataclass
+
+@dataclass
+class Product:
+    name: str
+    price: int
+    qty: int = 1
+
+    @property
+    def total(self):
+        return self.price * self.qty
+
+p = Product("чай", 100, qty=3)
+p.qty += 1
+print(p, p.total)
+```
+
+Поля без значения по умолчанию должны идти **раньше** полей со значением, как параметры функции.
+
+## Тип пишется, но не проверяется
+
+```python run
+from dataclasses import dataclass
+
+@dataclass
+class Product:
+    name: str
+    price: int
+
+p = Product("чай", "100")
+print(p)
+print(p.price * 2)
+```
+
+Мы написали `price: int`, передали строку, и Python промолчал. Аннотации это подсказка для людей и редактора. Если данные пришли из файла, формы или `input()`, превращать их в нужный тип должен ты.
+
+<AiBug task="bug-csv-dataclass" />
+
+## Без аннотации это не поле
+
+```python run
+from dataclasses import dataclass
+
+@dataclass
+class Task:
+    title: str
+    done = False      # забыли «: bool»
+
+print(Task("помыть посуду"))
+```
+
+`done` в выводе нет. `@dataclass` видит только строки с аннотацией, а `done = False` осталось атрибутом класса, одним на всех. Правильно: `done: bool = False`.
+
+## Списки по умолчанию: default_factory
+
+Помнишь ловушку с общим списком? Датакласс её замечает и отказывается создавать класс:
+
+```python run error
+from dataclasses import dataclass
+
+@dataclass
+class Order:
+    client: str
+    items: list = []
+```
+
+`ValueError: mutable default <class 'list'> for field items is not allowed: use default_factory`. Сообщение сразу говорит, что делать:
+
+```python run
+from dataclasses import dataclass, field
+
+@dataclass
+class Order:
+    client: str
+    items: list = field(default_factory=list)
+
+a = Order("Аня")
+b = Order("Борис")
+a.items.append("чай")
+print(a)
+print(b)
+```
+
+`default_factory=list` значит «для каждого нового объекта вызови `list()`». Скобок после `list` нет: передаём саму функцию, а не её результат.
+
+## Проверка данных: __post_init__
+
+`__init__` написан за тебя, но после него вызывается `__post_init__`. Это место для проверок и вычислений:
+
+```python run
+from dataclasses import dataclass
+
+@dataclass
+class Booking:
+    guest: str
+    nights: int
+
+    def __post_init__(self):
+        self.guest = self.guest.strip()
+        if self.nights < 1:
+            raise ValueError(f"ночей должно быть не меньше 1, а не {self.nights}")
+
+print(Booking("  Аня ", 2))
+try:
+    Booking("Борис", 0)
+except ValueError as e:
+    print("ошибка:", e)
+```
+
+Проверка срабатывает только **при создании**. `booking.nights = -5` потом пройдёт. Если это важно, бери `@property` с setter или `frozen=True`.
+
+## frozen: неизменяемый объект
+
+```python run
+from dataclasses import dataclass, replace
+
+@dataclass(frozen=True)
+class Settings:
+    theme: str
+    font_size: int = 14
+
+s = Settings("dark")
+try:
+    s.theme = "light"
+except AttributeError as e:
+    print(type(e).__name__, e)
+
+s2 = replace(s, theme="light")
+print(s, s2)
+print({s, Settings("dark")})
+```
+
+Изменить замороженный объект нельзя, зато `replace` делает копию с новыми значениями. Бонус: `frozen=True` добавляет `__hash__`, и объект можно класть в `set` и использовать ключом словаря.
+
+Замораживаются только сами атрибуты. Если поле это список, в него по-прежнему можно делать `append`.
+
+## Сортировка: order=True
+
+```python run
+from dataclasses import dataclass
+
+@dataclass(order=True)
+class Score:
+    points: int
+    name: str
+
+print(sorted([Score(70, "Борис"), Score(90, "Аня"), Score(70, "Алла")]))
+```
+
+Объекты сравниваются как кортежи полей: сначала `points`, при равенстве `name`. Порядок полей в классе решает всё.
+
+## В словарь, в JSON и обратно
+
+```python run
+import json
+from dataclasses import dataclass, asdict, field
+
+@dataclass
+class Item:
+    name: str
+    price: int
+
+@dataclass
+class Order:
+    client: str
+    items: list = field(default_factory=list)
+
+order = Order("Аня", [Item("чай", 100), Item("хлеб", 50)])
+text = json.dumps(asdict(order), ensure_ascii=False)
+print(text)
+
+data = json.loads(text)
+restored = Order(data["client"], [Item(**d) for d in data["items"]])
+print(restored == order)
+```
+
+`asdict` превращает в словари и сам объект, и всё, что внутри. Обратно само ничего не собирается: если написать `Order(**data)`, в `items` окажутся словари, и `order.items[0].price` упадёт с `AttributeError`. Вложенные объекты собирают явно: `Item(**d)` раскладывает словарь по именам параметров.
+
+<Note tone="ai">
+Типичная связка в коде от ИИ: «прочитал JSON, сделал `Order(**data)`, дальше работаю как с объектами». Проверь две вещи: собраны ли вложенные объекты и что будет, если в JSON есть лишний ключ (`TypeError: ... got an unexpected keyword argument`) или не хватает нужного.
+</Note>
+
+## Enum: выбор из списка
+
+Статус заказа строкой легко написать с опечаткой. `Enum` разрешает только заданные варианты:
+
+```python run
+from dataclasses import dataclass
+from enum import Enum
+
+class Status(Enum):
+    NEW = "new"
+    PAID = "paid"
+
+@dataclass
+class Order:
+    client: str
+    status: Status = Status.NEW
+
+o = Order("Аня")
+o.status = Status("paid")
+print(o.status, o.status.value, o.status is Status.PAID)
+print(o.status == "paid")
+try:
+    Status("payed")
+except ValueError as e:
+    print("ошибка:", e)
+```
+
+Предпоследняя проверка дала `False`: `Status.PAID` это не строка `"paid"`. Сравнивай с `Status.PAID` или бери `.value`. Это частая причина условий, которые «никогда не срабатывают».
+
+## Что выбрать
+
+| Ситуация | Бери |
+|---|---|
+| Пара значений на пять строк кода | кортеж или словарь |
+| Данные с известными полями | `@dataclass` |
+| То же, но менять нельзя | `@dataclass(frozen=True)` |
+| Много правил и поведения | обычный класс |
+
+## Итог
+
+- `@dataclass` создаёт `__init__`, `__repr__` и `__eq__` по списку полей с аннотациями.
+- Типы не проверяются. Проверки и очистка данных живут в `__post_init__`.
+- Список по умолчанию: `field(default_factory=list)`.
+- `frozen=True` запрещает менять поля, копию с правкой делает `replace`.
+- `asdict` готовит к JSON. Обратно вложенные объекты собирай сам.

@@ -1,0 +1,50 @@
+title: Чужая переписка
+difficulty: 1
+after: 07-oop
+task: |
+  Сделай класс `Chat(user)`: `send(text)` сохраняет сообщение, `last()` возвращает последнее сообщение этого чата или `None`, если сообщений не было.
+code: |
+  class Chat:
+      messages = []
+
+      def __init__(self, user):
+          self.user = user
+
+      def send(self, text):
+          self.messages.append(text)
+
+      def last(self):
+          if not self.messages:
+              return None
+          return self.messages[-1]
+bugs:
+  - lines: [2]
+    category: shared-state
+    also: [scope]
+    explanation: |
+      `messages = []` в теле класса создаётся один раз, и все чаты пишут в один список: пользователь видит чужие сообщения. Список надо создавать в `__init__` через `self.messages = []`. С одним объектом в тесте баг не заметен.
+fixed: |
+  class Chat:
+      def __init__(self, user):
+          self.user = user
+          self.messages = []
+
+      def send(self, text):
+          self.messages.append(text)
+
+      def last(self):
+          if not self.messages:
+              return None
+          return self.messages[-1]
+tests:
+  - name: один чат
+    code: |
+      c = Chat("Аня")
+      c.send("привет")
+      c.send("как дела")
+      expect_eq(c.last(), "как дела", "last()")
+  - name: два чата
+    code: |
+      a, b = Chat("Аня"), Chat("Борис")
+      a.send("секрет")
+      expect_eq(b.last(), None, "last() пустого чата")

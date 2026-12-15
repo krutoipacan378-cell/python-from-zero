@@ -1,0 +1,245 @@
+**Наследование** позволяет сказать «этот класс как тот, но с отличиями». **Композиция** говорит «внутри этого объекта есть другой объект». Первое ты встретишь в любом фреймворке (`class MyForm(Form)`), вторым чаще пользуешься сам. Разберём оба и научимся понимать, где что уместно.
+
+## Родитель и наследник
+
+```python run
+class Animal:
+    def __init__(self, name):
+        self.name = name
+
+    def speak(self):
+        return "..."
+
+    def intro(self):
+        return f"{self.name} говорит {self.speak()}"
+
+class Dog(Animal):
+    def speak(self):
+        return "гав"
+
+class Fish(Animal):
+    pass
+
+print(Dog("Рекс").intro())
+print(Fish("Немо").intro())
+```
+
+`class Dog(Animal)`: в скобках стоит **родитель**. `Dog` получил от него `__init__` и `intro`, а `speak` **переопределил**.
+
+Посмотри внимательно на `intro`. Он написан в `Animal`, но для собаки вызвал `speak` из `Dog`. Правило поиска одно: Python ищет метод, начиная с **настоящего класса объекта**, и поднимается к родителям, пока не найдёт. Объект здесь `Dog`, поэтому поиск начинается с `Dog`.
+
+```python run
+class Animal:
+    pass
+
+class Dog(Animal):
+    pass
+
+d = Dog()
+print(isinstance(d, Dog), isinstance(d, Animal))
+print(type(d) == Animal)
+print([c.__name__ for c in Dog.__mro__])
+```
+
+`isinstance` учитывает родителей, а сравнение через `type(d) ==` нет. Поэтому проверяют почти всегда через `isinstance`. `__mro__` показывает порядок поиска методов. Последним всегда идёт `object`, общий предок всех классов.
+
+## super(): дополнить, а не заменить
+
+Если наследник пишет свой `__init__`, родительский **не вызывается сам**. Его нужно вызвать через `super()`:
+
+```python run
+class User:
+    def __init__(self, name):
+        self.name = name
+        self.posts = []
+
+class Admin(User):
+    def __init__(self, name, level):
+        super().__init__(name)
+        self.level = level
+
+a = Admin("Аня", 3)
+print(a.name, a.posts, a.level)
+```
+
+Забыли эту строку, и половины атрибутов нет:
+
+```python run error
+class User:
+    def __init__(self, name):
+        self.name = name
+        self.posts = []
+
+class Admin(User):
+    def __init__(self, name, level):
+        self.level = level
+
+a = Admin("Аня", 3)
+print(a.level)
+print(a.name)
+```
+
+Коварство в том, что падает не создание, а первое обращение к атрибуту, иногда совсем в другом файле. Увидел `AttributeError: 'Admin' object has no attribute 'name'`, хотя в родителе он есть? Проверь `super().__init__` в наследнике.
+
+<AiBug task="bug-no-super" />
+
+`super()` работает и в обычных методах:
+
+```python run
+class Report:
+    def lines(self):
+        return ["Отчёт"]
+
+class SalesReport(Report):
+    def lines(self):
+        return super().lines() + ["Продажи: 100"]
+
+print(SalesReport().lines())
+```
+
+## Полиморфизм: один вызов, разное поведение
+
+Вместо цепочки `if` по типу каждый класс сам знает, как выполнить действие:
+
+```python run
+class Circle:
+    def __init__(self, r):
+        self.r = r
+
+    def area(self):
+        return 3.14 * self.r ** 2
+
+class Square:
+    def __init__(self, side):
+        self.side = side
+
+    def area(self):
+        return self.side ** 2
+
+shapes = [Circle(1), Square(2), Square(3)]
+for s in shapes:
+    print(type(s).__name__, s.area())
+print(sum(s.area() for s in shapes))
+```
+
+Заметь, что общего родителя здесь нет. Python не спрашивает, кто ты по происхождению, ему достаточно метода `area`. Это называют **утиной типизацией**: «если крякает как утка, значит утка».
+
+Новая фигура это новый класс, а цикл менять не нужно. Со связкой `if isinstance(s, Circle) ... elif ...` пришлось бы искать и править каждое такое место.
+
+## Абстрактный класс: список обязанностей
+
+Иногда хочется гарантировать, что наследник не забудет нужный метод:
+
+```python run error
+from abc import ABC, abstractmethod
+
+class Storage(ABC):
+    @abstractmethod
+    def save(self, key, value):
+        ...
+
+    @abstractmethod
+    def load(self, key):
+        ...
+
+class MemoryStorage(Storage):
+    def __init__(self):
+        self.data = {}
+
+    def save(self, key, value):
+        self.data[key] = value
+
+s = MemoryStorage()
+```
+
+`TypeError: Can't instantiate abstract class MemoryStorage without an implementation for abstract method 'load'`. Ошибка появляется сразу при создании, а не когда-нибудь потом при вызове `load`. Многоточие `...` это просто «здесь пусто», как `pass`.
+
+## Композиция: «состоит из»
+
+Машина **не является** двигателем, у неё **есть** двигатель:
+
+```python run
+class Engine:
+    def __init__(self, power):
+        self.power = power
+
+    def start(self):
+        return f"мотор {self.power} л.с. работает"
+
+class Car:
+    def __init__(self, model, engine):
+        self.model = model
+        self.engine = engine
+
+    def start(self):
+        return f"{self.model}: {self.engine.start()}"
+
+car = Car("Нива", Engine(83))
+print(car.start())
+car.engine = Engine(150)
+print(car.start())
+```
+
+Двигатель заменили на ходу. С наследованием `class Car(Engine)` так не выйдет.
+
+| Вопрос | Ответ |
+|---|---|
+| «X **является** Y»? (админ это пользователь) | наследование |
+| «у X **есть** Y»? (у заказа есть товары) | композиция |
+| Сомневаешься | композиция, её проще менять |
+
+## Чем опасно наследование от list и dict
+
+```python run
+class UniqueList(list):
+    def append(self, item):
+        if item not in self:
+            super().append(item)
+
+u = UniqueList()
+u.append(1)
+u.append(1)
+print(u)
+u.extend([1, 1])
+u += [1]
+print(u)
+```
+
+`append` переопределили, а `extend`, `+=`, `insert` и запись по индексу работают по-старому, в обход проверки. Надёжнее класс, у которого список **внутри**, и наружу выставлены только нужные методы.
+
+<Note tone="ai">
+Когда ИИ приносит иерархию из четырёх классов, задай два вопроса. Какие методы реально переопределены? Есть ли у родителя больше одного наследника? Если переопределять нечего, а наследник один, иерархия ничего не даёт, и её можно попросить упростить.
+</Note>
+
+## Своя ошибка это тоже наследование
+
+Ты уже писал `class NotEnoughMoney(Exception)`. Теперь понятно, почему `except` по родителю ловит и наследников, и почему порядок важен:
+
+```python run
+class AppError(Exception):
+    pass
+
+class NetworkError(AppError):
+    pass
+
+def handle(error):
+    try:
+        raise error
+    except NetworkError:
+        return "повторить позже"
+    except AppError:
+        return "показать сообщение"
+
+print(handle(NetworkError()))
+print(handle(AppError()))
+```
+
+Если поставить `except AppError` первым, до `NetworkError` дело не дойдёт никогда. То же с цепочкой `isinstance`: сначала частное, потом общее.
+
+## Итог
+
+- Метод ищется с настоящего класса объекта вверх по родителям.
+- Свой `__init__` в наследнике значит, что нужен `super().__init__(...)`.
+- `isinstance` учитывает родителей. Сначала проверяй наследника, потом родителя.
+- Опечатка в имени метода не переопределяет его, и ошибки при этом нет.
+- «Является» это наследование, «есть» это композиция. Сомневаешься, бери композицию.

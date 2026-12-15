@@ -39,7 +39,7 @@ export function TaskList({ lesson }: { lesson: Lesson }) {
       </div>
       {lesson.tasks.some((t) => t.inline) && (
         <p className="-mt-3 mb-4 text-[13px] text-subtle">
-          Ещё {lesson.tasks.filter((t) => t.inline).length} задачи «найди баг» встроены в текст урока.
+          В счёт входят и задачи «найди баг» из текста урока: {lesson.tasks.filter((t) => t.inline).length}.
         </p>
       )}
       <div className="overflow-hidden rounded-xl border border-line">

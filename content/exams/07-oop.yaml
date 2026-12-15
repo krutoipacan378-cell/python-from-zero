@@ -1,0 +1,311 @@
+title: ООП
+minutes: 60
+pass: 70
+theory:
+  - q: "Что напечатает код?"
+    code: |
+      class A:
+          items = []
+
+      x = A()
+      y = A()
+      x.items.append(1)
+      print(y.items)
+    options: ["`[]`", "`[1]`", "`None`", "Ошибка"]
+    answer: 1
+    explain: "Список в теле класса один на все объекты."
+  - q: "Что значит `TypeError: Cat.meow() takes 0 positional arguments but 1 was given`?"
+    options: ["Передан лишний аргумент", "У метода забыт параметр `self`", "Класс не создан", "Метод вызван дважды"]
+    answer: 1
+    explain: "Объект передаётся первым аргументом автоматически."
+  - q: "У наследника есть свой `__init__` без `super().__init__()`. Чем это грозит?"
+    options: ["Ничем", "Класс не создастся", "Атрибутов из родительского `__init__` не будет", "Методы родителя пропадут"]
+    answer: 2
+    explain: "Методы наследуются, а код родительского `__init__` просто не выполнится."
+  - q: "Что напечатает код?"
+    code: |
+      class P:
+          def who(self):
+              return "P"
+          def show(self):
+              print(self.who())
+
+      class C(P):
+          def who(self):
+              return "C"
+
+      C().show()
+    options: ["`P`", "`C`", "`P C`", "Ошибка"]
+    answer: 1
+    explain: "Поиск метода начинается с настоящего класса объекта."
+  - q: "Объекты с `__eq__` не помещаются в `set`. Чего не хватает?"
+    options: ["`__hash__`", "`__lt__`", "`__str__`", "`__len__`"]
+    answer: 0
+    explain: "`__eq__` без `__hash__` делает объект нехешируемым."
+  - q: "В датаклассе поле `price: int`, а в конструктор передали `\"100\"`. Что будет?"
+    options: ["`TypeError`", "Строка превратится в число", "В поле окажется строка", "`ValueError`"]
+    answer: 2
+    explain: "Аннотации не проверяются и ничего не преобразуют."
+  - q: "Как правильно задать список по умолчанию в датаклассе?"
+    options: ["`tags: list = []`", "`tags: list = list`", "`tags = []`", "`tags: list = field(default_factory=list)`"]
+    answer: 3
+    explain: "Фабрика вызывается для каждого нового объекта."
+  - q: "Заказ содержит товары. Как это выразить?"
+    options: ["`class Order(Product)`", "`class Product(Order)`", "Атрибут `items` внутри `Order`", "Глобальный список"]
+    answer: 2
+    explain: "«Содержит» это композиция."
+code:
+  - id: parking
+    title: Парковка
+    difficulty: 2
+    prompt: |
+      Класс `Parking(size)`:
+      - `enter(plate)` ставит машину; `ValueError`, если мест нет или машина уже внутри;
+      - `leave(plate)` убирает машину; `KeyError`, если её нет;
+      - свойство `free`: число свободных мест.
+    starter: |
+      class Parking:
+          def __init__(self, size):
+              self.size = size
+    solution: |
+      class Parking:
+          def __init__(self, size):
+              self.size = size
+              self._cars = set()
+
+          @property
+          def free(self):
+              return self.size - len(self._cars)
+
+          def enter(self, plate):
+              if plate in self._cars:
+                  raise ValueError("машина уже внутри")
+              if self.free == 0:
+                  raise ValueError("мест нет")
+              self._cars.add(plate)
+
+          def leave(self, plate):
+              if plate not in self._cars:
+                  raise KeyError(plate)
+              self._cars.remove(plate)
+    hints: ["Храни номера в множестве, созданном в __init__.", "free считай через @property.", "set.remove сам бросит KeyError."]
+    tests:
+      - name: въезд и выезд
+        code: |
+          p = Parking(2)
+          p.enter("А001")
+          expect_eq(p.free, 1, "free после въезда")
+          p.leave("А001")
+          expect_eq(p.free, 2, "free после выезда")
+      - name: ошибки
+        code: |
+          p = Parking(2)
+          p.enter("А001")
+          try:
+              p.enter("А001")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("повторный въезд должен бросить ValueError")
+          p.enter("Б002")
+          try:
+              p.enter("В003")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("въезд без мест должен бросить ValueError")
+          try:
+              p.leave("Г004")
+          except KeyError:
+              pass
+          else:
+              raise AssertionError("выезд неизвестной машины должен бросить KeyError")
+      - name: две парковки
+        code: |
+          a, b = Parking(1), Parking(1)
+          a.enter("А001")
+          expect_eq(b.free, 1, "вторая парковка")
+    wrong:
+      - |
+        class Parking:
+            cars = set()
+
+            def __init__(self, size):
+                self.size = size
+
+            @property
+            def free(self):
+                return self.size - len(self.cars)
+
+            def enter(self, plate):
+                if plate in self.cars or self.free == 0:
+                    raise ValueError
+                self.cars.add(plate)
+
+            def leave(self, plate):
+                self.cars.remove(plate)
+  - id: delivery-prices
+    title: Способы доставки
+    difficulty: 3
+    prompt: |
+      Базовый класс `Delivery(price)` с методом `cost(weight)` возвращает `price`. Напиши наследников:
+      - `Courier(price, per_kg)`: `price + per_kg * weight`;
+      - `FreeFrom(price, limit)`: бесплатно (`0`), если вес **не меньше** `limit`, иначе как у родителя.
+
+      И функцию `cheapest(deliveries, weight)`, которая возвращает самый дешёвый способ (при равенстве первый).
+    starter: |
+      class Delivery:
+          def __init__(self, price):
+              self.price = price
+
+          def cost(self, weight):
+              return self.price
+    solution: |
+      class Delivery:
+          def __init__(self, price):
+              self.price = price
+
+          def cost(self, weight):
+              return self.price
+
+
+      class Courier(Delivery):
+          def __init__(self, price, per_kg):
+              super().__init__(price)
+              self.per_kg = per_kg
+
+          def cost(self, weight):
+              return super().cost(weight) + self.per_kg * weight
+
+
+      class FreeFrom(Delivery):
+          def __init__(self, price, limit):
+              super().__init__(price)
+              self.limit = limit
+
+          def cost(self, weight):
+              if weight >= self.limit:
+                  return 0
+              return super().cost(weight)
+
+
+      def cheapest(deliveries, weight):
+          return min(deliveries, key=lambda d: d.cost(weight))
+    hints: ["В каждом наследнике первой строкой super().__init__(price).", "cost переопределяется с тем же именем и параметрами.", "min(deliveries, key=lambda d: d.cost(weight))"]
+    tests:
+      - name: цены
+        code: |
+          expect_eq(Delivery(300).cost(5), 300, "Delivery")
+          expect_eq(Courier(100, 20).cost(5), 200, "Courier")
+          expect_eq(FreeFrom(250, 10).cost(9), 250, "FreeFrom до порога")
+          expect_eq(FreeFrom(250, 10).cost(10), 0, "FreeFrom на пороге")
+      - name: самый дешёвый
+        code: |
+          a, b, c = Delivery(300), Courier(100, 20), FreeFrom(250, 10)
+          expect_eq(cheapest([a, b, c], 5) is b, True, "вес 5")
+          expect_eq(cheapest([a, b, c], 50) is c, True, "вес 50")
+      - name: наследование
+        code: |
+          expect_eq(issubclass(Courier, Delivery) and issubclass(FreeFrom, Delivery), True, "наследники Delivery")
+    wrong:
+      - |
+        class Delivery:
+            def __init__(self, price):
+                self.price = price
+
+            def cost(self, weight):
+                return self.price
+
+
+        class Courier(Delivery):
+            def __init__(self, price, per_kg):
+                super().__init__(price)
+                self.per_kg = per_kg
+
+            def cost(self, weight):
+                return self.price + self.per_kg * weight
+
+
+        class FreeFrom(Delivery):
+            def __init__(self, price, limit):
+                super().__init__(price)
+                self.limit = limit
+
+            def cost(self, weight):
+                return 0 if weight > self.limit else self.price
+
+
+        def cheapest(deliveries, weight):
+            return min(deliveries, key=lambda d: d.cost(weight))
+  - id: contacts-dataclass
+    title: Контакты без дублей
+    difficulty: 3
+    prompt: |
+      Датакласс `Contact(name, phone)`. При создании из телефона удаляется всё, кроме цифр, а если цифр не 11, бросается `ValueError`.
+
+      Функция `unique(contacts)` возвращает список контактов без повторов **по телефону**, остаётся первый, порядок сохраняется.
+    starter: |
+      from dataclasses import dataclass
+    solution: |
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class Contact:
+          name: str
+          phone: str
+
+          def __post_init__(self):
+              self.phone = "".join(c for c in self.phone if c.isdigit())
+              if len(self.phone) != 11:
+                  raise ValueError("в телефоне должно быть 11 цифр")
+
+
+      def unique(contacts):
+          seen = set()
+          result = []
+          for c in contacts:
+              if c.phone not in seen:
+                  seen.add(c.phone)
+                  result.append(c)
+          return result
+    hints: ["Очистка и проверка живут в __post_init__.", "\"\".join(c for c in phone if c.isdigit())", "Для unique заведи множество уже встреченных телефонов."]
+    tests:
+      - name: очистка
+        code: |
+          expect_eq(Contact("Аня", "+7 (900) 123-45-67").phone, "79001234567", "phone")
+      - name: короткий номер
+        code: |
+          try:
+              Contact("Аня", "123")
+          except ValueError:
+              pass
+          else:
+              raise AssertionError("короткий номер должен бросить ValueError")
+      - name: дубли
+        code: |
+          cs = [Contact("Аня", "+7 900 123 45 67"), Contact("Борис", "79000000000"), Contact("Анна", "7-900-123-45-67")]
+          expect_eq([c.name for c in unique(cs)], ["Аня", "Борис"], "имена после unique")
+    wrong:
+      - |
+        from dataclasses import dataclass
+
+
+        @dataclass
+        class Contact:
+            name: str
+            phone: str
+
+            def __post_init__(self):
+                self.phone = "".join(c for c in self.phone if c.isdigit())
+                if len(self.phone) != 11:
+                    raise ValueError("телефон")
+
+
+        def unique(contacts):
+            result = []
+            for c in contacts:
+                if c not in result:
+                    result.append(c)
+            return result
+bughunt: [bh-stale-total, bh-inventory-clean]

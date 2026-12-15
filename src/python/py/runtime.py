@@ -15,6 +15,11 @@ import shutil
 import sys
 import traceback
 
+# Recursion through C slots (property setters, __eq__, __str__) overflows the WebAssembly
+# stack before Python's default limit of 1000 and kills the interpreter. A lower limit
+# turns it into a normal RecursionError.
+sys.setrecursionlimit(400)
+
 _ERROR_HINTS = {
     "NameError": "Имя не найдено. Проверь опечатку и то, что переменная создана до использования.",
     "TypeError": "Операция применена к значению неподходящего типа. Посмотри на типы операндов.",
