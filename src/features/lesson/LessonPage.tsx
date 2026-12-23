@@ -17,6 +17,7 @@ import { cn } from "@/lib/cn";
 import { plural } from "@/lib/plural";
 import { Spinner } from "@/ui/Spinner";
 import { SnakeProgress } from "@/ui/SnakeProgress";
+import { ModuleArt } from "@/ui/ModuleArt";
 import { mdxComponents } from "./mdxComponents";
 import { TaskList } from "./Tasks";
 import { Quiz } from "./Quiz";
@@ -103,18 +104,18 @@ export function LessonPage() {
     return (
       <div className="flex h-full flex-col">
         <TopBar>{crumbs}</TopBar>
-        <PanelGroup direction="horizontal" autoSaveId="pfz-learn-h" className="min-h-0 flex-1">
+        <PanelGroup direction="horizontal" autoSaveId="pfz-learn-h" className="min-h-0 flex-1 px-2 pb-2">
           <Panel defaultSize={19} minSize={14} maxSize={28} className="min-h-0">
             <div className="h-full overflow-y-auto">
               <CourseTree />
             </div>
           </Panel>
           <PanelResizeHandle />
-          <Panel defaultSize={44} minSize={28} className="min-h-0">
+          <Panel defaultSize={44} minSize={28} className="panel min-h-0 rounded-[16px]">
             <LessonScroll lesson={lesson} />
           </Panel>
           <PanelResizeHandle />
-          <Panel defaultSize={37} minSize={24} className="min-h-0">
+          <Panel defaultSize={37} minSize={24} className="panel min-h-0 rounded-[16px]">
             <Workspace />
           </Panel>
         </PanelGroup>
@@ -198,18 +199,25 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
 
   return (
     <div ref={ref} className="h-full overflow-y-auto">
-      <article className="mx-auto max-w-[760px] px-5 pb-24 pt-10 sm:px-10">
+      <article className="@container mx-auto max-w-[800px] px-4 pb-24 pt-4 sm:px-8 sm:pt-8">
         <header className="mb-12">
-          <div className="text-[14px] text-subtle">
-            Модуль {mod?.order}. {mod?.title}
-            <span className="text-line-strong"> / </span>
-            урок {lessonIndex + 1} из {mod?.lessons.length}
+          <div className="overflow-hidden rounded-[18px] bg-accent text-accent-fg">
+            <div className="grid items-stretch @[440px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+              <div className="flex flex-col p-6 @[440px]:p-7">
+                <div className="text-[14px] font-medium text-accent-fg/75">
+                  {mod?.title}, урок {lessonIndex + 1} из {mod?.lessons.length}
+                </div>
+                <h1 className="font-display mt-auto pt-5 text-balance hyphens-auto text-[25px] font-extrabold leading-[1.08] tracking-[-0.03em] @[440px]:pt-14 @[620px]:text-[32px]">
+                  {lesson.title}
+                </h1>
+              </div>
+              <div className="art-ground m-2 mt-0 hidden items-center rounded-[12px] px-3 py-6 @[440px]:mt-2 @[440px]:ml-0 @[440px]:flex">
+                <ModuleArt order={mod?.order ?? 1} />
+              </div>
+            </div>
           </div>
-          <h1 className="font-display mt-4 text-balance text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] text-fg sm:text-[40px]">
-            {lesson.title}
-          </h1>
-          <p className="mt-4 max-w-[58ch] text-[17px] leading-relaxed text-muted">{lesson.summary}</p>
-          <SnakeProgress value={stats.solved} total={stats.total} label="Решено задач" className="mt-8" />
+          <p className="mt-7 max-w-[58ch] text-[18px] leading-relaxed text-[#dbd9d3]">{lesson.summary}</p>
+          <SnakeProgress value={stats.solved} total={stats.total} label="Решено задач" className="mt-7" />
           <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 text-[14px]">
             <div>
               <dt className="text-subtle">Время</dt>
@@ -259,7 +267,7 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
           {prev ? (
             <Link
               to={`/learn/${prev.moduleId}/${prev.slug}`}
-              className="rounded-[18px] bg-raised px-5 py-4 transition-colors duration-150 hover:bg-hover"
+              className="rounded-[16px] bg-hover px-5 py-4 transition-colors duration-150 hover:bg-[#303033]"
             >
               <div className="text-[13px] text-subtle">Назад</div>
               <div className="mt-1 text-[17px] font-semibold leading-snug text-fg">{prev.title}</div>
@@ -270,13 +278,13 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
           {next ? (
             <Link
               to={`/learn/${next.moduleId}/${next.slug}`}
-              className="rounded-[18px] bg-accent px-5 py-4 text-accent-fg transition-colors duration-150 hover:bg-accent-hover"
+              className="rounded-[16px] bg-accent px-5 py-4 text-accent-fg transition-colors duration-150 hover:bg-accent-hover"
             >
               <div className="text-[13px] text-accent-fg/70">Дальше</div>
               <div className="mt-1 text-[17px] font-semibold leading-snug">{next.title}</div>
             </Link>
           ) : (
-            <div className="rounded-[18px] bg-surface px-5 py-4">
+            <div className="rounded-[16px] bg-raised px-5 py-4">
               <div className="text-xs text-subtle">Дальше</div>
               <div className="mt-0.5 text-[15px] text-subtle">следующий модуль готовится</div>
             </div>

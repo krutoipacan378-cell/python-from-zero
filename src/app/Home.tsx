@@ -22,14 +22,14 @@ export function Home() {
     <div className="flex h-full flex-col">
       <TopBar />
       <main className="flex-1 overflow-y-auto overflow-x-hidden">
-        <SnakeField className="h-[calc(100svh-56px)] max-h-[860px] min-h-[600px] border-b border-line">
-          <div className="pointer-events-none relative mx-auto h-full max-w-[1320px] px-5 pt-10 sm:px-8 sm:pt-16">
+        <SnakeField className="h-[calc(100svh-56px)] max-h-[980px] min-h-[640px]">
+          <div className="pointer-events-none relative mx-auto h-full max-w-[1320px] px-5 pt-10 sm:px-8 sm:pt-[clamp(40px,11vh,120px)]">
             <div data-snake-wall className="pointer-events-auto w-fit max-w-full lg:max-w-[720px]">
               <h1 className="font-display text-[clamp(44px,8.2vw,112px)] font-extrabold leading-[0.94] tracking-[-0.03em] text-fg">
                 Python
                 <br />с нуля
               </h1>
-              <p className="mt-6 max-w-[46ch] text-[16px] leading-relaxed text-muted sm:text-[18px]">
+              <p className="mt-6 max-w-[40ch] text-[17px] leading-relaxed text-[#cfcdc6] sm:text-[19px]">
                 Курс для тех, кто пишет код вместе с Claude. Учишься читать программы, понимать ошибки и находить баги,
                 которые оставляет ИИ.
               </p>
@@ -44,23 +44,23 @@ export function Home() {
                 </Button>
               </div>
             </div>
-            <p className="absolute bottom-5 right-8 hidden rounded-lg bg-base px-2.5 py-1 text-[13px] text-subtle lg:block" data-snake-wall>
-              Кликни по полю, чтобы подбросить баг
+            <p className="absolute bottom-7 left-8 hidden text-[14px] text-subtle lg:block">
+              Кликни по клавише, чтобы подбросить баг
             </p>
           </div>
         </SnakeField>
 
-        <section aria-labelledby="try" className="mx-auto max-w-[1320px] px-5 py-20 sm:px-8 sm:py-28">
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
+        <section aria-labelledby="try" className="bg-accent text-accent-fg">
+          <div className="mx-auto grid max-w-[1320px] items-center gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">
             <div>
-              <h2 id="try" className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">
+              <h2 id="try" className="font-display text-balance text-[32px] font-extrabold leading-[1.05] tracking-[-0.03em] sm:text-[52px]">
                 Этот код написал Claude. Он упал
               </h2>
-              <p className="mt-5 max-w-[44ch] text-[16px] leading-relaxed text-muted">
+              <p className="mt-6 max-w-[42ch] text-[18px] leading-relaxed">
                 Программа сломалась на строке 9, но там ошибка только всплыла. Найди строку, где её причина, и кликни по
                 ней.
               </p>
-              <Button variant="secondary" size="lg" className="mt-7" onClick={() => navigate("/bughunt")}>
+              <Button variant="ink" size="lg" className="mt-8" onClick={() => navigate("/bughunt")}>
                 Ещё {bugHunts.length} заданий
               </Button>
             </div>
@@ -68,20 +68,15 @@ export function Home() {
           </div>
         </section>
 
-        <section aria-labelledby="program" className="mx-auto max-w-[1320px] px-5 pb-28 sm:px-8">
-          <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-            <h2 id="program" className="scroll-mt-10 font-display text-[30px] font-bold leading-[1.1] tracking-[-0.02em] sm:text-[44px]">
-              Весь путь
-            </h2>
-            <p className="tnum text-[15px] text-muted">
-              {course.length} модулей, {totalHours} часов.{" "}
-              <span className="text-fg">
-                Решено {solved} из {totalTasks} задач
-              </span>
-            </p>
-          </div>
+        <div className="mx-auto max-w-[1320px] px-5 py-20 sm:px-8 sm:py-28">
           <CourseMap />
-        </section>
+          <p className="tnum mt-16 text-[16px] text-muted">
+            Весь курс: {course.length} модулей, {totalHours} часов.{" "}
+            <span className="text-fg">
+              Решено {solved} из {totalTasks} задач
+            </span>
+          </p>
+        </div>
       </main>
     </div>
   );

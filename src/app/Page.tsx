@@ -7,7 +7,7 @@ export function Page({ children, width = 1180 }: { children: ReactNode; width?: 
     <div className="flex h-full flex-col">
       <TopBar />
       <main className="flex-1 overflow-y-auto">
-        <div className="mx-auto px-5 pb-24 pt-12 sm:px-8 sm:pt-16" style={{ maxWidth: width }}>
+        <div className="mx-auto px-5 pb-24 pt-4 sm:px-8 sm:pt-8" style={{ maxWidth: width }}>
           {children}
         </div>
       </main>

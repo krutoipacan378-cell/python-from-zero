@@ -19,7 +19,7 @@ function Pre({ children }: { children?: ReactNode }) {
     if (lang === "python" && meta.split(/\s+/).includes("run")) return <RunnableCode code={code} />;
     if (lang === "python") return <StaticCode code={code} />;
     return (
-      <pre className="overflow-x-auto rounded-[14px] bg-surface px-5 py-4 font-mono text-[13px] ring-1 ring-line leading-relaxed text-[#cfcfcf]">
+      <pre className="overflow-x-auto rounded-[14px] bg-[#0c0c0d] px-5 py-4 font-mono text-[13px] ring-1 ring-line leading-relaxed text-[#cfcfcf]">
         {code}
       </pre>
     );
@@ -29,7 +29,7 @@ function Pre({ children }: { children?: ReactNode }) {
 
 type Tone = "info" | "ai" | "warn";
 const toneStyle: Record<Tone, { bg: string; label: string; labelCls: string }> = {
-  info: { bg: "bg-raised", label: "Заметка", labelCls: "text-muted" },
+  info: { bg: "bg-hover", label: "Заметка", labelCls: "text-muted" },
   ai: { bg: "bg-accent/[0.09]", label: "Ревью кода от ИИ", labelCls: "text-accent" },
   warn: { bg: "bg-warn/[0.1]", label: "Осторожно", labelCls: "text-warn" },
 };

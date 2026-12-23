@@ -1,15 +1,23 @@
 import { useMemo } from "react";
 import { cn } from "@/lib/cn";
+import { tokens, type Tone } from "@/lib/pyHighlight";
 
-const KEYWORDS = new Set(
-  "def class if elif else for in while return try except finally raise with as import from not and or is lambda yield pass break continue None True False".split(" "),
-);
 const ROWS = 11;
 const COLS = 46;
 const W = 6;
 const H = 13;
 
-type Seg = { x: number; y: number; w: number; tone: "word" | "key" | "str" };
+type Seg = { x: number; y: number; w: number; tone: Tone };
+
+const FILL: Record<Tone, string> = {
+  key: "fill-[#e27676]",
+  fn: "fill-[#6f9ddb]",
+  str: "fill-[#84ad6c]",
+  num: "fill-[#ffd43b]",
+  note: "fill-[#4a4a4e]",
+  word: "fill-[#5c5c61]",
+  sign: "fill-none",
+};
 
 /** The silhouette of a real program: every bar is a word of the code, blurred just enough not to spoil the task. */
 export function CodeShape({ code, className }: { code: string; className?: string }) {
@@ -17,11 +25,10 @@ export function CodeShape({ code, className }: { code: string; className?: strin
     const out: Seg[] = [];
     const lines = code.replace(/\n$/, "").split("\n").slice(0, ROWS);
     lines.forEach((line, y) => {
-      for (const m of line.matchAll(/f?"[^"]*"|f?'[^']*'|\w+/g)) {
-        const x = m.index;
-        if (x >= COLS) break;
-        const tone = /["']/.test(m[0]) ? "str" : KEYWORDS.has(m[0]) ? "key" : "word";
-        out.push({ x, y, w: Math.min(m[0].length, COLS - x), tone });
+      for (const t of tokens(line)) {
+        if (t.at >= COLS) break;
+        if (t.tone === "sign") continue;
+        out.push({ x: t.at, y, w: Math.min(t.text.length, COLS - t.at), tone: t.tone });
       }
     });
     return out;
@@ -42,7 +49,7 @@ export function CodeShape({ code, className }: { code: string; className?: strin
           width={Math.max(W, s.w * W - 2)}
           height={7}
           rx={3.5}
-          className={s.tone === "key" ? "fill-[#6b6b6b]" : s.tone === "str" ? "fill-[#4a4a4a]" : "fill-[#363636]"}
+          className={FILL[s.tone]}
         />
       ))}
     </svg>

@@ -15,6 +15,7 @@ import type { TestSpec } from "@/python/types";
 import { Button } from "@/ui/Button";
 import { Markdown } from "@/ui/Markdown";
 import { cn } from "@/lib/cn";
+import { ModuleArt } from "@/ui/ModuleArt";
 
 /** Points per item: theory 1, code 3, bug hunt 3 (find 1.5 + fix 1.5). */
 const W = { theory: 1, code: 3, find: 1.5, fix: 1.5 };
@@ -49,9 +50,19 @@ function Intro({ exam }: { exam: Exam }) {
   const mod = getModule(exam.id);
   const max = exam.theory.length * W.theory + exam.code.length * W.code + exam.bughunt.length * (W.find + W.fix);
   return (
-    <Page width={760}>
-      <h1 className="font-display mt-3 text-balance text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[44px]">Экзамен: {mod?.title ?? exam.title}</h1>
-      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-line bg-line sm:grid-cols-4">
+    <Page width={900}>
+      <div className="grid overflow-hidden rounded-[24px] bg-accent text-accent-fg sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+        <div className="flex flex-col p-7 sm:p-9">
+          <p className="text-[16px] font-medium text-accent-fg/75">Экзамен модуля</p>
+          <h1 className="font-display mt-auto text-balance hyphens-auto pt-6 text-[30px] font-extrabold leading-[1.08] tracking-[-0.03em] sm:pt-20 sm:text-[40px]">
+            {mod?.title ?? exam.title}
+          </h1>
+        </div>
+        <div className="art-ground m-2 mt-0 flex items-center rounded-[18px] px-5 py-8 sm:mt-2 sm:ml-0">
+          <ModuleArt order={mod?.order ?? 1} />
+        </div>
+      </div>
+      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-line bg-line sm:grid-cols-4">
         <Cell label="Время" value={`${exam.minutes} мин`} />
         <Cell label="Порог" value={`${exam.pass}%`} />
         <Cell label="Вопросы" value={`${exam.theory.length} × ${W.theory}`} />

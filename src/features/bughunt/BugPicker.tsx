@@ -38,7 +38,7 @@ export function BugPicker({
 
   return (
     <div>
-      <div className="overflow-hidden rounded-md border border-line bg-surface">
+      <div className="overflow-hidden rounded-[16px] border border-line bg-[#0c0c0d]">
         <CodeEditor
           value={bh.code.replace(/\n$/, "")}
           readOnly
@@ -61,9 +61,9 @@ export function BugPicker({
             transition={{ duration: 0.16 }}
             className="overflow-hidden"
           >
-            <div className="mt-3 rounded-md border border-line bg-base p-3">
+            <div className="mt-3 panel rounded-[14px] p-4">
               <div className="mb-2 flex items-baseline gap-2">
-                <span className="font-mono text-2xs text-accent">строка {n.line}</span>
+                <span className="font-mono text-[13px] font-semibold text-accent">строка {n.line}</span>
                 <code className="min-w-0 truncate font-mono text-[12px] text-muted">{codeLines[n.line - 1]?.trim()}</code>
               </div>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,240px)_1fr]">
@@ -73,7 +73,7 @@ export function BugPicker({
                   onChange={(e) => update(n.line, { category: e.target.value as BugCategory })}
                   aria-label={`Тип бага в строке ${n.line}`}
                   className={cn(
-                    "h-8 rounded-md border bg-surface px-2 text-[12.5px] outline-none transition-colors focus:border-accent/60",
+                    "h-10 rounded-lg border bg-raised px-3 text-[14px] outline-none transition-colors focus:border-accent/60",
                     n.category ? "border-line-strong text-fg" : "border-line text-subtle",
                   )}
                 >
@@ -91,7 +91,7 @@ export function BugPicker({
                     onChange={(e) => update(n.line, { why: e.target.value })}
                     placeholder="Почему это баг и на каких данных он проявится"
                     aria-label={`Объяснение для строки ${n.line}`}
-                    className="h-8 rounded-md border border-line bg-surface px-2.5 text-[12.5px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
+                    className="h-10 rounded-lg border border-line bg-raised px-3 text-[14px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
                   />
                 )}
               </div>

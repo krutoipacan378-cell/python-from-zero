@@ -9,6 +9,7 @@ import { Button } from "@/ui/Button";
 import { Difficulty } from "@/ui/Dots";
 import { CheckIcon } from "@/ui/Icon";
 import { cn } from "@/lib/cn";
+import { highlight } from "@/lib/pyHighlight";
 import { fmtTime, timeLimit } from "./scoring";
 import { CodeShape } from "./CodeShape";
 
@@ -25,6 +26,7 @@ export function BugHuntList() {
     [diff, onlyNew, results],
   );
   const solved = bugHunts.filter((b) => results[b.id]?.solved).length;
+  const next = bugHunts.find((b) => !results[b.id]) ?? bugHunts[0];
   const lastDelta = history.at(-1)?.delta;
 
   const random = () => {
@@ -35,17 +37,44 @@ export function BugHuntList() {
 
   return (
     <Page>
-      <div className="grid items-end gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <div>
-          <h1 className="font-display text-[clamp(40px,6.4vw,84px)] font-extrabold leading-none tracking-[-0.03em]">Bug Hunt</h1>
-          <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-muted">
-            Код от ИИ, в котором спрятаны один, два или три бага. Найди строки, назови тип бага, объясни причину и
-            исправь код, чтобы прошли тесты. Очки зависят от точности и времени.
-          </p>
-        </div>
-        <div className="flex gap-10 lg:pb-1.5">
-          <Stat label="Рейтинг" value={String(rating)} sub={lastDelta !== undefined ? `${lastDelta >= 0 ? "+" : ""}${lastDelta}` : undefined} subTone={lastDelta !== undefined && lastDelta < 0 ? "err" : "ok"} />
-          <Stat label={`Решено из ${bugHunts.length}`} value={String(solved)} />
+      <div className="overflow-hidden rounded-[24px] bg-accent text-accent-fg">
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col p-7 sm:p-10">
+            <h1 className="font-display text-[clamp(40px,5.4vw,72px)] font-extrabold leading-none tracking-[-0.03em]">Bug Hunt</h1>
+            <p className="mt-6 max-w-[44ch] text-[17px] leading-relaxed">
+              Код от ИИ, в котором спрятаны один, два или три бага. Найди строки, назови тип бага, объясни причину и
+              исправь код, чтобы прошли тесты.
+            </p>
+            <div className="mt-auto flex gap-12 pt-10">
+              <Stat label="Рейтинг" value={String(rating)} sub={lastDelta !== undefined ? `${lastDelta >= 0 ? "+" : ""}${lastDelta}` : undefined} />
+              <Stat label={`Решено из ${bugHunts.length}`} value={String(solved)} />
+            </div>
+          </div>
+          {next && (
+            <Link
+              to={`/bughunt/${next.id}`}
+              className="group m-2 mt-0 flex min-w-0 flex-col rounded-[18px] bg-[#111112] p-6 text-fg transition-colors duration-200 hover:bg-[#19191b] lg:mt-2 lg:ml-0"
+            >
+              <div className="flex flex-col-reverse gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+                <h2 className="text-[20px] font-semibold tracking-[-0.02em]">{next.title}</h2>
+                <span className="shrink-0 text-[14px] text-subtle">Следующее задание</span>
+              </div>
+              <pre
+                aria-hidden="true"
+                className="mt-5 min-h-[230px] flex-1 overflow-hidden font-mono text-[13.5px] leading-[1.8] [font-variant-ligatures:none] [mask-image:linear-gradient(#000_70%,transparent)]"
+              >
+                {next.code.trimEnd().split("\n").slice(0, 10).map((line, i) => (
+                  <div key={i} className="flex">
+                    <span className="tnum w-8 shrink-0 text-[#5d5d61]">{i + 1}</span>
+                    <span className="whitespace-pre">{highlight(line)}&#8203;</span>
+                  </div>
+                ))}
+              </pre>
+              <span className="mt-5 inline-flex h-12 w-fit items-center rounded-xl bg-accent px-6 text-[16px] font-semibold text-accent-fg shadow-[0_4px_0_var(--color-accent-deep)] transition-colors group-hover:bg-accent-hover">
+                Искать баг
+              </span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -74,7 +103,7 @@ export function BugHuntList() {
           Только новые
         </label>
         <div className="flex-1" />
-        <Button variant="primary" onClick={random}>
+        <Button variant="secondary" onClick={random}>
           Случайное задание
         </Button>
       </div>
@@ -86,9 +115,9 @@ export function BugHuntList() {
             <li key={b.id}>
               <Link
                 to={`/bughunt/${b.id}`}
-                className="group flex h-full flex-col overflow-hidden rounded-[18px] bg-surface ring-1 ring-line transition-[background-color,box-shadow,translate] duration-200 hover:-translate-y-1 hover:bg-raised hover:ring-line-strong"
+                className="group flex h-full flex-col overflow-hidden rounded-[20px] panel transition-[background-color,translate] duration-200 hover:-translate-y-1 hover:bg-raised"
               >
-                <div className="relative h-[132px] overflow-hidden px-5 pt-5">
+                <div className="relative h-[148px] overflow-hidden px-6 pt-6">
                   <CodeShape code={b.code} className="transition-transform duration-300 ease-out group-hover:-translate-y-1.5" />
                   <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-surface to-transparent transition-colors duration-200 group-hover:from-raised" />
                   {r?.solved && (
@@ -97,8 +126,8 @@ export function BugHuntList() {
                     </span>
                   )}
                 </div>
-                <div className="flex flex-1 flex-col px-5 pb-5 pt-3">
-                  <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.02em]">{b.title}</h2>
+                <div className="flex flex-1 flex-col px-6 pb-6 pt-3">
+                  <h2 className="text-[19px] font-semibold leading-snug tracking-[-0.02em]">{b.title}</h2>
                   <p className="mt-1 text-[13.5px] text-subtle">После модуля «{getModule(b.after)?.title ?? b.after}»</p>
                   <div className="mt-auto flex items-center gap-2.5 pt-4 text-[13.5px] text-muted">
                     <Difficulty value={b.difficulty} max={3} />
@@ -122,14 +151,14 @@ export function BugHuntList() {
   );
 }
 
-function Stat({ label, value, sub, subTone }: { label: string; value: string; sub?: string; subTone?: "ok" | "err" }) {
+function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div>
-      <div className="font-display tnum text-[36px] font-bold leading-none tracking-[-0.03em] text-fg">
+      <div className="font-display tnum text-[40px] font-extrabold leading-none tracking-[-0.03em]">
         {value}
-        {sub && <span className={cn("ml-2 font-sans text-[14px] tracking-normal", subTone === "err" ? "text-err" : "text-ok")}>{sub}</span>}
+        {sub && <span className="ml-2 font-sans text-[15px] font-semibold tracking-normal">{sub}</span>}
       </div>
-      <div className="mt-2 text-[14px] text-subtle">{label}</div>
+      <div className="mt-2 text-[15px] text-accent-fg/75">{label}</div>
     </div>
   );
 }

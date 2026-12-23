@@ -63,8 +63,8 @@ export function CodePanel({
   const firstStdin = tests.find((t) => !t.hidden && t.stdin)?.stdin ?? [];
 
   return (
-    <div className="overflow-hidden rounded-[14px] border border-line bg-base">
-      <div className="overflow-auto bg-surface" style={{ height }}>
+    <div className="overflow-hidden panel rounded-[16px]">
+      <div className="overflow-auto bg-[#0c0c0d]" style={{ height }}>
         <CodeEditor
           value={code}
           onChange={(v) => {
@@ -108,7 +108,7 @@ export function CodePanel({
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={cn("rounded px-2 py-1 text-[12px] transition-colors", tab === t ? "bg-hover text-fg" : "text-subtle hover:text-muted")}
+              className={cn("rounded-lg px-3 py-1.5 text-[13.5px] font-medium transition-colors", tab === t ? "bg-hover text-fg" : "text-subtle hover:text-muted")}
             >
               {t === "console" ? "Консоль" : "Тесты"}
             </button>
@@ -117,7 +117,7 @@ export function CodePanel({
       </div>
       <div className="max-h-72 min-h-[90px] overflow-auto border-t border-line">
         {tab === "console" ? (
-          <div className="px-3.5 py-2.5">
+          <div className="px-5 py-3.5">
             {r.prompt !== null && <InputHint />}
             <Console
               chunks={r.chunks}

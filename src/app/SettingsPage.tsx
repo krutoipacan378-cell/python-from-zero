@@ -14,7 +14,7 @@ export function SettingsPage() {
     <Page width={720}>
       <h1 className="font-display text-[36px] font-extrabold tracking-[-0.03em] sm:text-[44px]">Настройки</h1>
 
-      <section className="mt-8 rounded-[18px] border border-line">
+      <section className="mt-8 panel rounded-[18px]">
         <Row
           title="Экзамены открывают модули"
           desc="Следующий модуль откроется только после экзамена предыдущего (порог 70%). Выключи, если хочешь читать курс в любом порядке."
@@ -24,7 +24,7 @@ export function SettingsPage() {
       </section>
 
       <h2 className="mt-10 text-[15px] font-semibold tracking-[-0.01em] text-fg">Экзамены</h2>
-      <ol className="mt-3 overflow-hidden rounded-[18px] border border-line">
+      <ol className="mt-3 overflow-hidden panel rounded-[18px]">
         {exams.map((e) => {
           const r = recs[e.id];
           return (

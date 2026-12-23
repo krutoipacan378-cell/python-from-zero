@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { bugHunts } from "@/content/extra";
+import { highlight } from "@/lib/pyHighlight";
 
 /** The home page's one memorable thing: a real AI bug you can find right away. */
 
@@ -27,32 +28,6 @@ const TRACEBACK = [
   "TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'",
 ];
 
-const KEYWORDS = new Set(["def", "if", "return", "else", "for", "in", "while"]);
-const BUILTINS = new Set(["print"]);
-
-function highlight(line: string) {
-  const parts: { text: string; cls?: string }[] = [];
-  const re = /(\s+|[A-Za-z_][A-Za-z0-9_]*|\d+(?:\.\d+)?|>=|[()+\-*:.,])/g;
-  let m: RegExpExecArray | null;
-  let prev = "";
-  while ((m = re.exec(line))) {
-    const tok = m[0];
-    let cls: string | undefined;
-    if (KEYWORDS.has(tok)) cls = "text-[#ff8b8b]";
-    else if (BUILTINS.has(tok)) cls = "text-[#7fd6c2]";
-    else if (/^\d/.test(tok)) cls = "text-[#e3a1ff]";
-    else if (prev === "def") cls = "text-[#8cb8ff] font-medium";
-    else if (/^[()+\-*:.,]|>=$/.test(tok)) cls = "text-[#9a9a9a]";
-    parts.push({ text: tok, cls });
-    if (tok.trim()) prev = tok;
-  }
-  return parts.map((p, i) => (
-    <span key={i} className={p.cls}>
-      {p.text}
-    </span>
-  ));
-}
-
 type Verdict = { line: number; ok: boolean } | null;
 
 export function HeroBug() {
@@ -67,7 +42,7 @@ export function HeroBug() {
 
   return (
     <div className="relative">
-      <div className="overflow-hidden rounded-[22px] bg-surface ring-1 ring-line">
+      <div className="overflow-hidden rounded-[20px] bg-[#111] text-fg shadow-[0_2px_0_#000,0_40px_70px_-30px_rgb(60_45_0/0.75)]">
         <div className="flex h-12 items-center gap-3 border-b border-line px-5">
           <span className="font-mono text-[12px] text-muted">main.py</span>
           <span className={cn("ml-auto truncate text-[13px]", found ? "text-accent" : "text-subtle")}>
@@ -135,9 +110,8 @@ export function HeroBug() {
             </motion.div>
           ))}
         </div>
-      </div>
 
-      <div className="mt-4 min-h-[4.5rem] text-[15px] leading-relaxed" aria-live="polite">
+      <div className="min-h-[6.5rem] border-t border-line bg-raised px-5 py-4 text-[15px] leading-relaxed" aria-live="polite">
         <AnimatePresence mode="wait">
           {!verdict && (
             <motion.p key="ask" exit={{ opacity: 0 }} className="text-muted">
@@ -173,6 +147,7 @@ export function HeroBug() {
             </motion.div>
           )}
         </AnimatePresence>
+      </div>
       </div>
     </div>
   );

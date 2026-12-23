@@ -7,128 +7,126 @@ import { useProgress } from "@/db/progress";
 import { useModuleLock } from "@/features/exam/gating";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/plural";
-import { LockIcon } from "@/ui/Icon";
+import { CheckIcon, LockIcon } from "@/ui/Icon";
+import { ModuleArt } from "@/ui/ModuleArt";
 
-const COLS = 4;
+/** Three parts of the course; `spans` is the width of every card in a 6-column grid. */
+const PARTS = [
+  { title: "Основа языка", text: "Читаешь чужой код и понимаешь, почему он упал.", from: 1, to: 5, spans: [3, 3, 2, 2, 2] },
+  { title: "Настоящие программы", text: "Файлы, классы и алгоритмы: из этого сделаны проекты.", from: 6, to: 9, spans: [2, 4, 4, 2] },
+  { title: "Код вместе с ИИ", text: "Проверяешь, тестируешь и чинишь то, что написал Claude.", from: 10, to: 13, spans: [3, 3, 2, 4] },
+];
 
-/** The course laid out as one winding body: rows alternate direction, tiles are its segments. */
-export function CourseMap() {
-  const lockOf = useModuleLock();
-  const tasks = useProgress((s) => s.tasks);
-  const recs = useExams((s) => s.recs);
-
-  const info = course.map((m) => {
-    const all = m.lessons.flatMap((l) => l.tasks.map((t) => `${l.id}/${t.id}`));
-    const solved = all.filter((k) => tasks[k]?.solved).length;
-    const done = getExam(m.id) ? !!recs[m.id]?.passed : all.length > 0 && solved === all.length;
-    return { m, solved, total: all.length, done, locked: !!lockOf(m.id), empty: m.lessons.length === 0 };
-  });
-  const current = info.findIndex((x) => !x.done && !x.empty);
-
-  return (
-    <ol className="grid grid-cols-1 gap-6 lg:grid-cols-4 lg:gap-8">
-      {info.map((x, i) => {
-        const row = Math.floor(i / COLS);
-        const ltr = row % 2 === 0;
-        const col = ltr ? i % COLS : COLS - 1 - (i % COLS);
-        const lastTile = i === info.length - 1;
-        const turn = i % COLS === COLS - 1;
-        const style = {
-          "--col": lastTile ? "1 / -1" : String(col + 1),
-          "--row": String(row + 1),
-        } as CSSProperties;
-        return (
-          <li key={x.m.id} id={x.m.id} style={style} className="relative lg:[grid-column:var(--col)] lg:[grid-row:var(--row)]">
-            {!lastTile && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "absolute -z-0",
-                  x.done ? "bg-accent" : "bg-line",
-                  // Small screens: straight down. Large: along the row, down at the turn.
-                  "-bottom-7 left-10 h-8 w-5",
-                  turn
-                    ? "lg:-bottom-9 lg:left-1/2 lg:h-10 lg:w-9 lg:-translate-x-1/2"
-                    : cn("lg:bottom-auto lg:top-1/2 lg:h-9 lg:w-10 lg:-translate-y-1/2", ltr ? "lg:-right-9 lg:left-auto" : "lg:-left-9"),
-                )}
-              />
-            )}
-            <Tile {...x} current={i === current} wide={lastTile} />
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function Tile({
-  m,
-  solved,
-  total,
-  done,
-  locked,
-  empty,
-  current,
-  wide,
-}: {
+interface Info {
   m: Module;
   solved: number;
   total: number;
   done: boolean;
   locked: boolean;
   empty: boolean;
-  current: boolean;
-  wide: boolean;
-}) {
-  const hot = done || current;
+}
+
+export function CourseMap() {
+  const lockOf = useModuleLock();
+  const tasks = useProgress((s) => s.tasks);
+  const recs = useExams((s) => s.recs);
+
+  const info: Info[] = course.map((m) => {
+    const all = m.lessons.flatMap((l) => l.tasks.map((t) => `${l.id}/${t.id}`));
+    const solved = all.filter((k) => tasks[k]?.solved).length;
+    const done = getExam(m.id) ? !!recs[m.id]?.passed : all.length > 0 && solved === all.length;
+    return { m, solved, total: all.length, done, locked: !!lockOf(m.id), empty: m.lessons.length === 0 };
+  });
+  const current = info.find((x) => !x.done && !x.empty)?.m.id;
+
+  return (
+    <div className="space-y-20 sm:space-y-28">
+      {PARTS.map((p) => {
+        const list = info.filter((x) => x.m.order >= p.from && x.m.order <= p.to);
+        const hours = list.reduce((n, x) => n + x.m.hours, 0);
+        return (
+          <section key={p.title} aria-label={p.title} className="scroll-mt-10">
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-x-10 gap-y-2">
+              <div>
+                <h2 className="font-display text-[28px] font-bold leading-[1.1] tracking-[-0.03em] sm:text-[44px]">{p.title}</h2>
+                <p className="mt-3 text-[16px] text-muted sm:text-[17px]">{p.text}</p>
+              </div>
+              <p className="tnum text-[15px] text-subtle">
+                {hours} {plural(hours, "час", "часа", "часов")}
+              </p>
+            </div>
+            <ol className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+              {list.map((x, i) => (
+                <li
+                  key={x.m.id}
+                  id={x.m.id}
+                  style={{ "--span": `span ${p.spans[i]}` } as CSSProperties}
+                  className="lg:[grid-column:var(--span)]"
+                >
+                  <Card {...x} current={x.m.id === current} wide={p.spans[i] === 4} />
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+function Card({ m, solved, total, done, locked, empty, current, wide }: Info & { current: boolean; wide: boolean }) {
   const openable = !locked && !empty;
   const cls = cn(
-    "relative flex h-full flex-col rounded-[22px] p-5 transition-[background-color,transform] duration-200 ease-out",
-    wide ? "lg:min-h-[150px]" : "min-h-[190px] lg:min-h-[236px]",
-    hot ? "bg-accent text-accent-fg" : openable ? "bg-raised" : "bg-surface",
-    openable && (hot ? "hover:-translate-y-1 hover:bg-accent-hover" : "hover:-translate-y-1 hover:bg-hover"),
+    "group flex h-full flex-col overflow-hidden rounded-[20px] transition-[background-color,translate] duration-200 ease-out",
+    wide && "lg:flex-row",
+    current ? "bg-accent text-accent-fg" : "panel",
+    openable && "hover:-translate-y-1",
+    openable && !current && "hover:bg-raised",
   );
-  const soft = hot ? "text-accent-fg/70" : "text-subtle";
+
+  const status = empty
+    ? "Готовится"
+    : done
+      ? "Пройден"
+      : solved > 0
+        ? `${solved} из ${total} задач`
+        : `${total} ${plural(total, "задача", "задачи", "задач")}`;
 
   const inner = (
     <>
-      <div className="flex items-start justify-between">
-        <span
-          className={cn(
-            "font-display tnum text-[40px] font-bold leading-none tracking-[-0.03em]",
-            hot ? "text-accent-fg" : openable ? "text-fg" : "text-line-strong",
+      <div
+        className={cn(
+          "art-ground flex items-center justify-center px-5 py-6",
+          wide && "lg:order-2 lg:w-[56%] lg:shrink-0",
+          current && "m-2 rounded-[14px]",
+        )}
+      >
+        <ModuleArt order={m.order} className={wide ? "max-w-[440px]" : "max-w-[340px]"} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col p-6">
+        <h3 className="text-[22px] font-semibold leading-tight tracking-[-0.025em]">
+          <span className={cn("tnum mr-2.5", current ? "text-accent-fg/60" : "text-subtle")}>{m.order}</span>
+          {m.title}
+        </h3>
+        <p className={cn("mt-2.5 max-w-[52ch] text-[15px] leading-[1.5]", current ? "text-accent-fg/80" : "text-muted")}>{m.summary}</p>
+        <div className={cn("tnum mt-auto flex items-center gap-2 pt-6 text-[14px]", current ? "font-medium" : "text-subtle")}>
+          {done && (
+            <span className="grid size-5 place-items-center rounded-full bg-accent text-accent-fg">
+              <CheckIcon size={12} />
+            </span>
           )}
-        >
-          {m.order}
-        </span>
-        {current ? (
-          <span aria-hidden="true" className="flex gap-2 pr-1 pt-1.5">
-            <span className="size-3 rounded-full bg-accent-fg" />
-            <span className="size-3 rounded-full bg-accent-fg" />
+          {locked && !empty && <LockIcon size={13} />}
+          <span>{status}</span>
+          <span className="ml-auto">
+            {m.hours} {plural(m.hours, "час", "часа", "часов")}
           </span>
-        ) : locked ? (
-          <LockIcon size={15} className="mt-1 text-subtle" />
-        ) : null}
-      </div>
-
-      <h3 className={cn("mt-auto pt-6 text-[19px] font-semibold leading-snug tracking-[-0.02em]", !hot && !openable && "text-muted")}>
-        {m.title}
-      </h3>
-      <p className={cn("mt-1.5 line-clamp-3 max-w-[60ch] text-[14px] leading-[1.45]", !wide && "lg:min-h-[61px]", soft)}>{m.summary}</p>
-
-      <div className={cn("tnum mt-4 flex items-center justify-between text-[13px]", soft)}>
-        <span>
-          {empty ? "Готовится" : done ? "Пройден" : solved > 0 ? `${solved} из ${total} задач` : `${total} ${plural(total, "задача", "задачи", "задач")}`}
-        </span>
-        <span>
-          {m.hours} {plural(m.hours, "час", "часа", "часов")}
-        </span>
-      </div>
-      {!empty && solved > 0 && !done && (
-        <div className={cn("mt-2 h-1.5 overflow-hidden rounded-full", hot ? "bg-accent-fg/20" : "bg-line")}>
-          <div className={cn("h-full rounded-full", hot ? "bg-accent-fg" : "bg-accent")} style={{ width: `${(solved / total) * 100}%` }} />
         </div>
-      )}
+        {!empty && solved > 0 && !done && (
+          <div className={cn("mt-3 h-1.5 overflow-hidden rounded-full", current ? "bg-accent-fg/20" : "bg-line")}>
+            <div className={cn("h-full rounded-full", current ? "bg-accent-fg" : "bg-accent")} style={{ width: `${(solved / total) * 100}%` }} />
+          </div>
+        )}
+      </div>
     </>
   );
 

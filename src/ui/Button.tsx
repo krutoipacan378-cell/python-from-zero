@@ -3,7 +3,7 @@ import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { Spinner } from "./Spinner";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "ink";
 type Size = "xs" | "sm" | "md" | "lg";
 
 export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {
@@ -23,12 +23,13 @@ const base =
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-fg font-semibold shadow-[0_var(--key)_0_var(--color-accent-deep)] " +
+    "bg-accent text-accent-fg font-semibold shadow-[0_var(--key)_0_var(--color-accent-deep),inset_0_1px_0_rgb(255_255_255/0.45)] " +
     "hover:bg-accent-hover active:translate-y-[var(--key)] active:shadow-none active:bg-accent-press",
   secondary:
-    "bg-hover text-fg shadow-[0_var(--key)_0_#000] ring-1 ring-inset ring-line-strong " +
-    "hover:bg-[#2c2c2c] active:translate-y-[var(--key)] active:shadow-none",
-  outline: "border border-line text-muted hover:text-fg hover:border-line-strong hover:bg-surface active:bg-raised",
+    "bg-[#2a2a2d] text-fg shadow-[0_var(--key)_0_#121213,inset_0_1px_0_rgb(255_255_255/0.1)] " +
+    "hover:bg-[#343438] active:translate-y-[var(--key)] active:shadow-none",
+  ink: "bg-accent-fg text-accent shadow-[0_var(--key)_0_#000] font-semibold hover:bg-[#2b2300] active:translate-y-[var(--key)] active:shadow-none",
+  outline: "border border-line-strong text-muted hover:text-fg hover:border-subtle hover:bg-hover active:bg-raised",
   ghost: "text-muted hover:text-fg hover:bg-hover active:bg-raised",
   danger:
     "bg-raised text-err border border-[#3a1f21] hover:bg-[#1f1213] hover:border-[#5a2a2d] active:bg-[#2a1416]",

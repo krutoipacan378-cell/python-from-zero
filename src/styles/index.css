@@ -8,10 +8,10 @@
 /* ------------------------------------------------------------------ */
 @theme {
   --color-base: #0a0a0a;
-  --color-surface: #131313;
-  --color-raised: #1b1b1b;
-  --color-hover: #232323;
-  --color-line: #282828;
+  --color-surface: #151516;
+  --color-raised: #1d1d1f;
+  --color-hover: #262628;
+  --color-line: #2a2a2d;
   --color-line-strong: #3d3d3d;
 
   --color-fg: #f5f4f0;
@@ -78,12 +78,39 @@ body {
   outline-offset: 2px;
 }
 
+/* The one raised surface of the app: lit from above, like a key */
+.panel {
+  background: var(--color-surface);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.07),
+    inset 0 0 0 1px rgb(255 255 255 / 0.045),
+    0 18px 36px -24px #000;
+}
+/* Ground behind the module diagrams */
+.art-ground {
+  background: radial-gradient(120% 130% at 50% 0%, #232325 0%, #161617 62%, #111112 100%);
+}
+
 /* The field the home page snake crawls on: a dot in every grid crossing */
 .snake-grid {
   --cell: 46px;
   background-image: radial-gradient(circle, #343434 1.5px, transparent 2px);
   background-size: var(--cell) var(--cell);
   background-position: calc(var(--cell) / 2) calc(var(--cell) / 2);
+}
+
+/* Keeps the hero text readable over the 3D keyboard */
+.hero-shade {
+  background:
+    linear-gradient(90deg, #0a0a0a 0%, rgb(10 10 10 / 0.95) 30%, rgb(10 10 10 / 0.5) 46%, transparent 62%),
+    linear-gradient(0deg, #0a0a0a 0%, transparent 16%);
+}
+@media (max-width: 1023px) {
+  .hero-shade {
+    background:
+      linear-gradient(180deg, #0a0a0a 0%, rgb(10 10 10 / 0.9) 44%, transparent 66%),
+      linear-gradient(0deg, #0a0a0a 0%, transparent 10%);
+  }
 }
 
 /* Thin, quiet scrollbars */
@@ -119,12 +146,10 @@ body {
 }
 .prose h2 {
   color: var(--color-fg);
-  font-family: var(--font-display);
-  font-size: 1.42rem;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.02em;
-  word-spacing: 0.08em;
+  font-size: 1.72rem;
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.032em;
   margin-top: 2.6em;
   text-wrap: balance;
   scroll-margin-top: 16px;
@@ -187,7 +212,7 @@ body {
   font-family: var(--font-mono);
   font-size: 0.84em;
   color: #f0f0f0;
-  background: #222;
+  background: #2a2a2d;
   border-radius: 5px;
   padding: 0.1em 0.38em;
 }
@@ -251,7 +276,22 @@ body {
   transition: background-color 150ms;
 }
 [data-panel-resize-handle-id][data-panel-group-direction="horizontal"] {
-  width: 1px;
+  width: 8px;
+  background: transparent;
+}
+[data-panel-resize-handle-id][data-panel-group-direction="horizontal"]::before {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: calc(50% - 22px);
+  width: 2px;
+  height: 44px;
+  border-radius: 2px;
+  background: var(--color-line-strong);
+  transition: background-color 150ms;
+}
+[data-panel-resize-handle-id][data-panel-group-direction="horizontal"]:is([data-resize-handle-state="hover"], [data-resize-handle-state="drag"])::before {
+  background: var(--color-accent);
 }
 [data-panel-resize-handle-id][data-panel-group-direction="vertical"] {
   height: 1px;
@@ -262,8 +302,8 @@ body {
   inset: -3px;
   z-index: 10;
 }
-[data-panel-resize-handle-id][data-resize-handle-state="hover"],
-[data-panel-resize-handle-id][data-resize-handle-state="drag"] {
+[data-panel-group-direction="vertical"][data-resize-handle-state="hover"],
+[data-panel-group-direction="vertical"][data-resize-handle-state="drag"] {
   background: var(--color-accent);
 }
 

@@ -43,7 +43,7 @@ export function TaskList({ lesson }: { lesson: Lesson }) {
           В счёт входят и задачи «найди баг» из текста урока: {lesson.tasks.filter((t) => t.inline).length}.
         </p>
       )}
-      <div className="overflow-hidden rounded-[18px] bg-surface ring-1 ring-line">
+      <div className="overflow-hidden rounded-[16px] bg-raised ring-1 ring-line">
         {lesson.tasks
           .filter((t) => !t.inline)
           .map((t, i) => (
@@ -62,11 +62,11 @@ function TaskRow({ lesson, task, index }: { lesson: Lesson; task: Task; index: n
   const expanded = open || isActive;
 
   return (
-    <div id={`task-${task.id}`} className={cn("relative border-b border-line last:border-b-0", isActive && "bg-raised")}>
+    <div id={`task-${task.id}`} className={cn("relative border-b border-line last:border-b-0", isActive && "bg-hover")}>
       <button
         onClick={() => setOpen(!expanded)}
         aria-expanded={expanded}
-        className="group flex w-full items-center gap-3 px-5 py-4 text-left transition-colors duration-150 hover:bg-raised"
+        className="group flex w-full items-center gap-3 px-5 py-4 text-left transition-colors duration-150 hover:bg-hover"
       >
         {isActive && <span className="absolute inset-y-0 left-0 w-1 bg-accent" />}
         <StatusDot status={status} />

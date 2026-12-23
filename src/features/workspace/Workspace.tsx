@@ -112,9 +112,9 @@ export function Workspace() {
   };
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-base">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-[16px]">
       {/* Header */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
+      <div className="flex h-13 shrink-0 items-center gap-2 px-5">
         {active ? (
           <>
             <button
@@ -154,7 +154,7 @@ export function Workspace() {
 
       <PanelGroup direction="vertical" autoSaveId="pfz-workspace-v" className="min-h-0 flex-1">
         <Panel defaultSize={62} minSize={20} className="flex min-h-0 flex-col">
-          <div className="min-h-0 flex-1 overflow-hidden bg-surface">
+          <div className="min-h-0 flex-1 overflow-hidden bg-[#0c0c0d]">
             <CodeEditor
               value={code}
               onChange={onChange}
@@ -166,14 +166,14 @@ export function Workspace() {
             />
           </div>
           {/* Toolbar */}
-          <div className="flex h-14 shrink-0 items-center gap-2 border-t border-line bg-base px-3">
+          <div className="flex h-15 shrink-0 items-center gap-2 border-t border-line px-3">
             {r.running ? (
-              <Button size="sm" variant="danger" onClick={r.stop} icon={<StopIcon size={10} />}>
+              <Button size="md" variant="danger" onClick={r.stop} icon={<StopIcon size={10} />}>
                 Стоп
               </Button>
             ) : (
               <Button
-                size="sm"
+                size="md"
                 variant={active ? "secondary" : "primary"}
                 onClick={run}
                 disabled={r.blocked || checking}
@@ -185,19 +185,19 @@ export function Workspace() {
             )}
             {active && (
               <Button
-                size="sm"
+                size="md"
                 variant="primary"
                 onClick={check}
                 loading={checking}
                 disabled={busy || r.blocked}
                 icon={!checking ? <CheckIcon size={12} /> : undefined}
-                kbd="Ctrl+⇧+↵"
+                title="Ctrl+Shift+Enter"
               >
                 Проверить
               </Button>
             )}
             <Button
-              size="sm"
+              size="md"
               variant="ghost"
               onClick={() => showSteps(code, exampleInput(), taskFiles)}
               disabled={busy || r.blocked}
@@ -207,15 +207,13 @@ export function Workspace() {
             </Button>
             <div className="flex-1" />
             {code !== starter && (
-              <Button size="sm" variant="ghost" onClick={reset} disabled={busy} title="Вернуть исходный код" icon={<ResetIcon size={12} />}>
-                <span className="hidden xl:inline">Сброс</span>
-              </Button>
+              <Button size="md" variant="ghost" className="px-2.5" aria-label="Сброс" onClick={reset} disabled={busy} title="Вернуть исходный код" icon={<ResetIcon size={14} />} />
             )}
           </div>
         </Panel>
         <PanelResizeHandle />
         <Panel defaultSize={38} minSize={12} className="flex min-h-0 flex-col">
-          <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
+          <div className="flex h-11 shrink-0 items-center gap-1 px-3 pt-1">
             <TabButton active={tab === "console"} onClick={() => setTab("console")}>
               Консоль
             </TabButton>
@@ -243,7 +241,7 @@ export function Workspace() {
           </div>
           <div className="min-h-0 flex-1 overflow-auto">
             {tab === "console" ? (
-              <div className="flex h-full flex-col px-3.5 py-2.5">
+              <div className="flex h-full flex-col px-5 py-3">
                 {r.prompt !== null && <InputHint />}
                 <Console
                   chunks={r.chunks}
@@ -278,15 +276,15 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       className={cn(
-        "relative flex h-7 items-center rounded px-2.5 text-[12.5px] transition-colors duration-150",
-        active ? "text-fg" : "text-subtle hover:text-muted",
+        "relative flex h-8 items-center rounded-lg px-3 text-[13.5px] font-medium transition-colors duration-150",
+        active ? "text-fg" : "text-subtle hover:text-fg",
       )}
     >
-      {children}
+      <span className="relative z-10">{children}</span>
       {active && (
         <motion.span
           layoutId="ws-tab"
-          className="absolute inset-x-2 -bottom-[6px] h-[2px] rounded-full bg-accent"
+          className="absolute inset-0 rounded-lg bg-hover"
           transition={{ type: "spring", stiffness: 600, damping: 40 }}
         />
       )}

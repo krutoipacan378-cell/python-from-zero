@@ -25,8 +25,8 @@ export function RunnableCode({ code }: { code: string }) {
   const err = r.lastRun?.error?.line ? { line: r.lastRun.error.line, message: r.lastRun.error.message } : null;
 
   return (
-    <div className="not-prose group my-7 overflow-hidden rounded-[14px] bg-surface ring-1 ring-line transition-shadow duration-150 focus-within:ring-line-strong">
-      <div className="flex h-11 items-center gap-1.5 border-b border-line pl-4 pr-2">
+    <div className="not-prose group my-7 overflow-hidden rounded-[14px] bg-[#0c0c0d] ring-1 ring-line transition-shadow duration-150 focus-within:ring-line-strong">
+      <div className="flex h-12 items-center gap-1.5 bg-raised pl-4 pr-2">
         <span className="flex-1 text-[13px] text-subtle">{changed ? "Пример изменён" : "Пример"}</span>
         {changed && (
           <Button size="xs" variant="ghost" onClick={() => setValue(initial)} title="Вернуть исходный код" icon={<ResetIcon size={12} />}>
@@ -67,7 +67,7 @@ export function RunnableCode({ code }: { code: string }) {
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
-            className="border-t border-line bg-base"
+            className="border-t border-line bg-raised"
           >
             <div className="flex items-center justify-between px-3.5 pt-2">
               <span className="text-xs text-subtle">Вывод</span>
@@ -97,7 +97,7 @@ export function RunnableCode({ code }: { code: string }) {
 
 export function StaticCode({ code }: { code: string }) {
   return (
-    <div className="not-prose my-7 overflow-hidden rounded-[14px] bg-surface ring-1 ring-line">
+    <div className="not-prose my-7 overflow-hidden rounded-[14px] bg-[#0c0c0d] ring-1 ring-line">
       <CodeEditor value={code.replace(/\n$/, "")} readOnly ariaLabel="Код" />
     </div>
   );

@@ -15,7 +15,7 @@ export function AiBug({ task: id }: { task: string }) {
   return (
     <section
       id={`task-${task.id}`}
-      className="not-prose relative my-12 scroll-mt-4 overflow-hidden rounded-[18px] bg-surface ring-2 ring-accent"
+      className="not-prose relative my-12 scroll-mt-4 overflow-hidden rounded-[18px] bg-raised ring-2 ring-accent"
     >
       <header className="flex items-start gap-4 bg-accent px-5 py-4 text-accent-fg">
         <div className="min-w-0 flex-1">

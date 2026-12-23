@@ -114,7 +114,7 @@ function Arena({ bh }: { bh: BugHunt }) {
         })}
       </ol>
 
-      <section className="mt-6 rounded-[18px] bg-raised px-5 py-4">
+      <section className="mt-6 panel rounded-[18px] px-6 py-5">
         <div className="mb-1.5 text-[13px] text-subtle">Что просили у ИИ</div>
         <Markdown text={bh.task} />
         <TaskFiles files={bh.tests.find((t) => t.files)?.files} />

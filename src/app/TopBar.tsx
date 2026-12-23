@@ -21,7 +21,7 @@ export function Logo() {
 export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMenu?: () => void }) {
   const openPalette = usePalette((s) => s.set);
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 sm:gap-5 border-b border-line bg-base px-4">
+    <header className="flex h-14 shrink-0 items-center gap-3 sm:gap-5 bg-base px-4">
       {onMenu && (
         <button
           onClick={onMenu}

@@ -26,7 +26,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
   };
 
   return (
-    <section id="quiz" className="mt-16 scroll-mt-4 border-t border-line pt-10">
+    <section id="quiz" className="mt-20 scroll-mt-4">
       <div className="mb-5 flex items-baseline justify-between">
         <h2 className="font-display text-[28px] font-bold tracking-[-0.02em]">Квиз</h2>
         {best && (
@@ -43,7 +43,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
               <div className="min-w-0 flex-1">
                 <div className="text-[17px] font-medium leading-snug text-fg">{q.q}</div>
                 {q.code && (
-                  <div className="mt-3 overflow-hidden rounded-lg border border-line bg-surface">
+                  <div className="mt-3 overflow-hidden rounded-[12px] border border-line bg-[#0c0c0d]">
                     <CodeEditor value={q.code.replace(/\n$/, "")} readOnly />
                   </div>
                 )}
@@ -61,8 +61,8 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
                         onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
                         className={cn(
                           "flex items-center gap-3 rounded-[12px] border px-4 py-3 text-left text-[15px] transition-colors duration-150",
-                          !submitted && !picked && "border-line text-muted hover:border-line-strong hover:bg-surface hover:text-fg",
-                          !submitted && picked && "border-accent/60 bg-accent/[0.07] text-fg",
+                          !submitted && !picked && "border-transparent bg-raised text-[#dbd9d3] hover:border-line-strong hover:bg-hover hover:text-fg",
+                          !submitted && picked && "border-accent bg-accent/[0.12] text-fg",
                           submitted && isRight && "border-ok/50 bg-ok/[0.06] text-fg",
                           submitted && picked && !isRight && "border-err/50 bg-err/[0.06] text-fg",
                           submitted && !picked && !isRight && "border-line text-subtle",

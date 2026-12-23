@@ -14,7 +14,7 @@ export function CourseTree({ onNavigate }: { onNavigate?: () => void }) {
   const { moduleId } = useParams();
   const lockOf = useModuleLock();
   return (
-    <nav aria-label="Курс" className="space-y-0.5 p-2.5">
+    <nav aria-label="Курс" className="space-y-0.5 py-1 pr-1 pl-0.5">
       {course.map((m) => (
         <ModuleNode key={m.id} module={m} defaultOpen={m.id === moduleId} onNavigate={onNavigate} locked={!!lockOf(m.id)} />
       ))}
@@ -46,8 +46,8 @@ function ModuleNode({
       >
         <span
           className={cn(
-            "tnum grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold",
-            passed || defaultOpen ? "bg-accent text-accent-fg" : locked || empty ? "bg-surface text-subtle" : "bg-hover text-fg",
+            "tnum grid size-7 shrink-0 place-items-center rounded-[8px] text-[13px] font-bold shadow-[0_2px_0_rgb(0_0_0/0.45)]",
+            passed || defaultOpen ? "bg-accent text-accent-fg" : locked || empty ? "bg-raised text-subtle" : "bg-[#333336] text-fg",
           )}
         >
           {m.order}
@@ -81,7 +81,7 @@ function ModuleNode({
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-2 rounded-lg py-[7px] pl-[2.65rem] pr-2 text-[13.5px] transition-colors duration-150",
+                      "flex items-center gap-2 rounded-lg py-[7px] pl-[2.95rem] pr-2 text-[13.5px] transition-colors duration-150",
                       isActive ? "bg-hover font-medium text-fg" : "text-muted hover:bg-raised hover:text-fg",
                     )
                   }
@@ -109,7 +109,7 @@ function LessonNode({ lesson, onNavigate }: { lesson: Lesson; onNavigate?: () =>
         onClick={onNavigate}
         className={({ isActive }) =>
           cn(
-            "relative flex items-center gap-2 rounded-lg py-[7px] pl-[2.65rem] pr-2 text-[13.5px] transition-colors duration-150",
+            "relative flex items-center gap-2 rounded-lg py-[7px] pl-[2.95rem] pr-2 text-[13.5px] transition-colors duration-150",
             isActive ? "bg-hover font-medium text-fg" : "text-muted hover:bg-raised hover:text-fg",
           )
         }
