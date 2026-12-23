@@ -51,7 +51,7 @@ function readline(prompt: string): string | null {
 
 async function init(msg: Extract<ToWorker, { type: "init" }>) {
   try {
-    const indexURL = new URL("/pyodide/", self.location.origin).href;
+    const indexURL = new URL(`${import.meta.env.BASE_URL}pyodide/`, self.location.origin).href;
     const url = indexURL + "pyodide.mjs";
     const mod = (await import(/* @vite-ignore */ url)) as typeof import("pyodide");
     py = await mod.loadPyodide({ indexURL });

@@ -14,6 +14,8 @@ const isolation = {
 };
 
 export default defineConfig({
+  // GitHub Pages serves the site from /<repository>/; everywhere else it lives at the root.
+  base: process.env.PAGES_BASE ?? "/",
   plugins: [
     { enforce: "pre", ...mdx({ remarkPlugins: [remarkGfm], rehypePlugins: [rehypeCodeMeta], providerImportSource: "@mdx-js/react" }) },
     react({ include: /\.(mdx|js|jsx|ts|tsx)$/ }),

@@ -1,5 +1,7 @@
 # Python с нуля
 
+Сайт: https://krutoipacan378-cell.github.io/python-from-zero/
+
 Учебный сайт: Python в браузере (Pyodide в Web Worker), уроки в MDX, задачи с тестами в YAML, прогресс в IndexedDB.
 
 ```

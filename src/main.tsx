@@ -5,15 +5,19 @@ import { loadProgress } from "./db/progress";
 import { loadBugHunt } from "./db/bughunt";
 import { loadExams } from "./db/exams";
 import { python } from "./python/runtime";
+import { ensureIsolation } from "./lib/isolation";
 import "./styles/index.css";
 
-void loadProgress();
-void loadBugHunt();
-void loadExams();
-void python.start();
+// On hosts without isolation headers the page reloads once; don't start anything before that.
+if (!(await ensureIsolation())) {
+  void loadProgress();
+  void loadBugHunt();
+  void loadExams();
+  void python.start();
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-);
+  createRoot(document.getElementById("root")!).render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  );
+}
