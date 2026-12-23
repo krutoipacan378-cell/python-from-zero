@@ -1,34 +1,37 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
+@import "@fontsource-variable/unbounded";
 
 /* ------------------------------------------------------------------ */
 /* Design tokens                                                       */
 /* ------------------------------------------------------------------ */
 @theme {
   --color-base: #0a0a0a;
-  --color-surface: #111111;
-  --color-raised: #161616;
-  --color-hover: #1c1c1c;
-  --color-line: #222222;
-  --color-line-strong: #2e2e2e;
+  --color-surface: #131313;
+  --color-raised: #1b1b1b;
+  --color-hover: #232323;
+  --color-line: #282828;
+  --color-line-strong: #3d3d3d;
 
-  --color-fg: #ededed;
-  --color-muted: #a3a3a3;
-  --color-subtle: #6e6e6e;
+  --color-fg: #f5f4f0;
+  --color-muted: #b5b3ac;
+  --color-subtle: #8a8881;
 
   /* Signal yellow (the Python logo's yellow, tuned for dark UI).
      Means "look here": the cursor, the running line, the bug, the main action. */
-  --color-accent: #f7c948;
-  --color-accent-hover: #ffd968;
-  --color-accent-press: #e5b52f;
+  --color-accent: #ffd43b;
+  --color-accent-hover: #ffe06b;
+  --color-accent-press: #f0c42a;
+  --color-accent-deep: #a37f00;
   --color-accent-fg: #1a1500;
 
   --color-ok: #3ecf8e;
-  --color-err: #f2555a;
+  --color-err: #ff5c5c;
   --color-warn: #ff8a4c;
 
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Unbounded Variable", "Geist Variable", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Code", monospace;
 
   --text-2xs: 0.6875rem;
@@ -39,7 +42,6 @@
 
 :root {
   color-scheme: dark;
-  --glow-accent: 0 0 0 1px rgb(247 201 72 / 0.55), 0 0 22px -4px rgb(247 201 72 / 0.55);
 }
 
 html,
@@ -60,7 +62,11 @@ body {
 }
 
 ::selection {
-  background: rgb(247 201 72 / 0.28);
+  background: rgb(255 212 59 / 0.28);
+}
+
+.font-display {
+  word-spacing: 0.1em;
 }
 
 .tnum {
@@ -70,6 +76,14 @@ body {
 *:focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* The field the home page snake crawls on: a dot in every grid crossing */
+.snake-grid {
+  --cell: 46px;
+  background-image: radial-gradient(circle, #343434 1.5px, transparent 2px);
+  background-size: var(--cell) var(--cell);
+  background-position: calc(var(--cell) / 2) calc(var(--cell) / 2);
 }
 
 /* Thin, quiet scrollbars */
@@ -95,8 +109,8 @@ body {
 /* Lesson prose (MDX output)                                           */
 /* ------------------------------------------------------------------ */
 .prose {
-  color: #d6d6d6;
-  font-size: 15.5px;
+  color: #dbd9d3;
+  font-size: 16px;
   line-height: 1.72;
   max-width: 68ch;
 }
@@ -105,11 +119,14 @@ body {
 }
 .prose h2 {
   color: var(--color-fg);
-  font-size: 1.4rem;
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: 1.42rem;
+  font-weight: 700;
   line-height: 1.25;
-  letter-spacing: -0.022em;
-  margin-top: 2.4em;
+  letter-spacing: -0.02em;
+  word-spacing: 0.08em;
+  margin-top: 2.6em;
+  text-wrap: balance;
   scroll-margin-top: 16px;
 }
 .prose h2 + * {
@@ -128,7 +145,7 @@ body {
 .prose a {
   color: var(--color-fg);
   text-decoration: underline;
-  text-decoration-color: rgb(247 201 72 / 0.5);
+  text-decoration-color: rgb(255 212 59 / 0.5);
   text-underline-offset: 3px;
 }
 .prose a:hover {
@@ -170,8 +187,8 @@ body {
   font-family: var(--font-mono);
   font-size: 0.84em;
   color: #f0f0f0;
-  background: #1a1a1a;
-  border-radius: 4px;
+  background: #222;
+  border-radius: 5px;
   padding: 0.1em 0.38em;
 }
 .prose table {

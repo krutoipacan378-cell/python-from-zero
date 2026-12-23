@@ -7,11 +7,13 @@ import { MenuIcon, SearchIcon } from "@/ui/Icon";
 
 export function Logo() {
   return (
-    <Link to="/" className="group flex items-center gap-2 rounded-sm text-[14px] font-semibold tracking-[-0.02em] text-fg">
-      <span aria-hidden="true" className="h-[15px] w-[7px] rounded-[1.5px] bg-accent transition-shadow duration-150 group-hover:shadow-[var(--glow-accent)]" />
-      <span>
-        python<span className="font-normal text-subtle">zero</span>
-      </span>
+    <Link to="/" aria-label="Python с нуля, главная" className="flex shrink-0 items-center gap-2.5 rounded-sm text-fg">
+      <svg width="30" height="24" viewBox="0 0 30 24" fill="none" aria-hidden="true">
+        <path d="M4 20h15a4 4 0 0 0 0-8H11a4 4 0 0 1 0-8h13" stroke="var(--color-accent)" strokeWidth="6.5" strokeLinecap="round" />
+        <circle cx="24" cy="2.6" r="1.15" fill="#0a0a0a" />
+        <circle cx="24" cy="5.6" r="1.15" fill="#0a0a0a" />
+      </svg>
+      <span className="font-display hidden text-[14px] font-bold tracking-[-0.02em] min-[420px]:inline">с нуля</span>
     </Link>
   );
 }
@@ -19,7 +21,7 @@ export function Logo() {
 export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMenu?: () => void }) {
   const openPalette = usePalette((s) => s.set);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-4 border-b border-line bg-base px-4">
+    <header className="flex h-14 shrink-0 items-center gap-3 sm:gap-5 border-b border-line bg-base px-4">
       {onMenu && (
         <button
           onClick={onMenu}
@@ -30,7 +32,7 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
         </button>
       )}
       <Logo />
-      <nav className="hidden h-full items-stretch gap-1 sm:flex" aria-label="Разделы">
+      <nav className={cn("h-full items-stretch sm:flex sm:gap-1", onMenu ? "hidden" : "flex")} aria-label="Разделы">
         {[
           ["/", "Курс"],
           ["/bughunt", "Bug Hunt"],
@@ -42,9 +44,8 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
             end={to === "/"}
             className={({ isActive }) =>
               cn(
-                "relative flex items-center px-2 text-[13px] transition-colors duration-150",
-                "after:absolute after:inset-x-2 after:-bottom-px after:h-[2px] after:rounded-full after:transition-colors",
-                isActive ? "text-fg after:bg-accent" : "text-subtle after:bg-transparent hover:text-fg",
+                "my-auto flex h-9 items-center rounded-lg px-2 text-[13.5px] sm:px-3 sm:text-[14px] font-medium transition-colors duration-150",
+                isActive ? "bg-hover text-fg" : "text-muted hover:text-fg",
               )
             }
           >
@@ -53,10 +54,13 @@ export function TopBar({ children, onMenu }: { children?: React.ReactNode; onMen
         ))}
       </nav>
       <div className="min-w-0 flex-1">{children}</div>
-      <PyStatus />
+      <div className="hidden sm:block">
+        <PyStatus />
+      </div>
       <button
+        aria-label="Поиск"
         onClick={() => openPalette(true)}
-        className="flex h-7 items-center gap-2 rounded-md border border-line bg-surface pl-2 pr-1.5 text-[12.5px] text-subtle transition-colors duration-150 hover:border-line-strong hover:text-muted"
+        className="flex h-9 items-center gap-2 rounded-lg bg-raised px-2.5 sm:pl-3 sm:pr-2 text-[13.5px] text-subtle transition-colors duration-150 hover:bg-hover hover:text-fg"
       >
         <SearchIcon size={13} />
         <span className="hidden sm:inline">Поиск</span>

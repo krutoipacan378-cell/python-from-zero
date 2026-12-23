@@ -12,9 +12,9 @@ export function SettingsPage() {
   const recs = useExams((s) => s.recs);
   return (
     <Page width={720}>
-      <h1 className="text-[28px] font-semibold tracking-tight">Настройки</h1>
+      <h1 className="font-display text-[36px] font-extrabold tracking-[-0.03em] sm:text-[44px]">Настройки</h1>
 
-      <section className="mt-8 rounded-lg border border-line">
+      <section className="mt-8 rounded-[18px] border border-line">
         <Row
           title="Экзамены открывают модули"
           desc="Следующий модуль откроется только после экзамена предыдущего (порог 70%). Выключи, если хочешь читать курс в любом порядке."
@@ -24,7 +24,7 @@ export function SettingsPage() {
       </section>
 
       <h2 className="mt-10 text-[15px] font-semibold tracking-[-0.01em] text-fg">Экзамены</h2>
-      <ol className="mt-3 overflow-hidden rounded-lg border border-line">
+      <ol className="mt-3 overflow-hidden rounded-[18px] border border-line">
         {exams.map((e) => {
           const r = recs[e.id];
           return (
@@ -64,14 +64,14 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
       aria-label={label}
       onClick={() => onChange(!checked)}
       className={cn(
-        "relative mt-0.5 h-5 w-9 shrink-0 rounded-full border transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        checked ? "border-accent bg-accent" : "border-line-strong bg-raised",
+        "relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent",
+        checked ? "bg-accent" : "bg-line-strong",
       )}
     >
       <span
         className={cn(
-          "absolute top-[2px] size-3.5 rounded-full bg-white transition-transform duration-150",
-          checked ? "translate-x-[17px]" : "translate-x-[2px]",
+          "absolute left-0 top-1 size-4 rounded-full transition-transform duration-150",
+          checked ? "translate-x-6 bg-accent-fg" : "translate-x-1 bg-fg",
         )}
       />
     </button>

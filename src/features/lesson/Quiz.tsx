@@ -28,7 +28,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
   return (
     <section id="quiz" className="mt-16 scroll-mt-4 border-t border-line pt-10">
       <div className="mb-5 flex items-baseline justify-between">
-        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">Квиз</h2>
+        <h2 className="font-display text-[28px] font-bold tracking-[-0.02em]">Квиз</h2>
         {best && (
           <span className="tnum text-[13px] text-subtle">
             лучший результат {best.correct} из {best.total}
@@ -41,7 +41,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
             <div className="flex gap-3">
               <span className="tnum mt-[1px] w-4 text-[14px] text-subtle">{qi + 1}</span>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-medium leading-snug text-fg">{q.q}</div>
+                <div className="text-[17px] font-medium leading-snug text-fg">{q.q}</div>
                 {q.code && (
                   <div className="mt-3 overflow-hidden rounded-lg border border-line bg-surface">
                     <CodeEditor value={q.code.replace(/\n$/, "")} readOnly />
@@ -60,7 +60,7 @@ export function Quiz({ lesson }: { lesson: Lesson }) {
                         whileTap={submitted ? undefined : { scale: 0.99 }}
                         onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? oi : v)))}
                         className={cn(
-                          "flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-[14px] transition-colors duration-150",
+                          "flex items-center gap-3 rounded-[12px] border px-4 py-3 text-left text-[15px] transition-colors duration-150",
                           !submitted && !picked && "border-line text-muted hover:border-line-strong hover:bg-surface hover:text-fg",
                           !submitted && picked && "border-accent/60 bg-accent/[0.07] text-fg",
                           submitted && isRight && "border-ok/50 bg-ok/[0.06] text-fg",

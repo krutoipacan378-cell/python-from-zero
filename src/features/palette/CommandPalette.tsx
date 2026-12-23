@@ -73,7 +73,7 @@ export function CommandPalette() {
                   value={query}
                   onValueChange={setQuery}
                   placeholder="Уроки, задачи, темы…"
-                  className="h-12 flex-1 bg-transparent text-[14px] text-fg outline-none placeholder:text-subtle"
+                  className="h-12 flex-1 bg-transparent text-[14px] text-fg outline-none! placeholder:text-subtle"
                 />
                 <Kbd>Esc</Kbd>
               </div>

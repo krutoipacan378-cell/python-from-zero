@@ -1,3 +1,4 @@
+import { plural } from "@/lib/plural";
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import type { Lesson } from "@/content";
@@ -31,8 +32,8 @@ export function TaskList({ lesson }: { lesson: Lesson }) {
   const solved = useProgress((s) => lesson.tasks.filter((t) => s.tasks[taskKey(lesson, t)]?.solved).length);
   return (
     <section id="tasks" className="mt-14 scroll-mt-4">
-      <div className="mb-5 flex items-baseline justify-between border-t border-line pt-10">
-        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">Задачи</h2>
+      <div className="mb-5 mt-20 flex items-baseline justify-between">
+        <h2 className="font-display text-[28px] font-bold tracking-[-0.02em]">Задачи</h2>
         <span className="tnum text-[13px] text-subtle">
           решено {solved} из {lesson.tasks.length}
         </span>
@@ -42,7 +43,7 @@ export function TaskList({ lesson }: { lesson: Lesson }) {
           В счёт входят и задачи «найди баг» из текста урока: {lesson.tasks.filter((t) => t.inline).length}.
         </p>
       )}
-      <div className="overflow-hidden rounded-xl border border-line">
+      <div className="overflow-hidden rounded-[18px] bg-surface ring-1 ring-line">
         {lesson.tasks
           .filter((t) => !t.inline)
           .map((t, i) => (
@@ -61,18 +62,18 @@ function TaskRow({ lesson, task, index }: { lesson: Lesson; task: Task; index: n
   const expanded = open || isActive;
 
   return (
-    <div id={`task-${task.id}`} className={cn("relative border-b border-line last:border-b-0", isActive && "bg-surface")}>
+    <div id={`task-${task.id}`} className={cn("relative border-b border-line last:border-b-0", isActive && "bg-raised")}>
       <button
         onClick={() => setOpen(!expanded)}
         aria-expanded={expanded}
-        className="group flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-surface"
+        className="group flex w-full items-center gap-3 px-5 py-4 text-left transition-colors duration-150 hover:bg-raised"
       >
-        {isActive && <span className="absolute inset-y-0 left-0 w-[2px] bg-accent" />}
+        {isActive && <span className="absolute inset-y-0 left-0 w-1 bg-accent" />}
         <StatusDot status={status} />
         <span className="tnum w-4 text-[13px] text-subtle">{index}</span>
-        <span className="min-w-0 flex-1 truncate text-[14.5px] font-medium text-fg">{task.title}</span>
+        <span className="min-w-0 flex-1 truncate text-[15.5px] font-medium text-fg">{task.title}</span>
         {isActive && <span className="hidden text-xs text-accent sm:inline">в редакторе</span>}
-        <span className="hidden w-[84px] text-right text-xs text-subtle sm:inline">{kindLabel[task.kind]}</span>
+        <span className="hidden shrink-0 whitespace-nowrap text-right text-[13px] text-subtle sm:inline">{kindLabel[task.kind]}</span>
         <Difficulty value={task.difficulty} />
         <ChevronIcon
           size={12}
@@ -88,7 +89,7 @@ function TaskRow({ lesson, task, index }: { lesson: Lesson; task: Task; index: n
             transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
             className="overflow-hidden"
           >
-            <div className="px-4 pb-5 pl-[3.25rem] pt-1">
+            <div className="px-5 pb-6 pt-1 sm:pl-[3.9rem]">
               {task.kind === "code" && <CodeTaskBody lesson={lesson} task={task} taskKeyStr={key} />}
               {task.kind === "predict" && <PredictBody lesson={lesson} task={task} taskKeyStr={key} />}
               {task.kind === "findbug" && <FindbugBody lesson={lesson} task={task} taskKeyStr={key} />}
@@ -128,7 +129,8 @@ function CodeTaskBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Code
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <OpenInEditor lesson={lesson} task={task} label="Решать в редакторе" />
         <span className="text-2xs text-subtle">
-          {task.tests.length} тестов, из них {task.tests.filter((t) => t.hidden).length} скрытых
+          {task.tests.length} {plural(task.tests.length, "тест", "теста", "тестов")}
+          {task.tests.some((t) => t.hidden) && `, скрытых: ${task.tests.filter((t) => t.hidden).length}`}
         </span>
       </div>
       <Section title="Помощь">
@@ -163,7 +165,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
   return (
     <>
       <Markdown text={task.prompt} />
-      <div className="mt-3 overflow-hidden rounded-md border border-line bg-base">
+      <div className="mt-3 overflow-hidden rounded-[10px] border border-line bg-base">
         <CodeEditor value={task.code.replace(/\n$/, "")} readOnly />
       </div>
       <label className="mt-4 block text-xs font-medium text-subtle" htmlFor={`ans-${task.id}`}>
@@ -178,7 +180,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
         }}
         rows={Math.max(2, task.output.split("\n").length)}
         spellCheck={false}
-        className="mt-1.5 w-full resize-y rounded-md border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
+        className="mt-1.5 w-full resize-y rounded-[10px] border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
         placeholder="Что напечатает программа?"
         onKeyDown={(e) => {
           if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) check();
@@ -199,7 +201,7 @@ function PredictBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task: Predi
         <div className="mt-4 grid gap-3">
           <div>
             <div className="mb-1 text-xs font-medium text-subtle">Реальный вывод</div>
-            <pre className="rounded-md border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg">
+            <pre className="rounded-[10px] border border-line bg-base px-3 py-2 font-mono text-[12.5px] text-fg">
               {normOut(task.output) || <span className="text-subtle">(ничего)</span>}
               {task.raises && <div className="mt-1 text-err">…и дальше программа падает с ошибкой</div>}
             </pre>
@@ -267,7 +269,7 @@ export function FindbugBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task
       <div className="mt-3 text-2xs text-subtle">
         Шаг 1. Кликни по строкам, где есть баг. Багов: {task.bugLines.length}.
       </div>
-      <div className="mt-1.5 overflow-hidden rounded-md border border-line bg-base">
+      <div className="mt-1.5 overflow-hidden rounded-[10px] border border-line bg-base">
         <CodeEditor
           value={task.code.replace(/\n$/, "")}
           readOnly
@@ -284,7 +286,7 @@ export function FindbugBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task
         value={why}
         onChange={(e) => setWhy(e.target.value)}
         rows={2}
-        className="mt-1.5 w-full resize-y rounded-md border border-line bg-base px-3 py-2 text-[13px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
+        className="mt-1.5 w-full resize-y rounded-[10px] border border-line bg-base px-3 py-2 text-[13px] text-fg outline-none transition-colors placeholder:text-subtle focus:border-accent/60"
         placeholder="Например: при вводе … код выдаст …, потому что …"
       />
       <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -306,7 +308,7 @@ export function FindbugBody({ lesson, task, taskKeyStr }: { lesson: Lesson; task
       {revealed && (
         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4">
           <div className="mb-1 text-xs font-medium text-subtle">Эталонное объяснение</div>
-          <div className="rounded-md border border-line bg-base px-3 py-2.5">
+          <div className="rounded-[10px] border border-line bg-base px-3 py-2.5">
             <Markdown text={task.explanation} className="text-muted" />
           </div>
           <div className="mt-2 text-2xs text-subtle">Сравни со своим объяснением: совпала ли причина и пример данных?</div>

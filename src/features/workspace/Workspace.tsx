@@ -114,7 +114,7 @@ export function Workspace() {
   return (
     <div className="flex h-full min-h-0 flex-col bg-base">
       {/* Header */}
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
         {active ? (
           <>
             <button
@@ -123,7 +123,7 @@ export function Workspace() {
               aria-expanded={showPrompt}
             >
               <ChevronIcon size={11} className={cn("shrink-0 text-subtle transition-transform", showPrompt && "rotate-90")} />
-              <span className="truncate text-[13px] font-medium">{active.task.title}</span>
+              <span className="truncate text-[14.5px] font-semibold">{active.task.title}</span>
               {solved && <span className="shrink-0 text-2xs text-ok">решено</span>}
             </button>
             <Button size="xs" variant="ghost" onClick={close} title="Закрыть задачу и вернуться к свободному коду">
@@ -131,7 +131,7 @@ export function Workspace() {
             </Button>
           </>
         ) : (
-          <span className="text-[13px] text-muted">Свободный код</span>
+          <span className="text-[14.5px] font-semibold text-fg">Свободный код</span>
         )}
       </div>
 
@@ -166,7 +166,7 @@ export function Workspace() {
             />
           </div>
           {/* Toolbar */}
-          <div className="flex h-11 shrink-0 items-center gap-2 border-t border-line bg-base px-3">
+          <div className="flex h-14 shrink-0 items-center gap-2 border-t border-line bg-base px-3">
             {r.running ? (
               <Button size="sm" variant="danger" onClick={r.stop} icon={<StopIcon size={10} />}>
                 Стоп
@@ -215,7 +215,7 @@ export function Workspace() {
         </Panel>
         <PanelResizeHandle />
         <Panel defaultSize={38} minSize={12} className="flex min-h-0 flex-col">
-          <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line px-2">
+          <div className="flex h-10 shrink-0 items-center gap-1 border-b border-line px-2">
             <TabButton active={tab === "console"} onClick={() => setTab("console")}>
               Консоль
             </TabButton>
@@ -286,7 +286,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
       {active && (
         <motion.span
           layoutId="ws-tab"
-          className="absolute inset-x-2 -bottom-[5px] h-[2px] rounded-full bg-accent"
+          className="absolute inset-x-2 -bottom-[6px] h-[2px] rounded-full bg-accent"
           transition={{ type: "spring", stiffness: 600, damping: 40 }}
         />
       )}

@@ -19,7 +19,7 @@ function Pre({ children }: { children?: ReactNode }) {
     if (lang === "python" && meta.split(/\s+/).includes("run")) return <RunnableCode code={code} />;
     if (lang === "python") return <StaticCode code={code} />;
     return (
-      <pre className="overflow-x-auto rounded-lg border border-line bg-surface px-4 py-3 font-mono text-[12.5px] leading-relaxed text-[#cfcfcf]">
+      <pre className="overflow-x-auto rounded-[14px] bg-surface px-5 py-4 font-mono text-[13px] ring-1 ring-line leading-relaxed text-[#cfcfcf]">
         {code}
       </pre>
     );
@@ -28,18 +28,17 @@ function Pre({ children }: { children?: ReactNode }) {
 }
 
 type Tone = "info" | "ai" | "warn";
-const toneStyle: Record<Tone, { bar: string; bg: string; label: string; labelCls: string }> = {
-  info: { bar: "bg-line-strong", bg: "", label: "Заметка", labelCls: "text-muted" },
-  ai: { bar: "bg-accent", bg: "bg-accent/[0.045]", label: "Ревью кода от ИИ", labelCls: "text-accent" },
-  warn: { bar: "bg-warn", bg: "bg-warn/[0.05]", label: "Осторожно", labelCls: "text-warn" },
+const toneStyle: Record<Tone, { bg: string; label: string; labelCls: string }> = {
+  info: { bg: "bg-raised", label: "Заметка", labelCls: "text-muted" },
+  ai: { bg: "bg-accent/[0.09]", label: "Ревью кода от ИИ", labelCls: "text-accent" },
+  warn: { bg: "bg-warn/[0.1]", label: "Осторожно", labelCls: "text-warn" },
 };
 
 function Note({ tone = "info", children }: { tone?: Tone; children?: ReactNode }) {
   const t = toneStyle[tone];
   return (
-    <aside className={cn("relative my-7 rounded-r-lg py-4 pl-6 pr-5 text-[14.5px] leading-relaxed", t.bg)}>
-      <span className={cn("absolute inset-y-0 left-0 w-[3px] rounded-full", t.bar)} />
-      <div className={cn("mb-1.5 text-[13px] font-semibold", t.labelCls)}>{t.label}</div>
+    <aside className={cn("relative my-8 rounded-[14px] px-5 py-4 text-[15px] leading-relaxed", t.bg)}>
+      <div className={cn("mb-1.5 text-[14px] font-semibold", t.labelCls)}>{t.label}</div>
       <div className="[&>ol]:mt-2 [&>p]:m-0 [&>p+p]:mt-2 [&>ul]:mt-2">{children}</div>
     </aside>
   );

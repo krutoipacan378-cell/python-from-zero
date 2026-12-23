@@ -63,7 +63,7 @@ export function CodePanel({
   const firstStdin = tests.find((t) => !t.hidden && t.stdin)?.stdin ?? [];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-line bg-base">
+    <div className="overflow-hidden rounded-[14px] border border-line bg-base">
       <div className="overflow-auto bg-surface" style={{ height }}>
         <CodeEditor
           value={code}
@@ -79,7 +79,7 @@ export function CodePanel({
           ariaLabel="Редактор исправления"
         />
       </div>
-      <div className="flex h-11 items-center gap-2 border-t border-line px-3">
+      <div className="flex h-14 items-center gap-2 border-t border-line px-3">
         {r.running ? (
           <Button size="sm" variant="danger" onClick={r.stop} icon={<StopIcon size={10} />}>
             Стоп

@@ -14,7 +14,7 @@ export function CourseTree({ onNavigate }: { onNavigate?: () => void }) {
   const { moduleId } = useParams();
   const lockOf = useModuleLock();
   return (
-    <nav aria-label="Курс" className="py-2">
+    <nav aria-label="Курс" className="space-y-0.5 p-2.5">
       {course.map((m) => (
         <ModuleNode key={m.id} module={m} defaultOpen={m.id === moduleId} onNavigate={onNavigate} locked={!!lockOf(m.id)} />
       ))}
@@ -42,17 +42,23 @@ function ModuleNode({
       <button
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="group flex w-full items-center gap-2 px-3 py-[7px] text-left transition-colors duration-150 hover:bg-surface"
+        className="group flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors duration-150 hover:bg-raised"
       >
-        <ChevronIcon size={11} className={cn("shrink-0 text-subtle transition-transform duration-150", open && "rotate-90")} />
-        <span className="tnum w-4 shrink-0 text-right text-xs text-subtle">{m.order}</span>
-        <span className={cn("min-w-0 flex-1 truncate text-[13px] font-medium", empty || locked ? "text-subtle" : "text-fg")}>
+        <span
+          className={cn(
+            "tnum grid size-6 shrink-0 place-items-center rounded-md text-xs font-semibold",
+            passed || defaultOpen ? "bg-accent text-accent-fg" : locked || empty ? "bg-surface text-subtle" : "bg-hover text-fg",
+          )}
+        >
+          {m.order}
+        </span>
+        <span className={cn("min-w-0 flex-1 truncate text-[14px] font-medium", empty || locked ? "text-subtle" : "text-fg")}>
           {m.title}
         </span>
         {locked ? (
           <LockIcon size={11} className="shrink-0 text-subtle" aria-label="закрыт" />
         ) : (
-          <span className="tnum shrink-0 text-xs text-subtle">{m.hours} ч</span>
+          <ChevronIcon size={12} className={cn("shrink-0 text-subtle transition-transform duration-150", open && "rotate-90")} />
         )}
       </button>
       <AnimatePresence initial={false}>
@@ -75,8 +81,8 @@ function ModuleNode({
                   onClick={onNavigate}
                   className={({ isActive }) =>
                     cn(
-                      "flex items-center gap-2 py-1.5 pl-[2.6rem] pr-3 text-[13px] transition-colors duration-150",
-                      isActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg",
+                      "flex items-center gap-2 rounded-lg py-[7px] pl-[2.65rem] pr-2 text-[13.5px] transition-colors duration-150",
+                      isActive ? "bg-hover font-medium text-fg" : "text-muted hover:bg-raised hover:text-fg",
                     )
                   }
                 >
@@ -103,14 +109,13 @@ function LessonNode({ lesson, onNavigate }: { lesson: Lesson; onNavigate?: () =>
         onClick={onNavigate}
         className={({ isActive }) =>
           cn(
-            "relative flex items-center gap-2 py-1.5 pl-[2.6rem] pr-3 text-[13px] transition-colors duration-150",
-            isActive ? "bg-surface text-fg" : "text-muted hover:bg-surface hover:text-fg",
+            "relative flex items-center gap-2 rounded-lg py-[7px] pl-[2.65rem] pr-2 text-[13.5px] transition-colors duration-150",
+            isActive ? "bg-hover font-medium text-fg" : "text-muted hover:bg-raised hover:text-fg",
           )
         }
       >
-        {({ isActive }) => (
+        {() => (
           <>
-            {isActive && <motion.span layoutId="tree-active" className="absolute inset-y-1 left-0 w-[2px] rounded-r bg-accent" />}
             <StatusDot status={status} />
             <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
             {st.total > 0 && (

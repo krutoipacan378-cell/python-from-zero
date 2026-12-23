@@ -50,22 +50,21 @@ function Intro({ exam }: { exam: Exam }) {
   const max = exam.theory.length * W.theory + exam.code.length * W.code + exam.bughunt.length * (W.find + W.fix);
   return (
     <Page width={760}>
-      <div className="text-[13px] text-subtle">Экзамен модуля «{mod?.title ?? exam.id}»</div>
-      <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.035em]">{exam.title}</h1>
-      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
-        <Cell label="время" value={`${exam.minutes} мин`} />
-        <Cell label="порог" value={`${exam.pass}%`} />
-        <Cell label="вопросы" value={`${exam.theory.length} × ${W.theory}`} />
-        <Cell label="код + баги" value={`${exam.code.length} + ${exam.bughunt.length} × 3`} />
+      <h1 className="font-display mt-3 text-balance text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[44px]">Экзамен: {mod?.title ?? exam.title}</h1>
+      <div className="mt-6 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-line bg-line sm:grid-cols-4">
+        <Cell label="Время" value={`${exam.minutes} мин`} />
+        <Cell label="Порог" value={`${exam.pass}%`} />
+        <Cell label="Вопросы" value={`${exam.theory.length} × ${W.theory}`} />
+        <Cell label="Код и баги" value={`${exam.code.length} + ${exam.bughunt.length} × 3`} />
       </div>
-      <ul className="mt-6 space-y-1.5 text-[14px] text-muted">
+      <ul className="mt-8 max-w-[68ch] space-y-3 text-[15.5px] leading-relaxed text-muted">
         <li>Всего {max} баллов. Задачи на код проверяются скрытыми тестами при сдаче, во время экзамена видны только открытые.</li>
         <li>В Bug Hunt половина баллов за найденные строки, половина за исправление, проходящее тесты.</li>
         <li>Ответы сохраняются: можно закрыть вкладку и вернуться, таймер продолжит идти. По истечении времени экзамен сдаётся сам.</li>
         <li>Подсказок и эталонных решений во время экзамена нет. Визуализатор и консоль доступны.</li>
       </ul>
       <div className="mt-8 flex items-center gap-4">
-        <Button variant="primary" onClick={() => void startExam(exam.id)}>
+        <Button variant="primary" size="lg" onClick={() => void startExam(exam.id)}>
           {rec?.attempts.length ? "Начать заново" : "Начать экзамен"}
         </Button>
         {rec?.passed && <span className="text-[13px] text-ok">Сдан, лучший результат {rec.best}%</span>}
@@ -243,7 +242,7 @@ function Running({
               <li key={qi} className="flex gap-3">
                 <span className="mt-[2px] font-mono text-xs text-subtle">{qi + 1}.</span>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[14.5px] font-medium"><Markdown text={q.q} inline /></div>
+                  <div className="text-[17px] font-medium"><Markdown text={q.q} inline /></div>
                   {q.code && (
                     <div className="mt-2 overflow-hidden rounded-md border border-line bg-surface">
                       <CodeEditor value={q.code.replace(/\n$/, "")} readOnly />
@@ -259,7 +258,7 @@ function Running({
                           aria-checked={picked}
                           onClick={() => setAnswers((a) => ({ ...a, theory: { ...a.theory, [qi]: oi } }))}
                           className={cn(
-                            "rounded-md border px-3 py-2 text-left text-[13.5px] transition-colors duration-150",
+                            "rounded-[12px] border px-4 py-3 text-left text-[15px] transition-colors duration-150",
                             picked ? "border-accent/60 bg-accent/[0.06] text-fg" : "border-line text-muted hover:border-line-strong hover:bg-surface hover:text-fg",
                           )}
                         >
@@ -357,30 +356,30 @@ function Results({ exam, attempt, answers, onBack }: { exam: Exam; attempt: Exam
   return (
     <Page width={760}>
       <div className="text-xs text-subtle">Результат экзамена</div>
-      <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-[-0.035em]">{exam.title}</h1>
-      <div className={cn("mt-6 rounded-lg border px-5 py-4", attempt.passed ? "border-ok/40" : "border-err/40")}>
-        <div className="flex items-baseline gap-3">
-          <span className={cn("font-mono text-[32px] leading-none", attempt.passed ? "text-ok" : "text-err")}>{attempt.percent}%</span>
-          <span className="text-[14px] text-muted">
+      <h1 className="font-display mt-3 text-balance text-[32px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[44px]">{exam.title}</h1>
+      <div className={cn("mt-8 rounded-[18px] px-6 py-6", attempt.passed ? "bg-accent text-accent-fg" : "bg-err/15 text-fg")}>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
+          <span className={cn("font-display text-[48px] font-extrabold leading-none tracking-[-0.03em]", !attempt.passed && "text-err")}>{attempt.percent}%</span>
+          <span className="text-[15px]">
             {attempt.passed ? "Сдан. Следующий модуль открыт." : `Не сдан, нужно ${exam.pass}%. Разбери ошибки ниже и попробуй снова.`}
           </span>
         </div>
       </div>
-      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4">
-        <Cell label="теория" value={`${s.theory[0]}/${s.theory[1]}`} />
-        <Cell label="код" value={`${s.code[0]}/${s.code[1]}`} />
-        <Cell label="bug hunt" value={`${s.bughunt[0]}/${s.bughunt[1]}`} />
-        <Cell label="время" value={fmtTime(attempt.seconds)} />
+      <div className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-[18px] border border-line bg-line sm:grid-cols-4">
+        <Cell label="Теория" value={`${s.theory[0]}/${s.theory[1]}`} />
+        <Cell label="Код" value={`${s.code[0]}/${s.code[1]}`} />
+        <Cell label="Bug Hunt" value={`${s.bughunt[0]}/${s.bughunt[1]}`} />
+        <Cell label="Время" value={fmtTime(attempt.seconds)} />
       </div>
 
       {exam.theory.length > 0 && (
         <>
-          <h2 className="mt-10 text-[16px] font-semibold">Разбор теории</h2>
+          <h2 className="font-display mt-12 text-[22px] font-bold tracking-[-0.02em]">Разбор теории</h2>
           <ol className="mt-3 space-y-3">
             {exam.theory.map((q, i) => {
               const ok = answers.theory[i] === q.answer;
               return (
-                <li key={i} className="rounded-lg border border-line bg-surface px-4 py-3 text-[13.5px]">
+                <li key={i} className="rounded-[14px] border border-line bg-surface px-5 py-4 text-[14.5px]">
                   <div className="flex gap-2">
                     <span className={ok ? "text-ok" : "text-err"}>{ok ? "верно" : "неверно"}</span>
                     <Markdown text={q.q} inline className="text-fg" />
@@ -412,9 +411,9 @@ function Results({ exam, attempt, answers, onBack }: { exam: Exam; attempt: Exam
 
 function Cell({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-surface px-4 py-3">
-      <div className="text-xs text-subtle">{label}</div>
-      <div className="mt-1 font-mono text-[15px] text-fg">{value}</div>
+    <div className="bg-surface px-5 py-4">
+      <div className="text-[13px] text-subtle">{label}</div>
+      <div className="tnum mt-1 text-[20px] font-semibold tracking-[-0.02em] text-fg">{value}</div>
     </div>
   );
 }

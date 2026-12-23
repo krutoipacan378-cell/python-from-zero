@@ -83,20 +83,20 @@ function Arena({ bh }: { bh: BugHunt }) {
     <Page width={980}>
       <div className="flex flex-wrap items-start gap-4">
         <div className="min-w-0 flex-1">
-          <Link to="/bughunt" className="text-2xs text-subtle transition-colors hover:text-fg">
-            Bug Hunt /
+          <Link to="/bughunt" className="text-[13px] text-subtle transition-colors hover:text-fg">
+            Все задания
           </Link>
-          <h1 className="mt-2 text-[30px] font-semibold leading-tight tracking-[-0.035em]">{bh.title}</h1>
-          <div className="mt-1 text-2xs text-subtle">
-            {DIFFICULTY_LABEL[bh.difficulty]} · нужно: {getModule(bh.after)?.title ?? bh.after} ·{" "}
-            {bh.difficulty === 1 ? `багов: ${bh.bugs.length}` : "багов: от 1 до 3"}
+          <h1 className="font-display mt-3 text-balance text-[28px] font-extrabold leading-[1.1] tracking-[-0.03em] sm:text-[38px]">{bh.title}</h1>
+          <div className="mt-3 text-[14px] text-muted">
+            После модуля «{getModule(bh.after)?.title ?? bh.after}». Сложность: {DIFFICULTY_LABEL[bh.difficulty]}. Багов:{" "}
+            {bh.difficulty === 1 ? bh.bugs.length : "от 1 до 3"}
           </div>
         </div>
         <div className="text-right">
-          <div className={cn("tnum text-[28px] font-semibold leading-none tracking-[-0.03em]", elapsed > limit && phase !== "done" ? "text-warn" : "text-fg")}>
+          <div className={cn("font-display tnum text-[34px] font-bold leading-none tracking-[-0.03em]", elapsed > limit && phase !== "done" ? "text-warn" : "text-fg")}>
             {fmtTime(elapsed)}
           </div>
-          <div className="mt-1 text-2xs text-subtle">цель {fmtTime(limit)}</div>
+          <div className="mt-1 text-[13px] text-subtle">цель {fmtTime(limit)}</div>
         </div>
       </div>
 
@@ -105,8 +105,8 @@ function Arena({ bh }: { bh: BugHunt }) {
           const cur = steps.indexOf(phase);
           return (
             <li key={s} className="flex-1">
-              <div className={cn("h-[3px] rounded-full transition-colors duration-200", i <= cur ? "bg-accent" : "bg-line")} />
-              <div className={cn("mt-1.5 text-2xs", i === cur ? "text-fg" : "text-subtle")}>
+              <div className={cn("h-2 rounded-full transition-colors duration-200", i <= cur ? "bg-accent" : "bg-line")} />
+              <div className={cn("mt-2 text-[13px]", i === cur ? "text-fg" : "text-subtle")}>
                 {i + 1}. {stepLabel[s]}
               </div>
             </li>
@@ -114,13 +114,13 @@ function Arena({ bh }: { bh: BugHunt }) {
         })}
       </ol>
 
-      <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3">
-        <div className="mb-1 text-xs text-subtle">Что просили у ИИ</div>
+      <section className="mt-6 rounded-[18px] bg-raised px-5 py-4">
+        <div className="mb-1.5 text-[13px] text-subtle">Что просили у ИИ</div>
         <Markdown text={bh.task} />
         <TaskFiles files={bh.tests.find((t) => t.files)?.files} />
       </section>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={phase}
           initial={{ opacity: 0, y: 6 }}
@@ -137,7 +137,7 @@ function Arena({ bh }: { bh: BugHunt }) {
                   Зафиксировать ответ
                 </Button>
                 {!notesComplete(notes) && (
-                  <span className="text-2xs text-subtle">
+                  <span className="text-[13px] text-subtle">
                     {notes.length === 0
                       ? "Отметь хотя бы одну строку"
                       : `Для каждой строки выбери тип и напиши объяснение (от ${MIN_WHY} символов)`}
@@ -154,7 +154,7 @@ function Arena({ bh }: { bh: BugHunt }) {
                 <Button variant="primary" onClick={() => setPhase("fix")}>
                   Исправить код
                 </Button>
-                <span className="text-2xs text-subtle">таймер идёт, исправление даёт 40% очков</span>
+                <span className="text-[13px] text-subtle">таймер идёт, исправление даёт 40% очков</span>
               </div>
             </>
           )}

@@ -6,9 +6,11 @@ import { getModule } from "@/content";
 import { useBugHuntStats } from "@/db/bughunt";
 import { Page } from "@/app/Page";
 import { Button } from "@/ui/Button";
-import { Difficulty, StatusDot } from "@/ui/Dots";
+import { Difficulty } from "@/ui/Dots";
+import { CheckIcon } from "@/ui/Icon";
 import { cn } from "@/lib/cn";
 import { fmtTime, timeLimit } from "./scoring";
+import { CodeShape } from "./CodeShape";
 
 type Filter = 0 | 1 | 2 | 3;
 
@@ -33,22 +35,22 @@ export function BugHuntList() {
 
   return (
     <Page>
-      <div className="flex flex-wrap items-end justify-between gap-6">
+      <div className="grid items-end gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div>
-          <h1 className="text-[40px] font-semibold leading-none tracking-[-0.04em]">Bug Hunt</h1>
-          <p className="mt-4 max-w-[60ch] text-[15px] leading-relaxed text-muted">
-            Код, который «написал ИИ», с 1–3 спрятанными багами. Найди строки, назови тип бага и объясни его, затем
-            исправь код так, чтобы прошли тесты. Очки зависят от точности и времени.
+          <h1 className="font-display text-[clamp(40px,6.4vw,84px)] font-extrabold leading-none tracking-[-0.03em]">Bug Hunt</h1>
+          <p className="mt-6 max-w-[56ch] text-[17px] leading-relaxed text-muted">
+            Код от ИИ, в котором спрятаны один, два или три бага. Найди строки, назови тип бага, объясни причину и
+            исправь код, чтобы прошли тесты. Очки зависят от точности и времени.
           </p>
         </div>
-        <div className="flex gap-10">
-          <Stat label="рейтинг" value={String(rating)} sub={lastDelta !== undefined ? `${lastDelta >= 0 ? "+" : ""}${lastDelta}` : undefined} subTone={lastDelta !== undefined && lastDelta < 0 ? "err" : "ok"} />
-          <Stat label="решено" value={`${solved}/${bugHunts.length}`} />
+        <div className="flex gap-10 lg:pb-1.5">
+          <Stat label="Рейтинг" value={String(rating)} sub={lastDelta !== undefined ? `${lastDelta >= 0 ? "+" : ""}${lastDelta}` : undefined} subTone={lastDelta !== undefined && lastDelta < 0 ? "err" : "ok"} />
+          <Stat label={`Решено из ${bugHunts.length}`} value={String(solved)} />
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center gap-2">
-        <div className="flex rounded-md border border-line p-0.5" role="tablist" aria-label="Сложность">
+      <div className="mt-12 flex flex-wrap items-center gap-3">
+        <div className="flex rounded-[12px] bg-raised p-1" role="tablist" aria-label="Сложность">
           {([0, 1, 2, 3] as const).map((d) => (
             <button
               key={d}
@@ -56,20 +58,20 @@ export function BugHuntList() {
               aria-selected={diff === d}
               onClick={() => setDiff(d)}
               className={cn(
-                "relative rounded px-3 py-1 text-[12.5px] transition-colors duration-150",
-                diff === d ? "text-fg" : "text-subtle hover:text-muted",
+                "relative rounded-lg px-3.5 py-1.5 text-[14px] font-medium transition-colors duration-150",
+                diff === d ? "text-accent-fg" : "text-muted hover:text-fg",
               )}
             >
               {diff === d && (
-                <motion.span layoutId="bh-diff" className="absolute inset-0 rounded bg-hover" transition={{ duration: 0.15 }} />
+                <motion.span layoutId="bh-diff" className="absolute inset-0 rounded-lg bg-accent" transition={{ duration: 0.15 }} />
               )}
-              <span className="relative">{d === 0 ? "все" : DIFFICULTY_LABEL[d]}</span>
+              <span className="relative">{d === 0 ? "Все" : ["Лёгкие", "Средние", "Сложные"][d - 1]}</span>
             </button>
           ))}
         </div>
-        <label className="ml-2 flex cursor-pointer items-center gap-2 text-[12.5px] text-muted">
-          <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} className="accent-[#f7c948]" />
-          только новые
+        <label className="ml-2 flex cursor-pointer items-center gap-2 text-[14px] text-muted">
+          <input type="checkbox" checked={onlyNew} onChange={(e) => setOnlyNew(e.target.checked)} className="accent-[#ffd43b]" />
+          Только новые
         </label>
         <div className="flex-1" />
         <Button variant="primary" onClick={random}>
@@ -77,45 +79,57 @@ export function BugHuntList() {
         </Button>
       </div>
 
-      <ol className="mt-4 overflow-hidden rounded-xl border border-line">
+      <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((b) => {
           const r = results[b.id];
           return (
-            <li key={b.id} className="border-b border-line last:border-b-0">
-              <Link to={`/bughunt/${b.id}`} className="flex items-center gap-4 px-4 py-3.5 transition-colors duration-150 hover:bg-surface">
-                <StatusDot status={r?.solved ? "done" : r ? "tried" : "todo"} />
-                <div className="min-w-0 flex-1">
-                  <div className="truncate text-[14.5px] font-medium">{b.title}</div>
-                  <div className="mt-0.5 text-xs text-subtle">
-                    после модуля «{getModule(b.after)?.title ?? b.after}», цель {fmtTime(timeLimit(b))}
+            <li key={b.id}>
+              <Link
+                to={`/bughunt/${b.id}`}
+                className="group flex h-full flex-col overflow-hidden rounded-[18px] bg-surface ring-1 ring-line transition-[background-color,box-shadow,translate] duration-200 hover:-translate-y-1 hover:bg-raised hover:ring-line-strong"
+              >
+                <div className="relative h-[132px] overflow-hidden px-5 pt-5">
+                  <CodeShape code={b.code} className="transition-transform duration-300 ease-out group-hover:-translate-y-1.5" />
+                  <div className="absolute inset-x-0 bottom-0 h-12 bg-linear-to-t from-surface to-transparent transition-colors duration-200 group-hover:from-raised" />
+                  {r?.solved && (
+                    <span className="absolute right-4 top-4 grid size-8 place-items-center rounded-full bg-accent text-accent-fg" title="Решено">
+                      <CheckIcon size={17} />
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-1 flex-col px-5 pb-5 pt-3">
+                  <h2 className="text-[18px] font-semibold leading-snug tracking-[-0.02em]">{b.title}</h2>
+                  <p className="mt-1 text-[13.5px] text-subtle">После модуля «{getModule(b.after)?.title ?? b.after}»</p>
+                  <div className="mt-auto flex items-center gap-2.5 pt-4 text-[13.5px] text-muted">
+                    <Difficulty value={b.difficulty} max={3} />
+                    <span className="first-letter:uppercase">{DIFFICULTY_LABEL[b.difficulty]}</span>
+                    <span className="tnum ml-auto">
+                      {r ? `${r.best} из ${b.difficulty * 100} очков` : `${fmtTime(timeLimit(b))} на всё`}
+                    </span>
                   </div>
                 </div>
-                <span className="hidden w-20 items-center justify-end gap-2 text-xs text-subtle sm:flex">
-                  {DIFFICULTY_LABEL[b.difficulty]}
-                  <Difficulty value={b.difficulty} max={3} />
-                </span>
-                <span className="tnum w-16 text-right text-[13px] text-muted">{r ? `${r.best}/${b.difficulty * 100}` : "—"}</span>
               </Link>
             </li>
           );
         })}
-        {list.length === 0 && <li className="px-4 py-8 text-center text-[13px] text-subtle">Нет заданий под фильтр</li>}
       </ol>
-      <p className="mt-3 text-xs text-subtle">
-        Сейчас {bugHunts.length} заданий. До 100+ база дорастёт вместе с модулями курса.
-      </p>
+      {list.length === 0 && (
+        <p className="rounded-[18px] bg-surface px-5 py-12 text-center text-[15px] text-muted">
+          Под этот фильтр заданий нет. Выбери другую сложность или покажи все.
+        </p>
+      )}
     </Page>
   );
 }
 
 function Stat({ label, value, sub, subTone }: { label: string; value: string; sub?: string; subTone?: "ok" | "err" }) {
   return (
-    <div className="text-right">
-      <div className="tnum text-[28px] font-semibold leading-none tracking-[-0.03em] text-fg">
+    <div>
+      <div className="font-display tnum text-[36px] font-bold leading-none tracking-[-0.03em] text-fg">
         {value}
-        {sub && <span className={cn("ml-1.5 text-xs", subTone === "err" ? "text-err" : "text-ok")}>{sub}</span>}
+        {sub && <span className={cn("ml-2 font-sans text-[14px] tracking-normal", subTone === "err" ? "text-err" : "text-ok")}>{sub}</span>}
       </div>
-      <div className="mt-1 text-xs text-subtle">{label}</div>
+      <div className="mt-2 text-[14px] text-subtle">{label}</div>
     </div>
   );
 }

@@ -67,16 +67,15 @@ export function HeroBug() {
 
   return (
     <div className="relative">
-      <div className="overflow-hidden rounded-xl border border-line bg-surface shadow-[0_30px_80px_-40px_rgb(0_0_0/0.9)]">
-        <div className="flex h-10 items-center gap-3 border-b border-line px-4">
+      <div className="overflow-hidden rounded-[22px] bg-surface ring-1 ring-line">
+        <div className="flex h-12 items-center gap-3 border-b border-line px-5">
           <span className="font-mono text-[12px] text-muted">main.py</span>
-          <span className="hidden text-xs text-subtle sm:inline">написал Claude</span>
-          <span className="ml-auto truncate text-xs text-subtle">
+          <span className={cn("ml-auto truncate text-[13px]", found ? "text-accent" : "text-subtle")}>
             {found ? "баг найден" : "где причина?"}
           </span>
         </div>
 
-        <div className="py-3 font-mono text-[13px] leading-[1.75] [font-variant-ligatures:none]" role="list" aria-label="Код от ИИ">
+        <div className="py-3 font-mono text-[13px] leading-[2] sm:text-[15px] [font-variant-ligatures:none]" role="list" aria-label="Код от ИИ">
           {CODE.map((text, i) => {
             const n = i + 1;
             const isBug = found && n === BUG_LINE;
@@ -94,7 +93,7 @@ export function HeroBug() {
                 className={cn(
                   "relative flex w-full items-center pr-4 text-left transition-colors duration-150",
                   !empty && !found && "cursor-pointer hover:bg-white/[0.035]",
-                  isBug && "bg-accent/[0.11]",
+                  isBug && "bg-accent/[0.16]",
                   isMiss && "bg-err/[0.08]",
                 )}
               >
@@ -104,7 +103,7 @@ export function HeroBug() {
                     isBug ? "bg-accent" : isMiss ? "bg-err" : isCrash ? "bg-err/50" : "bg-transparent",
                   )}
                 />
-                <span className="tnum w-11 shrink-0 select-none pr-4 text-right text-[12px] text-[#4a4a4a]">{n}</span>
+                <span className="tnum w-11 shrink-0 select-none pr-4 text-right text-[12px] text-[#626262]">{n}</span>
                 <span className="whitespace-pre text-[#e4e4e4]">{highlight(text)}</span>
                 {isBug && (
                   <motion.span
@@ -123,7 +122,7 @@ export function HeroBug() {
           })}
         </div>
 
-        <div className="border-t border-line bg-base px-4 py-3 font-mono text-[12px] leading-[1.65]">
+        <div className="border-t border-line bg-base px-5 py-4 font-mono text-[12px] leading-[1.7] sm:text-[13px]">
           {TRACEBACK.map((t, i) => (
             <motion.div
               key={i}
@@ -138,11 +137,11 @@ export function HeroBug() {
         </div>
       </div>
 
-      <div className="mt-4 min-h-[4.5rem] text-[14px] leading-relaxed" aria-live="polite">
+      <div className="mt-4 min-h-[4.5rem] text-[15px] leading-relaxed" aria-live="polite">
         <AnimatePresence mode="wait">
           {!verdict && (
             <motion.p key="ask" exit={{ opacity: 0 }} className="text-muted">
-              Программа упала на строке 9, но там ошибка только всплыла. Кликни по строке, где её причина.
+              Кликни по любой строке. Ошибиться не страшно.
             </motion.p>
           )}
           {verdict && !verdict.ok && (
@@ -169,7 +168,7 @@ export function HeroBug() {
               поэтому её значение <code className="font-mono text-[13px]">None</code>. Исправление:{" "}
               <code className="font-mono text-[13px] text-accent">return price - discount(price)</code>.{" "}
               <Link to="/bughunt" className="text-muted underline decoration-accent/50 underline-offset-4 hover:text-accent">
-                Ещё {bugHunts.length} таких задач в Bug Hunt
+                Ещё {bugHunts.length} таких заданий в Bug Hunt
               </Link>
             </motion.div>
           )}

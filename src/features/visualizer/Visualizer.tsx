@@ -254,7 +254,7 @@ function TraceView({ code, result }: { code: string; result: TraceResult }) {
             value={i}
             onChange={(e) => setI(Number(e.target.value))}
             aria-label="Шаг"
-            className="mt-3 w-full accent-[#f7c948]"
+            className="mt-3 w-full accent-[#ffd43b]"
           />
           <div className={cn("mt-2 text-[13px]", step.event === "exception" ? "text-err" : "text-fg")}>{caption}</div>
           {result.limited && isLast && (

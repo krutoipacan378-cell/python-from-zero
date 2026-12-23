@@ -63,7 +63,7 @@ export function BugPicker({
           >
             <div className="mt-3 rounded-md border border-line bg-base p-3">
               <div className="mb-2 flex items-baseline gap-2">
-                <span className="font-mono text-2xs text-warn">строка {n.line}</span>
+                <span className="font-mono text-2xs text-accent">строка {n.line}</span>
                 <code className="min-w-0 truncate font-mono text-[12px] text-muted">{codeLines[n.line - 1]?.trim()}</code>
               </div>
               <div className="grid gap-2 sm:grid-cols-[minmax(0,240px)_1fr]">

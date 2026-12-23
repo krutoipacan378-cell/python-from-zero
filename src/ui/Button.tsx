@@ -16,18 +16,18 @@ export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children">
 }
 
 const base =
-  "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-md font-medium " +
-  "transition-[background-color,border-color,color,box-shadow] duration-150 ease-out " +
+  "relative inline-flex select-none items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium " +
+  "transition-[background-color,border-color,color,box-shadow,translate] duration-100 ease-out " +
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
   "disabled:pointer-events-none disabled:opacity-40";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-accent-fg font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_1px_2px_rgb(0_0_0/0.4)] " +
-    "hover:bg-accent-hover hover:shadow-[inset_0_1px_0_rgb(255_255_255/0.25),var(--glow-accent)] active:bg-accent-press",
+    "bg-accent text-accent-fg font-semibold shadow-[0_var(--key)_0_var(--color-accent-deep)] " +
+    "hover:bg-accent-hover active:translate-y-[var(--key)] active:shadow-none active:bg-accent-press",
   secondary:
-    "bg-raised text-fg border border-line-strong shadow-[inset_0_1px_0_rgb(255_255_255/0.04)] " +
-    "hover:bg-hover hover:border-[#3a3a3a] active:bg-[#202020]",
+    "bg-hover text-fg shadow-[0_var(--key)_0_#000] ring-1 ring-inset ring-line-strong " +
+    "hover:bg-[#2c2c2c] active:translate-y-[var(--key)] active:shadow-none",
   outline: "border border-line text-muted hover:text-fg hover:border-line-strong hover:bg-surface active:bg-raised",
   ghost: "text-muted hover:text-fg hover:bg-hover active:bg-raised",
   danger:
@@ -35,10 +35,10 @@ const variants: Record<Variant, string> = {
 };
 
 const sizes: Record<Size, string> = {
-  xs: "h-6 px-2 text-xs",
-  sm: "h-7 px-2.5 text-[13px]",
-  md: "h-8 px-3.5 text-[13px]",
-  lg: "h-10 px-4.5 text-[14px] rounded-lg",
+  xs: "[--key:1px] h-7 px-2.5 text-xs",
+  sm: "[--key:2px] h-8 px-3 text-[13px]",
+  md: "[--key:3px] h-10 px-4 text-[14px]",
+  lg: "[--key:4px] h-13 px-6 text-[16px] rounded-xl",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
@@ -50,8 +50,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <motion.button
       ref={ref}
       type="button"
-      whileTap={isDisabled ? undefined : { scale: 0.965 }}
-      transition={{ type: "spring", stiffness: 700, damping: 30 }}
       className={cn(base, variants[variant], sizes[size], className)}
       disabled={isDisabled}
       aria-busy={loading || undefined}
