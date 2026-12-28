@@ -1,0 +1,60 @@
+title: Аватарка с сюрпризом
+difficulty: 3
+after: 12-ai-review
+task: |
+  `save_avatar(folder, name, data)`: сохранить байты в папку `folder` под именем `name` и вернуть путь. Разрешены только `.png` и `.jpg` в любом регистре. Записать файл за пределами папки нельзя: `ValueError`.
+code: |
+  from pathlib import Path
+
+
+  def save_avatar(folder, name, data):
+      if not name.endswith((".png", ".jpg")):
+          raise ValueError("нужна картинка png или jpg")
+      path = Path(folder) / name
+      path.write_bytes(data)
+      return path
+bugs:
+  - lines: [5]
+    category: edge-case
+    also: [logic]
+    explanation: |
+      `photo.PNG` с телефона будет отклонён: сравнение учитывает регистр. Нужно `name.lower().endswith(...)`.
+  - lines: [7, 8]
+    category: path-traversal
+    explanation: |
+      Имя `../site/index.png` уводит запись в чужую папку, а имя с `/` в начале вообще забывает про `folder`. Нужно взять полный путь через `resolve()` и проверить `is_relative_to`.
+fixed: |
+  from pathlib import Path
+
+
+  def save_avatar(folder, name, data):
+      if not name.lower().endswith((".png", ".jpg")):
+          raise ValueError("нужна картинка png или jpg")
+      base = Path(folder).resolve()
+      path = (base / name).resolve()
+      if not path.is_relative_to(base):
+          raise ValueError("файл за пределами папки")
+      path.write_bytes(data)
+      return path
+tests:
+  - name: обычная картинка
+    code: |
+      import os
+      os.makedirs("ava", exist_ok=True)
+      save_avatar("ava", "a.png", b"1")
+      expect_eq(open("ava/a.png", "rb").read(), b"1", "содержимое")
+  - name: большие буквы
+    code: |
+      import os
+      os.makedirs("ava", exist_ok=True)
+      save_avatar("ava", "IMG.PNG", b"2")
+      assert os.path.exists("ava/IMG.PNG")
+  - name: побег из папки
+    code: |
+      import os
+      os.makedirs("ava", exist_ok=True)
+      try:
+          save_avatar("ava", "../evil.png", b"3")
+      except ValueError:
+          pass
+      assert not os.path.exists("evil.png"), "файл записан за пределами папки"

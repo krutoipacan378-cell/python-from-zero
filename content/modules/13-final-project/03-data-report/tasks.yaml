@@ -1,0 +1,275 @@
+title: "Проект: анализ данных"
+minutes: 150
+summary: "Грязный CSV превращается в честный отчёт: разбор строк, итоги, сверка, чужие баги."
+topics: [project, csv, json]
+
+tasks:
+  - id: report-clean-row
+    kind: code
+    title: "Этап 1: одна строка"
+    difficulty: 3
+    topics: [strings, exceptions]
+    prompt: |
+      Файл `clean.py`. Напиши `clean_row(row)`: на входе словарь со строками, на выходе новый словарь:
+      - `date`: строка `ГГГГ-ММ-ДД`, на входе бывает `2025-01-31` и `31.01.2025`;
+      - `client` без пробелов по краям;
+      - `product` без пробелов по краям, строчными;
+      - `total`: цена на количество в **копейках**, целое. Цена бывает с точкой и с запятой, не больше двух знаков после неё.
+
+      Пустой товар, цена не число или не больше нуля, количество не целое или меньше 1, несуществующая дата: `ValueError`.
+    starter: |
+      from datetime import datetime
+
+
+      def clean_row(row):
+          return {
+              "date": row["date"],
+              "client": row["client"],
+              "product": row["product"],
+              "total": int(float(row["price"]) * 100) * int(row["count"]),
+          }
+    solution: |
+      from datetime import datetime
+      from decimal import Decimal, InvalidOperation
+
+
+      def parse_date(text):
+          for pattern in ("%Y-%m-%d", "%d.%m.%Y"):
+              try:
+                  return datetime.strptime(text.strip(), pattern).strftime("%Y-%m-%d")
+              except ValueError:
+                  continue
+          raise ValueError(f"непонятная дата {text!r}")
+
+
+      def parse_price(text):
+          try:
+              price = Decimal(text.strip().replace(",", "."))
+          except InvalidOperation:
+              raise ValueError(f"непонятная цена {text!r}") from None
+          if not price.is_finite() or price <= 0:
+              raise ValueError(f"плохая цена {text!r}")
+          return int(price * 100)
+
+
+      def clean_row(row):
+          product = row["product"].strip().lower()
+          if not product:
+              raise ValueError("нет товара")
+          count = int(row["count"])
+          if count < 1:
+              raise ValueError(f"плохое количество {count}")
+          return {
+              "date": parse_date(row["date"]),
+              "client": row["client"].strip(),
+              "product": product,
+              "total": parse_price(row["price"]) * count,
+          }
+    hints:
+      - "datetime.strptime(текст, \"%d.%m.%Y\") сам отклоняет 31 февраля."
+      - "19.99 * 100 во float даёт 1998.99..., и int теряет копейку. Возьми Decimal из строки."
+      - "Заведи parse_date и parse_price: каждая бросает ValueError со своим текстом."
+    tests:
+      - name: обычные строки
+        code: |
+          r = clean_row({"date": "31.01.2025", "client": " Аня ", "product": " Кофе", "price": "120,50", "count": "2"})
+          expect_eq(r, {"date": "2025-01-31", "client": "Аня", "product": "кофе", "total": 24100}, "дата с точками, цена с запятой")
+          r = clean_row({"date": "2025-02-01", "client": "", "product": "чай", "price": "19.99", "count": "1"})
+          expect_eq(r["total"], 1999, "19.99 в копейках")
+      - name: мусор отклонён
+        code: |
+          good = {"date": "2025-01-31", "client": "А", "product": "чай", "price": "5", "count": "1"}
+          for key, value in (("date", "31.02.2025"), ("date", ""), ("product", "  "), ("price", "abc"), ("price", "-5"), ("price", "0"), ("count", "0"), ("count", "2.5"), ("count", "")):
+              try:
+                  clean_row({**good, key: value})
+              except ValueError:
+                  continue
+              assert False, f"{key} = {value!r} должно дать ValueError"
+      - name: исходная строка цела
+        hidden: true
+        code: |
+          row = {"date": "2025-01-31", "client": " А ", "product": "Чай", "price": "5", "count": "1"}
+          clean_row(row)
+          expect_eq(row["product"], "Чай", "исходный словарь")
+    wrong:
+      - |
+        from datetime import datetime
+
+
+        def clean_row(row):
+            text = row["date"]
+            fmt = "%d.%m.%Y" if "." in text else "%Y-%m-%d"
+            date = datetime.strptime(text, fmt).strftime("%Y-%m-%d")
+            product = row["product"].strip().lower()
+            price = float(row["price"].replace(",", "."))
+            count = int(row["count"])
+            if not product or price <= 0 or count < 1:
+                raise ValueError
+            return {"date": date, "client": row["client"].strip(), "product": product, "total": int(price * 100) * count}
+
+  - id: report-load
+    kind: code
+    title: "Этап 2: весь файл"
+    difficulty: 3
+    topics: [csv, files]
+    files:
+      clean.py: |
+        def clean_row(row):
+            if row["price"] == "abc" or not row["product"]:
+                raise ValueError("плохая строка")
+            return {"date": row["date"], "client": row["client"], "product": row["product"], "total": int(row["price"]) * 100}
+      orders.csv: |
+        date,client,product,price,count
+        2025-01-31,Аня,"чай, чёрный",50,1
+        2025-02-01,Борис,кофе,abc,1
+        2025-02-02,Вера,,10,1
+        2025-02-03,Гена,сыр,300,1
+    prompt: |
+      Файл `load.py`. Напиши `load(path)`: прочитать CSV через `csv.DictReader` и вернуть пару: список чистых записей и список пропущенных вида `"строка 3: плохая строка"`. Номер это номер строки **в файле**, где заголовок имеет номер 1.
+
+      `clean_row` из первого этапа лежит рядом в файле `clean.py` (здесь его короткая подделка). Пустой файл даёт два пустых списка.
+    starter: |
+      import csv
+
+      from clean import clean_row
+
+
+      def load(path):
+          good, bad = [], []
+          return good, bad
+    solution: |
+      import csv
+
+      from clean import clean_row
+
+
+      def load(path):
+          good, bad = [], []
+          with open(path, encoding="utf-8-sig", newline="") as f:
+              for number, row in enumerate(csv.DictReader(f), 2):
+                  try:
+                      good.append(clean_row(row))
+                  except ValueError as e:
+                      bad.append(f"строка {number}: {e}")
+          return good, bad
+    hints:
+      - "with open(path, encoding=\"utf-8\", newline=\"\") as f: и csv.DictReader(f)."
+      - "Первая строка с данными это вторая строка файла: enumerate(..., 2)."
+      - "except ValueError as e: bad.append(f\"строка {number}: {e}\")"
+    tests:
+      - name: хорошие и плохие
+        code: |
+          good, bad = load("orders.csv")
+          expect_eq([r["product"] for r in good], ["чай, чёрный", "сыр"], "товары")
+          expect_eq(bad, ["строка 3: плохая строка", "строка 4: плохая строка"], "пропущенные")
+      - name: пустые файлы
+        code: |
+          for text in ("", "date,client,product,price,count\n"):
+              with open("empty.csv", "w", encoding="utf-8") as f:
+                  f.write(text)
+              expect_eq(load("empty.csv"), ([], []), f"файл {text!r}")
+    wrong:
+      - |
+        from clean import clean_row
+
+
+        def load(path):
+            good, bad = [], []
+            with open(path, encoding="utf-8") as f:
+                head = f.readline().strip().split(",")
+                for number, line in enumerate(f, 2):
+                    try:
+                        good.append(clean_row(dict(zip(head, line.strip().split(",")))))
+                    except ValueError as e:
+                        bad.append(f"строка {number}: {e}")
+            return good, bad
+
+  - id: report-analyze
+    kind: code
+    title: "Этап 3: итоги"
+    difficulty: 3
+    topics: [dicts, sorting]
+    prompt: |
+      Файл `analyze.py`. Напиши `analyze(records)` для чистых записей. Верни словарь:
+      - `orders`: сколько записей;
+      - `revenue`: сумма всех `total`;
+      - `best`: пара `(товар, сумма)` с самой большой выручкой, при равенстве первый по алфавиту; нет записей: `None`;
+      - `months`: словарь «`ГГГГ-ММ`: сумма», месяцы по порядку.
+    starter: |
+      def analyze(records):
+          pass
+    solution: |
+      def analyze(records):
+          products, months = {}, {}
+          for record in records:
+              product, month, total = record["product"], record["date"][:7], record["total"]
+              products[product] = products.get(product, 0) + total
+              months[month] = months.get(month, 0) + total
+          best = min(products.items(), key=lambda pair: (-pair[1], pair[0])) if products else None
+          return {
+              "orders": len(records),
+              "revenue": sum(record["total"] for record in records),
+              "best": best,
+              "months": dict(sorted(months.items())),
+          }
+    hints:
+      - "Месяц это первые 7 символов даты: record[\"date\"][:7]."
+      - "Два словаря-счётчика: по товарам и по месяцам."
+      - "min по ключу (-сумма, название) решает вопрос с равенством."
+    tests:
+      - name: итоги
+        code: |
+          rows = [("2025-02-01", "чай", 100), ("2025-01-05", "кофе", 300), ("2025-02-09", "чай", 200), ("2025-01-31", "сыр", 50)]
+          data = [{"date": d, "client": "", "product": p, "total": t} for d, p, t in rows]
+          r = analyze(data)
+          expect_eq((r["orders"], r["revenue"], r["best"]), (4, 650, ("кофе", 300)), "заказы, выручка, лучший")
+          expect_eq(list(r["months"].items()), [("2025-01", 350), ("2025-02", 300)], "месяцы по порядку")
+          expect_eq(sum(r["months"].values()), r["revenue"], "сверка: сумма по месяцам")
+      - name: нет записей
+        code: |
+          expect_eq(analyze([]), {"orders": 0, "revenue": 0, "best": None, "months": {}}, "пустой список")
+
+  - id: report-bugs
+    kind: findbug
+    title: "Этап 4: рост за месяц"
+    difficulty: 4
+    topics: [review, edge-cases]
+    prompt: |
+      ИИ дописал функцию `growth(months)`: словарь «месяц: на сколько процентов выросла выручка по сравнению с предыдущим». Для первого месяца записи нет. Если в прошлом месяце был 0, значение `None`. Месяцы могут прийти **не по порядку**. Отметь **две** строки с багами.
+    code: |
+      def growth(months):
+          names = list(months)
+          result = {}
+          for i in range(1, len(names)):
+              before, now = months[names[i - 1]], months[names[i]]
+              if not now:
+                  result[names[i]] = None
+                  continue
+              result[names[i]] = round((now - before) / before * 100)
+          return result
+    bugLines: [2, 6]
+    alsoOk: [9]
+    explanation: |
+      Строка 2 надеется, что словарь уже отсортирован, а задание говорит обратное: нужно `sorted(months)`. Строка 6 проверяет не то число: делим на `before`, значит ноль опасен в нём. А падение выручки до нуля это честные -100%.
+    solution: |
+      def growth(months):
+          names = sorted(months)
+          result = {}
+          for i in range(1, len(names)):
+              before, now = months[names[i - 1]], months[names[i]]
+              if not before:
+                  result[names[i]] = None
+                  continue
+              result[names[i]] = round((now - before) / before * 100)
+          return result
+    hints:
+      - "На какое число делим?"
+      - "В каком порядке идут ключи словаря?"
+      - "sorted(months) и if not before."
+    tests:
+      - name: порядок месяцев
+        code: |
+          expect_eq(growth({"2025-02": 150, "2025-01": 100}), {"2025-02": 50}, "месяцы не по порядку")
+      - name: нули
+        code: |
+          expect_eq(growth({"2025-01": 0, "2025-02": 10, "2025-03": 0}), {"2025-02": None, "2025-03": -100}, "нулевые месяцы")

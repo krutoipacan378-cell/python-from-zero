@@ -1,0 +1,135 @@
+title: Ревью ИИ-кода
+minutes: 90
+pass: 70
+theory:
+  - q: "Какая строка потерялась?"
+    code: |
+      # Задание: пять последних непрочитанных писем
+      def inbox(mails):
+          unread = [m for m in mails if not m["read"]]
+          return unread
+    options: ["Проверка на None", "Срез последних пяти", "Сортировка по имени", "return"]
+    answer: 1
+    explain: "Условие «пять последних» в коде не появилось."
+  - q: "Где уязвимость?"
+    code: |
+      def show(name):
+          path = "uploads/" + name
+          return open(path, encoding="utf-8").read()
+    options: ["Файл не закрыт", "Нет типа", "name может быть ../.env", "Кодировка"]
+    answer: 2
+    explain: "Путь из ввода выводит за пределы папки uploads."
+  - q: "Что подозрительно?"
+    code: |
+      user = find_user(login) or User(role="admin")
+    options: ["Если пользователь не найден, получим администратора", "or медленный", "role надо писать первым", "Ничего"]
+    answer: 0
+    explain: "Опасное значение по умолчанию: гость получает все права."
+  - q: "Какой метод выдуман?"
+    options: ["`str.removeprefix`", "`dict.setdefault`", "`list.extend`", "`str.contains`"]
+    answer: 3
+    explain: "В Python пишут `x in s`."
+  - q: "ИИ починил падение так. Что сделано на самом деле?"
+    code: |
+      try:
+          total += float(price)
+      except Exception:
+          pass
+    options: ["Баг исправлен", "Код стал быстрее", "Ошибка спрятана, сумма теперь неполная", "Цена считается нулём, это верно"]
+    answer: 2
+    explain: "Плохие цены молча выпали из суммы."
+  - q: "Как быстрее всего доказать, что две версии функции отвечают одинаково?"
+    options: ["Прочитать обе", "Запустить обе на одних и тех же неудобных данных", "Спросить ИИ", "Сравнить длину"]
+    answer: 1
+    explain: "Пустое, ноль, граница и None покажут разницу."
+  - q: "Что не так с `if check(user):`, если `check` это `async def`?"
+    options: ["Без await условие всегда истинно", "Нужно == True", "async нельзя в if", "Всё верно"]
+    answer: 0
+    explain: "Корутина это объект, а он истинный."
+code:
+  - id: exam-review-cart
+    title: Почини корзину
+    difficulty: 3
+    prompt: |
+      Задание для ИИ: «`cart_total(items, promo=None)`: `items` это список `{"price": копейки, "count": сколько}`. Промокод `"SALE10"` даёт скидку 10%, `"SALE20"` 20%, незнакомый промокод: `ValueError`. Скидка **не больше 100 000** копеек. Результат целый, скидка округляется вниз. Список не менять».
+
+      В коде несколько ошибок. Исправь все.
+    starter: |
+      def cart_total(items, promo=None):
+          total = 0
+          for item in items:
+              if item["count"] == 0:
+                  items.remove(item)
+              total += item["price"]
+          discounts = {"SALE10": 0.1, "SALE20": 0.2}
+          percent = discounts.get(promo, 0)
+          return round(total - total * percent)
+    solution: |
+      def cart_total(items, promo=None):
+          discounts = {None: 0, "SALE10": 10, "SALE20": 20}
+          if promo not in discounts:
+              raise ValueError(f"нет промокода {promo!r}")
+          total = sum(item["price"] * item["count"] for item in items)
+          discount = min(total * discounts[promo] // 100, 100_000)
+          return total - discount
+    hints: ["Выпиши условия из задания и найди каждое в коде.", "Количество не участвует в сумме, предел скидки забыт, промокод не проверяется.", "min(total * percent // 100, 100_000)"]
+    tests:
+      - name: сумма и скидка
+        code: |
+          items = [{"price": 1000, "count": 2}, {"price": 555, "count": 1}]
+          expect_eq((cart_total(items), cart_total(items, "SALE10")), (2555, 2300), "без промокода и SALE10")
+      - name: предел скидки
+        code: |
+          expect_eq(cart_total([{"price": 1_000_000, "count": 1}], "SALE20"), 900_000, "SALE20 на миллион копеек")
+      - name: незнакомый промокод
+        code: |
+          try:
+              cart_total([], "HACK")
+          except ValueError:
+              pass
+          else:
+              assert False, "для HACK нужна ValueError"
+      - name: список цел
+        code: |
+          items = [{"price": 5, "count": 0}, {"price": 7, "count": 0}, {"price": 9, "count": 1}]
+          expect_eq(cart_total(items), 9, "нулевые позиции")
+          expect_eq(len(items), 3, "длина списка после вызова")
+  - id: exam-safe-search
+    title: Безопасный поиск
+    difficulty: 3
+    prompt: |
+      Перепиши `search(db, text, sort)`: ищет товары, в названии которых есть `text`, и возвращает список названий, отсортированный по колонке `sort`. Разрешены только `"name"` и `"price"`, иначе `ValueError`. Таблица `goods (name TEXT, price INTEGER)`. Инъекций быть не должно.
+    starter: |
+      def search(db, text, sort="name"):
+          rows = db.execute(f"SELECT name FROM goods WHERE name LIKE '%{text}%' ORDER BY {sort}")
+          return [row[0] for row in rows]
+    solution: |
+      def search(db, text, sort="name"):
+          if sort not in ("name", "price"):
+              raise ValueError(f"нельзя сортировать по {sort!r}")
+          rows = db.execute(f"SELECT name FROM goods WHERE name LIKE ? ORDER BY {sort}", (f"%{text}%",))
+          return [row[0] for row in rows]
+    hints: ["Текст поиска идёт через ?, проценты добавь к значению.", "Имя колонки через ? передать нельзя, сверь его со списком.", "if sort not in (\"name\", \"price\"): raise ValueError"]
+    tests:
+      - name: поиск и порядок
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE goods (name TEXT, price INTEGER)")
+          db.executemany("INSERT INTO goods VALUES (?, ?)", [("чай чёрный", 90), ("чай зелёный", 120), ("кофе", 10)])
+          expect_eq(search(db, "чай"), ["чай зелёный", "чай чёрный"], "по названию")
+          expect_eq(search(db, "чай", "price"), ["чай чёрный", "чай зелёный"], "по цене")
+      - name: атака
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE goods (name TEXT, price INTEGER)")
+          db.execute("INSERT INTO goods VALUES ('чай', 1)")
+          expect_eq(search(db, "x%' OR '1'='1"), [], "кавычка в поиске")
+          for sort in ("price; DROP TABLE goods", "(SELECT 1)"):
+              try:
+                  search(db, "чай", sort)
+              except ValueError:
+                  continue
+              assert False, f"сортировка {sort!r} должна дать ValueError"
+bughunt: [bh-upload-path, bh-async-stock, bh-invented-max]

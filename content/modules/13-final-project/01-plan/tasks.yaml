@@ -1,0 +1,107 @@
+title: План и первая версия
+minutes: 60
+summary: "Как выбрать проект, разбить на куски, отделить логику от мира и понять, что готово."
+topics: [project, planning]
+
+tasks:
+  - id: pull-the-core-out
+    kind: code
+    title: Вытащи ядро
+    difficulty: 2
+    topics: [project, functions]
+    prompt: |
+      Игра «угадай число» написана одним куском, и проверить её нельзя. Напиши ядро: `answer(secret, text)` возвращает строку
+      - `"больше"`, если загаданное больше названного;
+      - `"меньше"`, если меньше;
+      - `"угадал"`;
+      - `"нужно число"`, если текст не целое число.
+
+      Никаких `print` и `input` внутри. Пробелы по краям не мешают.
+    starter: |
+      def play(secret):
+          while True:
+              guess = int(input("Число: "))
+              if guess < secret:
+                  print("больше")
+              elif guess > secret:
+                  print("меньше")
+              else:
+                  print("угадал")
+                  break
+    solution: |
+      def answer(secret, text):
+          try:
+              guess = int(text)
+          except ValueError:
+              return "нужно число"
+          if guess < secret:
+              return "больше"
+          if guess > secret:
+              return "меньше"
+          return "угадал"
+
+
+      def play(secret):
+          while True:
+              result = answer(secret, input("Число: "))
+              print(result)
+              if result == "угадал":
+                  break
+    hints:
+      - "Замени print на return, а input на параметр."
+      - "int(\" 5 \") сам убирает пробелы, а на тексте бросает ValueError."
+      - "Проверку числа сделай первой, потом три сравнения."
+    tests:
+      - name: подсказки
+        code: |
+          expect_eq([answer(50, t) for t in ("20", "80", " 50 ")], ["больше", "меньше", "угадал"], "answer(50, ...)")
+      - name: мусор
+        code: |
+          expect_eq([answer(5, t) for t in ("", "пять", "5.5")], ["нужно число"] * 3, "не число")
+      - name: ничего не печатает
+        hidden: true
+        code: |
+          answer(5, "5")
+          expect_eq(printed(), "", "вывод на экран")
+
+  - id: order-of-work
+    kind: code
+    title: Что делать первым
+    difficulty: 3
+    topics: [project, dicts]
+    prompt: |
+      У кусков проекта есть зависимости: печать нельзя сделать раньше, чем хранение. Напиши `next_steps(tasks, done)`. `tasks` это словарь «кусок: список того, что должно быть готово до него», `done` множество готовых. Верни отсортированный список кусков, за которые можно взяться **сейчас**: сами ещё не готовы, а всё нужное для них готово.
+    starter: |
+      def next_steps(tasks, done):
+          pass
+    solution: |
+      def next_steps(tasks, done):
+          return sorted(name for name, needs in tasks.items() if name not in done and all(need in done for need in needs))
+    hints:
+      - "Два условия: не готов сам, готово всё из списка."
+      - "all(need in done for need in needs) для пустого списка вернёт True, это как раз то, что нужно."
+      - "sorted(...) вокруг генератора с if."
+    tests:
+      - name: начало
+        code: |
+          plan = {"база": [], "команды": ["база"], "вывод": ["база"], "напоминания": ["команды", "вывод"]}
+          expect_eq(next_steps(plan, set()), ["база"], "ничего не готово")
+          expect_eq(next_steps(plan, {"база"}), ["вывод", "команды"], "готова база")
+          expect_eq(next_steps(plan, {"база", "команды"}), ["вывод"], "готовы база и команды")
+      - name: всё готово
+        code: |
+          expect_eq(next_steps({"a": []}, {"a"}), [], "делать нечего")
+
+quiz:
+  - q: "Что входит в первую версию?"
+    options: ["Самое красивое", "Самое короткое, что работает от начала до конца", "Всё из списка идей", "Только база данных"]
+    answer: 1
+    explain: "Работающую программу можно улучшать, полуготовую нельзя даже показать."
+  - q: "Почему ядро не должно вызывать print и input?"
+    options: ["Они медленные", "Это запрещено PEP 8", "Иначе его не проверить тестом и не подключить к другой оболочке", "print портит данные"]
+    answer: 2
+    explain: "Функция, которая принимает и возвращает данные, работает и в терминале, и в боте."
+  - q: "Какой пункт проверки забывают чаще всего?"
+    options: ["Первый запуск на чистой папке", "Название проекта", "Цвет текста", "Число строк"]
+    answer: 0
+    explain: "У автора база уже создана, а у остальных программа падает сразу."

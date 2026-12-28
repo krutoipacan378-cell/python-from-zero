@@ -1,0 +1,313 @@
+title: Тихие поломки
+minutes: 200
+summary: "Проглоченные ошибки, ложное «готово», опасные значения по умолчанию, finally с return, потерянные ошибки в async."
+topics: [review, exceptions]
+
+tasks:
+  - id: bug-false-success
+    kind: findbug
+    inline: true
+    title: Оплата прошла
+    difficulty: 3
+    topics: [review, exceptions]
+    prompt: |
+      Задание: «`pay(charge, amount, tries)`: вызвать `charge(amount)`, при `ConnectionError` повторить, всего не больше `tries` раз. Вернуть `True`, если деньги списаны, `False`, если не вышло».
+
+      Сервер лежал час, а магазин отдал весь товар. Найди строку, которая врёт.
+    code: |
+      def pay(charge, amount, tries=3):
+          for attempt in range(tries):
+              try:
+                  charge(amount)
+                  break
+              except ConnectionError:
+                  continue
+          return True
+    bugLines: [8]
+    alsoOk: [5]
+    explanation: |
+      После цикла функция возвращает `True` в любом случае: и когда вышла через `break`, и когда кончились попытки. Успех возвращают там, где он случился, сразу после `charge`, а после цикла честное `False`.
+    solution: |
+      def pay(charge, amount, tries=3):
+          for attempt in range(tries):
+              try:
+                  charge(amount)
+              except ConnectionError:
+                  continue
+              return True
+          return False
+    hints:
+      - "Какими двумя дорогами можно попасть на последнюю строку?"
+      - "Что вернётся, если charge всегда падает?"
+      - "return True сразу после успешного charge, return False в конце."
+    tests:
+      - name: сервер лежит
+        code: |
+          def down(amount):
+              raise ConnectionError
+          expect_eq(pay(down, 100), False, "сервер недоступен")
+      - name: со второй попытки
+        code: |
+          calls = []
+          def shaky(amount):
+              calls.append(amount)
+              if len(calls) < 2:
+                  raise ConnectionError
+          expect_eq((pay(shaky, 100), calls), (True, [100, 100]), "успех со второй попытки")
+
+  - id: open-the-except
+    kind: code
+    title: Выпусти ошибку наружу
+    difficulty: 3
+    topics: [exceptions]
+    prompt: |
+      Claude написал импорт контактов, который «никогда не падает». Перепиши `load_contacts(lines)`:
+      - строка вида `имя;телефон`, пробелы по краям убираются, пустые строки пропускаются молча;
+      - плохая строка (нет `;`, лишняя `;`, пустое имя или телефон) не останавливает импорт;
+      - вернуть пару: словарь контактов и список номеров плохих строк, счёт с **1** по исходному списку.
+
+      Блок `except Exception` не используй: опечатка в самом коде должна быть видна.
+    starter: |
+      def load_contacts(lines):
+          contacts = {}
+          try:
+              for line in lines:
+                  name, phone = line.split(";")
+                  contacts[name] = phone
+          except Exception:
+              pass
+          return contacts, []
+    solution: |
+      def load_contacts(lines):
+          contacts, bad = {}, []
+          for number, line in enumerate(lines, 1):
+              if not line.strip():
+                  continue
+              parts = [part.strip() for part in line.split(";")]
+              if len(parts) != 2 or not all(parts):
+                  bad.append(number)
+                  continue
+              name, phone = parts
+              contacts[name] = phone
+          return contacts, bad
+    hints:
+      - "enumerate(lines, 1) даёт номер строки."
+      - "Проверку можно сделать через if: частей ровно две и обе непустые."
+      - "len(parts) != 2 or not all(parts)"
+    tests:
+      - name: плохая строка в середине
+        code: |
+          expect_eq(load_contacts(["Аня;1", "мусор", "Борис;2"]), ({"Аня": "1", "Борис": "2"}, [2]), "плохая вторая строка")
+      - name: пробелы и пустые строки
+        code: |
+          expect_eq(load_contacts([" Аня ; 1 ", "", "  ", ";5", "Вера;", "а;б;в"]), ({"Аня": "1"}, [4, 5, 6]), "разный мусор")
+      - name: чужие ошибки видны
+        hidden: true
+        code: |
+          try:
+              load_contacts([None])
+          except (AttributeError, TypeError):
+              pass
+          else:
+              assert False, "None вместо строки это ошибка в программе, она не должна пропасть"
+    wrong:
+      - |
+        def load_contacts(lines):
+            contacts, bad = {}, []
+            for number, line in enumerate(lines, 1):
+                try:
+                    name, phone = line.split(";")
+                    contacts[name.strip()] = phone.strip()
+                except Exception:
+                    bad.append(number)
+            return contacts, bad
+
+  - id: bug-symptom-fix
+    kind: findbug
+    title: Лекарство от симптома
+    difficulty: 3
+    topics: [review, exceptions]
+    prompt: |
+      Была жалоба: «`average` падает с `TypeError`, когда в списке есть строка `"7"`». ИИ «починил». Теперь не падает, но среднее для `[5, "7"]` равно 5, а должно быть 6. Текст, который не число, нужно пропускать. Найди строку, из-за которой хорошие данные выброшены вместе с плохими.
+    code: |
+      def average(values):
+          good = []
+          for value in values:
+              try:
+                  good.append(0 + value)
+              except TypeError:
+                  continue
+          return sum(good) / len(good) if good else None
+    bugLines: [5]
+    alsoOk: [6]
+    explanation: |
+      Вместо причины (числа приходят строками) спрятали следствие (`TypeError`). `0 + "7"` падает, и семёрка пропадает. Нужно превращать: `float(value)`, а ловить `ValueError` для настоящего мусора.
+    solution: |
+      def average(values):
+          good = []
+          for value in values:
+              try:
+                  good.append(float(value))
+              except ValueError:
+                  continue
+          return sum(good) / len(good) if good else None
+    hints:
+      - "Почему вообще случался TypeError?"
+      - "Строку \"7\" можно превратить в число."
+      - "float(value) и except ValueError"
+    tests:
+      - name: число строкой
+        code: |
+          expect_eq(average([5, "7"]), 6, "[5, '7']")
+      - name: мусор
+        code: |
+          expect_eq(average([1, "abc", 3]), 2, "текст пропущен")
+          expect_eq(average(["abc"]), None, "ничего хорошего")
+
+  - id: predict-finally
+    kind: predict
+    title: Кто победит
+    difficulty: 3
+    topics: [exceptions]
+    code: |
+      def read(path):
+          try:
+              print("открываю", path)
+              if path == "bad":
+                  raise ValueError("битый файл")
+              return "данные"
+          except ValueError:
+              return "ошибка"
+          finally:
+              print("закрыл")
+
+      print(read("good"))
+      print(read("bad"))
+    output: |
+      открываю good
+      закрыл
+      данные
+      открываю bad
+      закрыл
+      ошибка
+    explanation: |
+      `finally` работает всегда, даже после `return`, но **до** того, как значение вернётся наружу. Пока в самом `finally` нет `return`, ответ не портится.
+
+  - id: honest-sender
+    kind: code
+    title: Честный отчёт
+    difficulty: 3
+    topics: [async, exceptions]
+    prompt: |
+      Напиши корутину `send_all(send, users)`: все письма уходят одновременно через `send(user)`. Верни словарь `{"sent": [...], "failed": {имя: "текст ошибки"}}`, порядок как в `users`. `send` может бросить любую ошибку (`Exception`) или вернуть `False`, тогда текст ошибки `"отказ"`.
+    starter: |
+      import asyncio
+
+
+      async def send_all(send, users):
+          await asyncio.gather(*(send(u) for u in users), return_exceptions=True)
+          return {"sent": list(users), "failed": {}}
+    solution: |
+      import asyncio
+
+
+      async def send_all(send, users):
+          results = await asyncio.gather(*(send(u) for u in users), return_exceptions=True)
+          sent, failed = [], {}
+          for user, result in zip(users, results):
+              if isinstance(result, Exception):
+                  failed[user] = str(result)
+              elif result is False:
+                  failed[user] = "отказ"
+              else:
+                  sent.append(user)
+          return {"sent": sent, "failed": failed}
+    hints:
+      - "Результат gather нужно сохранить и разобрать."
+      - "zip(users, results) соединит имя с результатом."
+      - "Три случая: ошибка, False, всё остальное."
+    tests:
+      - name: разные исходы
+        code: |
+          import asyncio
+          async def send(user):
+              await asyncio.sleep(0.1)
+              if user == "b":
+                  raise ConnectionError("нет сети")
+              return user != "c"
+          expect_eq(asyncio.run(send_all(send, ["a", "b", "c", "d"])), {"sent": ["a", "d"], "failed": {"b": "нет сети", "c": "отказ"}}, "send_all")
+      - name: send ничего не возвращает
+        hidden: true
+        code: |
+          import asyncio
+          async def send(user):
+              return None
+          expect_eq(asyncio.run(send_all(send, ["a"])), {"sent": ["a"], "failed": {}}, "None это не отказ")
+    wrong:
+      - |
+        import asyncio
+
+
+        async def send_all(send, users):
+            results = await asyncio.gather(*(send(u) for u in users), return_exceptions=True)
+            return {"sent": [u for u, r in zip(users, results) if r is True], "failed": {u: str(r) for u, r in zip(users, results) if r is not True}}
+
+  - id: bug-default-hides
+    kind: findbug
+    title: Безобидный ноль
+    difficulty: 2
+    topics: [review, dicts]
+    prompt: |
+      В настройках написали `"tax_rte"` с опечаткой, и полгода магазин не брал налог. Функция должна падать с `KeyError`, если ставки в настройках нет. Найди строку, которая это скрыла.
+    code: |
+      def total_with_tax(price, config):
+          rate = config.get("tax_rate", 0)
+          extra = config.get("delivery", 0)
+          return round(price * (1 + rate) + extra, 2)
+    bugLines: [2]
+    explanation: |
+      Доставка по умолчанию 0 это разумно, её может не быть. А ставка налога обязана быть в настройках, поэтому `config["tax_rate"]`: пусть опечатка обнаружится в первую секунду.
+    solution: |
+      def total_with_tax(price, config):
+          rate = config["tax_rate"]
+          extra = config.get("delivery", 0)
+          return round(price * (1 + rate) + extra, 2)
+    hints:
+      - "Какое из двух значений обязано быть в настройках?"
+      - "get с запасным значением прячет опечатку в ключе."
+      - "config[\"tax_rate\"]"
+    tests:
+      - name: обычный расчёт
+        code: |
+          expect_eq(total_with_tax(100, {"tax_rate": 0.2}), 120, "с налогом")
+          expect_eq(total_with_tax(100, {"tax_rate": 0.2, "delivery": 50}), 170, "с доставкой")
+      - name: опечатка в настройках
+        code: |
+          try:
+              total_with_tax(100, {"tax_rte": 0.2})
+          except KeyError:
+              pass
+          else:
+              assert False, "без tax_rate нужна KeyError"
+
+quiz:
+  - q: "Почему `except Exception: pass` хуже падения?"
+    options: ["Он медленнее", "Ошибка есть, но о ней никто не узнает", "Он запрещён", "Он печатает лишнее"]
+    answer: 1
+    explain: "Программа продолжит работать с неполными данными."
+  - q: "ИИ исправил ошибку, добавив try/except вокруг строки. Что спросить?"
+    options: ["Можно ли короче?", "Почему не finally?", "Какая у ошибки причина и где она исправлена?", "Есть ли типы?"]
+    answer: 2
+    explain: "Часто исчезает сообщение, а не баг."
+  - q: "Для чего уместно значение по умолчанию?"
+    options: ["Число строк на странице", "Права пользователя", "Ставка налога", "Ключ доступа"]
+    answer: 0
+    explain: "Ошибка в размере страницы безобидна, остальное должно падать."
+  - q: "Как быстро проверить, что код замечает сбой сети?"
+    options: ["Выключить интернет", "Поверить комментарию", "Ждать сбоя", "Подставить функцию, которая всегда бросает ошибку"]
+    answer: 3
+    explain: "Подделка устраивает любую беду по заказу."
+  - q: "Что делает `return` внутри finally?"
+    options: ["Ничего", "Отменяет ошибку и прежний ответ", "Возвращает ошибку", "Запрещён"]
+    answer: 1
+    explain: "Поэтому в finally только убирают за собой."

@@ -1,0 +1,132 @@
+Упавшая программа это хорошо: она сама показала строку. Плохо, когда программа сломана и **молчит**. Отчёт приходит, письма «отправлены», а внутри пусто. ИИ очень любит такой код, потому что он никогда не падает на глазах у заказчика.
+
+## Проглоченная ошибка
+
+```python run
+def load_prices(text):
+    prices = {}
+    try:
+        for line in text.splitlines():
+            name, price = line.split(";")
+            prices[name] = float(price)
+    except Exception:
+        pass
+    return prices
+
+print(load_prices("чай;50\nкофе;120,5\nсыр;300"))
+```
+
+Запятая вместо точки в одной строке, и пропали две позиции: сама строка и всё, что ниже. Никакого сообщения. Спроси у каждого `except`:
+
+1. **Что именно** он ловит? `Exception` ловит и опечатки в твоём коде.
+2. **Что** он делает? `pass` это уничтожение улик.
+3. **Сколько** кода внутри `try`? Чем больше, тем больше пропадёт за раз.
+
+Нормальная версия ловит одно, рядом с местом поломки, и рассказывает:
+
+```python run
+def load_prices(text):
+    prices, bad = {}, []
+    for number, line in enumerate(text.splitlines(), 1):
+        try:
+            name, price = line.split(";")
+            prices[name] = float(price)
+        except ValueError:
+            bad.append(f"строка {number}: {line!r}")
+    return prices, bad
+
+prices, bad = load_prices("чай;50\nкофе;120,5\nсыр;300")
+print(prices)
+print("пропущено:", bad)
+```
+
+Пропускать строку или остановить всё, решает задание. Но промолчать нельзя в обоих случаях.
+
+## Ложный успех
+
+Код отвечает «готово», не проверив результат:
+
+```python run
+def save_all(items, save):
+    for item in items:
+        try:
+            save(item)
+        except OSError as e:
+            print("лог:", e)
+    return "всё сохранено"
+
+def broken_save(item):
+    raise OSError("диск полон")
+
+print(save_all(["a", "b"], broken_save))
+```
+
+В логе две ошибки, а пользователю сказали «всё сохранено». Ищи функции, где `return True` или бодрая фраза стоит после цикла без единой проверки.
+
+<AiBug task="bug-false-success" />
+
+## Подозрительное значение по умолчанию
+
+```python
+rate = config.get("tax_rate", 0)         # опечатка в файле, и налога нет
+user = get_user(id) or User("admin")     # не нашли, значит администратор?!
+timeout = int(os.environ.get("TIMEOUT", "0"))
+```
+
+Запасное значение удобно, пока оно безобидно. Для налога, прав доступа и ключей лучше упасть: `config["tax_rate"]` с `KeyError` честнее, чем ноль.
+
+## finally, который всё съел
+
+```python run
+def risky():
+    try:
+        return int("abc")
+    finally:
+        return "готово"
+
+print(risky())
+```
+
+`return` внутри `finally` отменяет ошибку, и она исчезает бесследно. В `finally` только закрывают и убирают, ничего не возвращают.
+
+## Тишина в async
+
+Задачу запустили и забыли:
+
+```python run
+import asyncio
+
+async def send(n):
+    await asyncio.sleep(0.01)
+    if n == 2:
+        raise ConnectionError("письмо 2 не ушло")
+    return n
+
+async def main():
+    results = await asyncio.gather(*(send(n) for n in (1, 2, 3)), return_exceptions=True)
+    print("отправлено:", len(results))
+    failed = [r for r in results if isinstance(r, Exception)]
+    print("на самом деле не ушло:", len(failed))
+
+asyncio.run(main())
+```
+
+`return_exceptions=True` складывает ошибки в список к ответам. Если их не разобрать, `len(results)` соврёт. Второй случай: `asyncio.create_task(...)` без `await`. Ошибка внутри такой задачи дойдёт до тебя в лучшем случае строчкой в конце программы, а сама задача может не успеть закончиться.
+
+## Как поймать молчуна
+
+- **Сломай нарочно.** Подставь функцию, которая всегда падает, и посмотри, заметит ли код.
+- **Сверь количество.** Вошло 100 строк, вышло 97? Программа должна знать, где три.
+- **Поищи по тексту:** `except:`, `except Exception`, `pass`, `return True`, `or {}`, `errors="ignore"`.
+
+<Note tone="ai">
+После просьбы «исправь ошибку» ИИ иногда лечит **симптом**: оборачивает строку в `try/except`. Сообщение пропало, баг остался. Увидел в diff новый `except`, спроси: «Какая причина ошибки и почему здесь не исправлена она?»
+</Note>
+
+## Итог
+
+- `except` ловит конкретную ошибку, вокруг одной строки, и сообщает о ней.
+- «Готово» говорят после проверки, а не после цикла.
+- Запасное значение для денег и прав хуже падения.
+- В `finally` нет `return`.
+- Сломай зависимость нарочно и посмотри, что скажет программа.

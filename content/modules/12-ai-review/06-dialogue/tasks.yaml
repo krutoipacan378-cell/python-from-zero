@@ -1,0 +1,266 @@
+title: Разговор с ИИ о баге
+minutes: 180
+summary: "Отчёт о баге, минимальный пример, проверяемая просьба, незваные правки в diff, как писать замечания."
+topics: [review, debugging, prompts]
+
+tasks:
+  - id: bug-uninvited-change
+    kind: findbug
+    inline: true
+    title: Незваная правка
+    difficulty: 3
+    topics: [review]
+    prompt: |
+      Просили одно: «Бесплатная доставка должна начинаться **ровно с 1000**, сейчас с 1001». Было так:
+
+      ```python
+      def shipping(total, city):
+          if total > 1000:
+              return 0
+          price = PRICES.get(city, 300)
+          if total < 200:
+              price += 50
+          return price
+      ```
+
+      Ниже новая версия. Границу исправили, но изменилось ещё кое-что. Отметь незваную строку.
+    code: |
+      PRICES = {"Тула": 100, "Омск": 250}
+
+
+      def shipping(total, city):
+          if total >= 1000:
+              return 0
+          price = PRICES.get(city, 300)
+          if total <= 200:
+              price += 50
+          return price
+    bugLines: [8]
+    alsoOk: [9]
+    explanation: |
+      ИИ «заодно» поменял и вторую границу: заказ ровно на 200 теперь дороже на 50. Об этом не просили и в ответе не сказали. Такое видно только в diff.
+    solution: |
+      PRICES = {"Тула": 100, "Омск": 250}
+
+
+      def shipping(total, city):
+          if total >= 1000:
+              return 0
+          price = PRICES.get(city, 300)
+          if total < 200:
+              price += 50
+          return price
+    hints:
+      - "Сравни две версии построчно."
+      - "Знаков сравнения в функции два."
+      - "Во второй проверке было <, стало <=."
+    tests:
+      - name: новая граница
+        code: |
+          expect_eq((shipping(1000, "Тула"), shipping(999, "Тула")), (0, 100), "1000 и 999")
+      - name: остальное как раньше
+        code: |
+          expect_eq((shipping(200, "Тула"), shipping(199, "Тула"), shipping(500, "Рим")), (100, 150, 300), "200, 199 и незнакомый город")
+
+  - id: minimize
+    kind: code
+    title: Минимальный пример
+    difficulty: 4
+    topics: [debugging, algorithms]
+    prompt: |
+      Напиши `minimize(items, fails)`: `fails(список)` возвращает `True`, если на этом списке баг есть. Выбрасывай элементы по одному, пока баг остаётся, и верни список, из которого **ничего** нельзя выкинуть. Порядок сохраняется, исходный список не меняется.
+
+      Если на исходном списке бага нет, брось `ValueError`.
+    starter: |
+      def minimize(items, fails):
+          return items
+    solution: |
+      def minimize(items, fails):
+          items = list(items)
+          if not fails(items):
+              raise ValueError("на этих данных бага нет")
+          changed = True
+          while changed:
+              changed = False
+              for i in range(len(items)):
+                  smaller = items[:i] + items[i + 1:]
+                  if fails(smaller):
+                      items = smaller
+                      changed = True
+                      break
+          return items
+    hints:
+      - "smaller = items[:i] + items[i + 1:] это список без элемента i."
+      - "Если fails(smaller), продолжай уже с ним."
+      - "После удачного удаления начни проход заново: теперь могло стать лишним то, что раньше было нужно."
+    tests:
+      - name: нужны два элемента
+        code: |
+          expect_eq(minimize([5, 1, 7, 2, 9], lambda a: 1 in a and 9 in a), [1, 9], "баг, когда есть 1 и 9")
+      - name: сумма больше 10
+        code: |
+          got = minimize([1, 4, 8, 3], lambda a: sum(a) > 10)
+          assert sum(got) > 10 and all(sum(got) - x <= 10 for x in got), f"{got} можно ещё уменьшить или баг пропал"
+      - name: баг на пустом
+        code: |
+          expect_eq(minimize([1, 2], lambda a: True), [], "баг есть всегда")
+      - name: бага нет
+        code: |
+          try:
+              minimize([1], lambda a: False)
+          except ValueError:
+              pass
+          else:
+              assert False, "нужна ValueError"
+      - name: лишнее появляется позже
+        hidden: true
+        code: |
+          got = minimize(["a", "b", "c"], lambda a: a in (["a", "b", "c"], ["a", "c"], ["c"], ["a", "b"]))
+          expect_eq(got, ["c"], "нужен второй проход")
+    wrong:
+      - |
+        def minimize(items, fails):
+            if not fails(items):
+                raise ValueError
+            for x in list(items):
+                items.remove(x)
+                if not fails(items):
+                    items.append(x)
+            return items
+
+  - id: parse-traceback
+    kind: code
+    title: Выжми traceback
+    difficulty: 3
+    topics: [debugging, strings]
+    prompt: |
+      Напиши `summary(text)` для текста traceback. Верни словарь: `"type"` и `"message"` из последней непустой строки, `"line"` это номер строки из **последнего** `File "...", line N`, который относится к файлу `main.py` (число), или `None`.
+
+      Последняя строка бывает и без сообщения: `KeyboardInterrupt`. Тогда `message` это `""`.
+    starter: |
+      def summary(text):
+          pass
+    solution: |
+      import re
+
+
+      def summary(text):
+          lines = [line for line in text.splitlines() if line.strip()]
+          kind, _, message = lines[-1].strip().partition(": ")
+          found = re.findall(r'File "[^"]*main\.py", line (\d+)', text)
+          return {"type": kind, "message": message, "line": int(found[-1]) if found else None}
+    hints:
+      - "Последняя непустая строка делится через partition(\": \")."
+      - "re.findall с группой (\\d+) вернёт все номера, нужен последний."
+      - "r'File \"[^\"]*main\\.py\", line (\\d+)'"
+    tests:
+      - name: обычный traceback
+        code: |
+          text = 'Traceback (most recent call last):\n  File "main.py", line 9, in <module>\n    run()\n  File "main.py", line 4, in run\n    int("a: b")\nValueError: invalid literal: \'a: b\'\n'
+          expect_eq(summary(text), {"type": "ValueError", "message": "invalid literal: 'a: b'", "line": 4}, "summary")
+      - name: ошибка внутри библиотеки
+        code: |
+          text = 'Traceback (most recent call last):\n  File "/app/main.py", line 7, in <module>\n    json.loads("")\n  File "/lib/json/decoder.py", line 355, in raw_decode\n    raise x\njson.decoder.JSONDecodeError: Expecting value\n\n'
+          expect_eq(summary(text), {"type": "json.decoder.JSONDecodeError", "message": "Expecting value", "line": 7}, "твоя строка, а не библиотеки")
+      - name: без сообщения
+        code: |
+          expect_eq(summary("KeyboardInterrupt"), {"type": "KeyboardInterrupt", "message": "", "line": None}, "одно слово")
+    wrong:
+      - |
+        import re
+
+
+        def summary(text):
+            last = text.strip().splitlines()[-1]
+            kind, message = last.split(": ") if ": " in last else (last, "")
+            found = re.findall(r"line (\d+)", text)
+            return {"type": kind, "message": message, "line": int(found[-1]) if found else None}
+
+  - id: predict-two-versions
+    kind: predict
+    title: Точно ли то же самое
+    difficulty: 3
+    topics: [review]
+    prompt: "ИИ «упростил» функцию и уверяет, что поведение прежнее. Что напечатает сравнение?"
+    code: |
+      def old(text):
+          if text is None:
+              return "нет"
+          return text.strip()
+
+      def new(text):
+          return (text or "нет").strip()
+
+      for value in ("а ", None, ""):
+          print(repr(value), old(value) == new(value))
+    output: |
+      'а ' True
+      None True
+      '' False
+    explanation: |
+      Для пустой строки старая версия возвращала `""`, а новая возвращает `"нет"`. Три вызова рядом дают ответ, который не получить уговорами.
+
+  - id: compare-versions
+    kind: code
+    title: Сравни две версии
+    difficulty: 3
+    topics: [review, tests]
+    prompt: |
+      Напиши `differences(old, new, cases)`. Для каждого входа из `cases` вызови обе функции с одним аргументом и собери список кортежей `(вход, результат old, результат new)` только для тех входов, где результаты разные.
+
+      Если функция упала, её результат это строка с именем типа ошибки, например `"ValueError"`.
+    starter: |
+      def differences(old, new, cases):
+          pass
+    solution: |
+      def run(func, value):
+          try:
+              return func(value)
+          except Exception as e:
+              return type(e).__name__
+
+
+      def differences(old, new, cases):
+          result = []
+          for case in cases:
+              a, b = run(old, case), run(new, case)
+              if a != b:
+                  result.append((case, a, b))
+          return result
+    hints:
+      - "Вынеси «вызвать и поймать» в отдельную функцию run."
+      - "type(e).__name__ даёт имя ошибки. Здесь except Exception уместен: ошибка не теряется, а становится результатом."
+      - "Сравни два результата и добавь кортеж, если они разные."
+    tests:
+      - name: разница найдена
+        code: |
+          expect_eq(differences(lambda a: max(a), lambda a: max(a, default=0), [[1, 2], []]), [([], "ValueError", 0)], "пустой список")
+      - name: разницы нет
+        code: |
+          expect_eq(differences(int, int, ["1", "x"]), [], "одинаковые функции")
+      - name: обе упали по-разному
+        hidden: true
+        code: |
+          expect_eq(differences(lambda x: x[0], lambda x: x["a"], [()]), [((), "IndexError", "TypeError")], "разные ошибки")
+
+quiz:
+  - q: "Какой отчёт поможет больше всего?"
+    options: ["«Не работает, исправь»", "«parse('') должна вернуть [], а падает с IndexError, вот traceback»", "«Перепиши всё нормально»", "Скриншот без текста"]
+    answer: 1
+    explain: "Есть вызов, ожидание и факт."
+  - q: "Зачем уменьшать пример до двух строк?"
+    options: ["Экономить место", "ИИ не читает длинное", "Причина видна сразу, и пример становится тестом", "Так красивее"]
+    answer: 2
+    explain: "Всё лишнее, что не влияет на баг, уже выброшено."
+  - q: "ИИ дважды подряд «исправил», а баг на месте. Что дальше?"
+    options: ["Откатить и начать с чистого отчёта", "Попросить в третий раз", "Обернуть в try/except", "Поменять язык"]
+    answer: 0
+    explain: "В старом разговоре он держится за неверную догадку."
+  - q: "В diff есть правка, о которой ты не просил. Что делать?"
+    options: ["Оставить, хуже не будет", "Ничего, это бонус", "Удалить весь файл", "Спросить зачем или откатить её"]
+    answer: 3
+    explain: "Незваные правки ломают то, что работало."
+  - q: "Какое замечание на ревью лучше?"
+    options: ["«Мне не нравится»", "«Строка 7: для amount = 0 будет деление на ноль, нужно вернуть 0»", "«Перепиши»", "«Баг где-то в середине»"]
+    answer: 1
+    explain: "Строка, вход, последствие, что нужно."

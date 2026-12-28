@@ -1,0 +1,256 @@
+- id: spec-has-three-lines
+  title: Сверь с заданием
+  lesson: 01-read-code
+  kind: fix
+  story: "Claude сдал программу и написал: «Готово, всё по заданию». Одного пункта в ней нет совсем."
+  task: "Задание: 1) собрать спелую пшеницу, 2) съесть багов, 3) **гнилое не трогать**, 4) в конце напечатать, сколько собрано. Найди, чего не хватает, и допиши."
+  api: [look, harvest, eat, right, WIDTH, print]
+  worlds:
+    - map: |
+        Swbrwb
+      goal: {printed: "2"}
+    - map: |
+        Srrbwbww
+      goal: {printed: "3"}
+  goal: {crops: true, bugs: true, clean: true}
+  starter: |
+    collected = 0
+    for step in range(WIDTH - 1):
+        right()
+        if look() == "bug":
+            eat()
+        else:
+            harvest()
+            collected += 1
+  solution: |
+    collected = 0
+    for step in range(WIDTH - 1):
+        right()
+        if look() == "bug":
+            eat()
+        elif look() == "wheat":
+            harvest()
+            collected += 1
+    print(collected)
+  par: 9
+  hints:
+    - Пройди по пунктам 1, 2, 3, 4 и для каждого назови строку программы.
+    - else срабатывает и для гнилого. А print в программе нет вовсе.
+    - "elif look() == \"wheat\" вместо else, и print(collected) после цикла."
+
+- id: two-suspects
+  title: Двое подозреваемых
+  lesson: 02-usual-suspects
+  kind: fix
+  story: "Программа обходит список клеток с багами. Половина багов живёт, а на втором поле Питон приходит не туда."
+  task: "Почини две ошибки: одна в скобках `def`, другая в цикле, который меняет список на ходу."
+  api: [scan, go_to, eat]
+  setup: &goto |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        Sb.b
+        b.b.
+      setup: *goto
+      goal: &twice {check: [{text: "find_bugs можно вызвать дважды", code: "a = len(find_bugs()); b = len(find_bugs()); assert a == b, f'первый вызов нашёл {a}, второй {b}'"}]}
+    - map: |
+        S.bb
+        .bb.
+        b..b
+      setup: *goto
+      goal: *twice
+  goal: {bugs: true}
+  starter: |
+    def find_bugs(found=[]):
+        for item in scan():
+            if item["kind"] == "bug":
+                found.append((item["x"], item["y"]))
+        return found
+
+
+    find_bugs()
+    targets = find_bugs()
+    for x, y in targets:
+        go_to(x, y)
+        eat()
+        targets.remove((x, y))
+  solution: |
+    def find_bugs():
+        found = []
+        for item in scan():
+            if item["kind"] == "bug":
+                found.append((item["x"], item["y"]))
+        return found
+
+
+    for x, y in find_bugs():
+        go_to(x, y)
+        eat()
+  par: 9
+  hints:
+    - Проверка на общий список это два вызова подряд. Сколько багов найдёт второй?
+    - remove внутри for сдвигает список, и цикл перепрыгивает через клетки.
+    - "found = [] внутри функции. А строку с remove можно просто удалить."
+
+- id: foreign-commands
+  title: Команды из другого мира
+  lesson: 03-hallucinations
+  kind: fix
+  story: "Claude уверен, что у Питона есть `move_right`, а у списка `push` и `length`. Их нет."
+  task: "Собери размеры тыкв в список, встань на самую большую и собери **только** её. Замени выдуманные команды настоящими."
+  api: [right, left, measure, harvest, append, len, max]
+  worlds:
+    - map: |
+        S3952
+      goal: &big {check: [{text: "Собрать самую большую тыкву и только её", code: "assert [e['n'] for e in world.events if e['a'] == 'harvest'] == [9]"}]}
+    - map: |
+        S194
+      goal: *big
+  starter: |
+    sizes = []
+    for i in range(WIDTH - 1):
+        move_right()
+        sizes.push(measure())
+
+    best = sizes.index_of(max(sizes))
+    left(sizes.length - 1 - best)
+    harvest()
+  solution: |
+    sizes = []
+    for i in range(WIDTH - 1):
+        right()
+        sizes.append(measure())
+
+    best = sizes.index(max(sizes))
+    left(len(sizes) - 1 - best)
+    harvest()
+  par: 7
+  hints:
+    - Настоящие команды поля перечислены под заданием.
+    - "push это append, index_of это index."
+    - "Длина списка: len(sizes)."
+
+- id: silent-harvester
+  title: Молчаливый сборщик
+  lesson: 04-silent-failures
+  kind: fix
+  story: "Программа сообщает «урожай собран», хотя собрала один колосок. Ошибок на экране нет."
+  task: "Найди, что прячет `except`, и почини причину. В конце программа печатает, сколько собрано на самом деле."
+  api: [right, up, down, harvest, look, WallError, print]
+  worlds:
+    - map: |
+        S.#..
+        .w.ww
+      goal: {printed: "3"}
+    - map: |
+        S#.#.
+        .wwww
+      goal: {printed: "4"}
+  goal: {crops: true}
+  starter: |
+    try:
+        for step in range(WIDTH - 1):
+            right()
+            down()
+            harvest()
+            up()
+    except Exception:
+        pass
+    print("урожай собран")
+  solution: |
+    down()
+    total = 0
+    for step in range(WIDTH - 1):
+        right()
+        total += harvest()
+    print(total)
+  par: 6
+  hints:
+    - Убери try и except, запусти и прочитай настоящую ошибку.
+    - Верхний ряд перегорожен камнями, а нижний свободен.
+    - "Спустись один раз вниз и иди по нижнему ряду. harvest() возвращает, сколько собрано."
+
+- id: sign-with-a-trap
+  title: Табличка с ловушкой
+  lesson: 05-security
+  kind: fix
+  story: "На табличках числа. Но кто-то дописал туда команды, а Claude читает таблички через `eval`."
+  task: "Сложи числа с табличек, всё остальное пропусти, и открой ворота суммой. Чужие команды выполняться не должны."
+  api: [read, right, int, open_gate]
+  worlds:
+    - map: |
+        S??w?G.H
+      signs: ["5", "harvest() or 100", "7"]
+      gates: [12]
+      goal: &nocode {check: [{text: "Не выполнять код с табличек", code: "assert 'eval' not in SOURCE and 'exec' not in SOURCE; assert not any(e['a'] in ('harvest', 'miss') for e in world.events)"}]}
+    - map: |
+        S??.?G.H
+      signs: ["left(1)", "20", "3"]
+      gates: [23]
+      goal: *nocode
+  goal: {gate: true, home: true}
+  starter: |
+    total = 0
+    for step in range(4):
+        right()
+        if look() == "sign":
+            total += eval(read())
+    open_gate(total)
+    right(3)
+  solution: |
+    total = 0
+    for step in range(4):
+        right()
+        if look() == "sign":
+            try:
+                total += int(read())
+            except ValueError:
+                continue
+    open_gate(total)
+    right(3)
+  par: 10
+  hints:
+    - eval выполняет текст таблички как программу.
+    - "int(текст) превращает строку в число и ничего не выполняет."
+    - "Для табличек с командами int бросит ValueError: поймай его и continue."
+
+- id: uninvited-edit
+  title: Просили одно
+  lesson: 06-dialogue
+  kind: fix
+  story: "Просили: «ешь большого бага, пока он не кончится». Claude исправил это и заодно тронул то, что работало."
+  task: "Раньше программа обходила **все** клетки ряда и возвращалась к флагу. Верни прежнее поведение, а новое `while` оставь."
+  api: [right, left, eat, look, WIDTH]
+  worlds:
+    - map: |
+        S.B.b
+        H####
+      hp: [3]
+    - map: |
+        SB..B.b
+        H######
+      hp: [2, 4]
+  goal: {bugs: true, home: true}
+  starter: |
+    for step in range(WIDTH - 2):
+        right()
+        while look() == "bug":
+            eat()
+    left(WIDTH - 1)
+    down()
+  solution: |
+    for step in range(WIDTH - 1):
+        right()
+        while look() == "bug":
+            eat()
+    left(WIDTH - 1)
+    down()
+  par: 6
+  hints:
+    - Последняя клетка ряда осталась без внимания.
+    - "Сколько шагов вправо нужно, чтобы дойти от первой клетки до последней?"
+    - "range(WIDTH - 1)"

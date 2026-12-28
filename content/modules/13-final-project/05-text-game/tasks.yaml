@@ -1,0 +1,350 @@
+title: "Проект: текстовая игра"
+minutes: 150
+summary: "Комнаты и предметы, состояние отдельно от карты, запертая дверь, сохранения, чужие баги."
+topics: [project, state, json]
+
+tasks:
+  - id: game-move
+    kind: code
+    title: "Этап 1: ходить и смотреть"
+    difficulty: 3
+    topics: [dicts, project]
+    files: &world
+      world.py: |
+        WORLD = {
+            "прихожая": {"text": "Ты в прихожей.", "exits": {"север": "кухня", "восток": "сад"}, "items": ["фонарь", "зонт"]},
+            "кухня": {"text": "Пахнет хлебом.", "exits": {"юг": "прихожая"}, "items": ["ключ"]},
+            "сад": {"text": "Ты в саду. Победа!", "exits": {"запад": "прихожая"}, "items": []},
+        }
+        START = "прихожая"
+        LOCKS = {("прихожая", "восток"): "ключ"}
+    prompt: |
+      Файл `engine.py`, карта лежит в `world.py`. Напиши:
+      - `new_game()`: новое состояние `{"room": ..., "bag": [], "items": {комната: список предметов}}`. Списки должны быть **копиями**, карта не меняется никогда;
+      - `look(state)`: `Ты в прихожей. Выходы: север, восток. Здесь: фонарь, зонт.` Если предметов нет, часть «Здесь» не печатается;
+      - `go(state, side)`: перейти и вернуть `look`. Нет такого выхода: `Туда не пройти`, состояние прежнее. Замки пока не трогаем.
+    starter: |
+      from world import START, WORLD
+
+
+      def new_game():
+          pass
+
+
+      def look(state):
+          pass
+
+
+      def go(state, side):
+          pass
+    solution: |
+      from world import START, WORLD
+
+
+      def new_game():
+          return {"room": START, "bag": [], "items": {name: list(room["items"]) for name, room in WORLD.items()}}
+
+
+      def look(state):
+          room = WORLD[state["room"]]
+          text = f"{room['text']} Выходы: {', '.join(room['exits'])}."
+          items = state["items"][state["room"]]
+          if items:
+              text += f" Здесь: {', '.join(items)}."
+          return text
+
+
+      def go(state, side):
+          exits = WORLD[state["room"]]["exits"]
+          if side not in exits:
+              return "Туда не пройти"
+          state["room"] = exits[side]
+          return look(state)
+    hints:
+      - "list(room[\"items\"]) делает копию списка."
+      - "Описание и выходы берутся из WORLD, предметы из state."
+      - "exits = WORLD[state[\"room\"]][\"exits\"], затем if side not in exits."
+    tests:
+      - name: осмотреться
+        code: |
+          s = new_game()
+          expect_eq(look(s), "Ты в прихожей. Выходы: север, восток. Здесь: фонарь, зонт.", "прихожая")
+          s["items"]["прихожая"].clear()
+          expect_eq(look(s), "Ты в прихожей. Выходы: север, восток.", "предметы закончились")
+      - name: ходить
+        code: |
+          s = new_game()
+          expect_eq(go(s, "север"), "Пахнет хлебом. Выходы: юг. Здесь: ключ.", "на север")
+          expect_eq((go(s, "вверх"), s["room"]), ("Туда не пройти", "кухня"), "нет выхода")
+      - name: карта не портится
+        code: |
+          s = new_game()
+          s["items"]["кухня"].clear()
+          s["bag"].append("ключ")
+          fresh = new_game()
+          expect_eq((fresh["items"]["кухня"], fresh["bag"]), (["ключ"], []), "новая игра после старой")
+    wrong:
+      - |
+        from world import START, WORLD
+
+
+        def new_game():
+            return {"room": START, "bag": [], "items": {n: r["items"] for n, r in WORLD.items()}}
+
+
+        def look(state):
+            room = WORLD[state["room"]]
+            text = f"{room['text']} Выходы: {', '.join(room['exits'])}."
+            items = state["items"][state["room"]]
+            return text + (f" Здесь: {', '.join(items)}." if items else "")
+
+
+        def go(state, side):
+            exits = WORLD[state["room"]]["exits"]
+            if side not in exits:
+                return "Туда не пройти"
+            state["room"] = exits[side]
+            return look(state)
+
+  - id: game-items
+    kind: code
+    title: "Этап 2: предметы и дверь"
+    difficulty: 4
+    topics: [project, dicts]
+    files:
+      world.py: |
+        WORLD = {
+            "прихожая": {"text": "Ты в прихожей.", "exits": {"север": "кухня", "восток": "сад"}, "items": ["фонарь"]},
+            "кухня": {"text": "Пахнет хлебом.", "exits": {"юг": "прихожая"}, "items": ["ключ"]},
+            "сад": {"text": "Ты в саду. Победа!", "exits": {"запад": "прихожая"}, "items": []},
+        }
+        LOCKS = {("прихожая", "восток"): "ключ"}
+      moves.py: |
+        from world import WORLD
+
+
+        def new_game():
+            return {"room": "прихожая", "bag": [], "items": {n: list(r["items"]) for n, r in WORLD.items()}}
+
+
+        def look(state):
+            return WORLD[state["room"]]["text"]
+
+
+        def go(state, side):
+            exits = WORLD[state["room"]]["exits"]
+            if side not in exits:
+                return "Туда не пройти"
+            state["room"] = exits[side]
+            return look(state)
+    prompt: |
+      Функции первого этапа лежат в `moves.py`. Напиши `play(state, command)`:
+      - `идти восток`: если на этот выход есть замок в `LOCKS` и нужного предмета нет в сумке, ответ `Заперто. Нужен ключ` (название предмета из `LOCKS`), иначе как `go`;
+      - `взять ключ`: предмет переходит в сумку, ответ `Взял: ключ`; нет такого в комнате: `Здесь нет: слон`;
+      - `сумка`: `В сумке: ключ, фонарь` или `Сумка пуста`;
+      - `осмотреться`: то, что вернёт `look`;
+      - всё остальное, в том числе `идти` без стороны и пустая строка: `Не понимаю`.
+
+      Регистр и лишние пробелы не мешают.
+    starter: |
+      from moves import go, look
+      from world import LOCKS
+
+
+      def play(state, command):
+          pass
+    solution: |
+      from moves import go, look
+      from world import LOCKS
+
+
+      def play(state, command):
+          verb, _, thing = " ".join(command.lower().split()).partition(" ")
+          here = state["items"][state["room"]]
+          if verb == "идти" and thing:
+              key = LOCKS.get((state["room"], thing))
+              if key and key not in state["bag"]:
+                  return f"Заперто. Нужен {key}"
+              return go(state, thing)
+          if verb == "взять" and thing:
+              if thing not in here:
+                  return f"Здесь нет: {thing}"
+              here.remove(thing)
+              state["bag"].append(thing)
+              return f"Взял: {thing}"
+          if thing:
+              return "Не понимаю"
+          if verb == "сумка":
+              return f"В сумке: {', '.join(state['bag'])}" if state["bag"] else "Сумка пуста"
+          if verb == "осмотреться":
+              return look(state)
+          return "Не понимаю"
+    hints:
+      - "\" \".join(command.lower().split()) убирает лишние пробелы, partition(\" \") отделяет глагол."
+      - "Ключ словаря LOCKS это кортеж: LOCKS.get((комната, сторона))."
+      - "Взять значит remove из комнаты и append в сумку."
+    tests:
+      - name: прохождение
+        code: |
+          import moves
+          s = moves.new_game()
+          expect_eq(play(s, "идти восток"), "Заперто. Нужен ключ", "дверь без ключа")
+          expect_eq(s["room"], "прихожая", "остались на месте")
+          play(s, "идти север")
+          expect_eq(play(s, "  ВЗЯТЬ   ключ "), "Взял: ключ", "взять ключ")
+          play(s, "идти юг")
+          expect_eq(play(s, "идти восток"), "Ты в саду. Победа!", "дверь с ключом")
+      - name: предметы
+        code: |
+          import moves
+          s = moves.new_game()
+          expect_eq(play(s, "сумка"), "Сумка пуста", "пустая сумка")
+          expect_eq((play(s, "взять фонарь"), play(s, "взять фонарь")), ("Взял: фонарь", "Здесь нет: фонарь"), "взять дважды")
+          expect_eq(play(s, "сумка"), "В сумке: фонарь", "сумка")
+      - name: непонятное
+        code: |
+          import moves
+          s = moves.new_game()
+          expect_eq([play(s, c) for c in ("", "идти", "взять", "танцевать", "идти вверх")], ["Не понимаю"] * 4 + ["Туда не пройти"], "странные команды")
+
+  - id: game-save
+    kind: code
+    title: "Этап 3: сохранения"
+    difficulty: 3
+    topics: [json, files]
+    prompt: |
+      Файл `save.py`. Напиши:
+      - `save(state, path)`: записать состояние в JSON так, чтобы при сбое посередине старое сохранение **уцелело**: пиши в файл `path + ".tmp"`, потом `os.replace`. Кириллица читаемая;
+      - `load(path)`: вернуть состояние или `None`, если файла нет, внутри не JSON или нет ключей `room`, `bag`, `items`.
+    starter: |
+      import json
+
+
+      def save(state, path):
+          json.dump(state, open(path, "w"))
+
+
+      def load(path):
+          return json.load(open(path))
+    solution: |
+      import json
+      import os
+
+
+      def save(state, path):
+          text = json.dumps(state, ensure_ascii=False, indent=2)
+          with open(path + ".tmp", "w", encoding="utf-8") as f:
+              f.write(text)
+          os.replace(path + ".tmp", path)
+
+
+      def load(path):
+          try:
+              with open(path, encoding="utf-8") as f:
+                  state = json.load(f)
+          except (FileNotFoundError, ValueError):
+              return None
+          if not isinstance(state, dict) or not {"room", "bag", "items"} <= state.keys():
+              return None
+          return state
+    hints:
+      - "Сначала json.dumps: если состояние не сохраняется, файл ещё не тронут."
+      - "JSONDecodeError и ошибка кодировки это виды ValueError."
+      - "{\"room\", \"bag\", \"items\"} <= state.keys() проверяет, что все ключи на месте."
+    tests:
+      - name: туда и обратно
+        code: |
+          state = {"room": "кухня", "bag": ["ключ"], "items": {"кухня": []}}
+          save(state, "game.json")
+          expect_eq(load("game.json"), state, "после загрузки")
+          assert "кухня" in open("game.json", encoding="utf-8").read(), "кириллица в файле нечитаема"
+      - name: плохие файлы
+        code: |
+          expect_eq(load("нет.json"), None, "нет файла")
+          for text in ("", "{битый", "[]", '{"room": "кухня"}', "5"):
+              with open("bad.json", "w", encoding="utf-8") as f:
+                  f.write(text)
+              expect_eq(load("bad.json"), None, f"файл {text!r}")
+      - name: старое сохранение уцелело
+        code: |
+          good = {"room": "a", "bag": [], "items": {}}
+          save(good, "game.json")
+          try:
+              save({"room": "b", "bag": [], "items": {}, "bad": {1, 2}}, "game.json")
+          except TypeError:
+              pass
+          expect_eq(load("game.json"), good, "после неудачного сохранения")
+    wrong:
+      - |
+        import json
+
+
+        def save(state, path):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(state, f, ensure_ascii=False)
+
+
+        def load(path):
+            try:
+                with open(path, encoding="utf-8") as f:
+                    state = json.load(f)
+                state["room"], state["bag"], state["items"]
+            except (FileNotFoundError, ValueError, KeyError, TypeError):
+                return None
+            return state
+
+  - id: game-bugs
+    kind: findbug
+    title: "Этап 4: бой"
+    difficulty: 3
+    topics: [review, state]
+    prompt: |
+      ИИ дописал бой. `fight(hero, monster)`: герой бьёт первым, удары по очереди, пока у кого-то не станет 0 или меньше здоровья. Вернуть `True`, если победил герой. Убитый монстр **не** бьёт в ответ. `ENEMIES` это образцы, они меняться не должны. Отметь **две** строки с багами.
+    code: |
+      ENEMIES = {"крыса": {"hp": 3, "power": 1}, "волк": {"hp": 6, "power": 3}}
+
+
+      def spawn(name):
+          return ENEMIES[name]
+
+
+      def fight(hero, monster):
+          while hero["hp"] > 0 and monster["hp"] > 0:
+              monster["hp"] -= hero["power"]
+              hero["hp"] -= monster["power"]
+          return hero["hp"] > 0
+    bugLines: [5, 11]
+    alsoOk: [10]
+    explanation: |
+      `spawn` отдаёт сам образец: после первого боя все крысы в игре рождаются мёртвыми. Нужна копия `dict(...)`. А в бою монстр отвечает, даже если уже убит, и герой с одной единицей здоровья проигрывает выигранный бой.
+    solution: |
+      ENEMIES = {"крыса": {"hp": 3, "power": 1}, "волк": {"hp": 6, "power": 3}}
+
+
+      def spawn(name):
+          return dict(ENEMIES[name])
+
+
+      def fight(hero, monster):
+          while hero["hp"] > 0 and monster["hp"] > 0:
+              monster["hp"] -= hero["power"]
+              if monster["hp"] > 0:
+                  hero["hp"] -= monster["power"]
+          return hero["hp"] > 0
+    hints:
+      - "Что лежит в ENEMIES после боя?"
+      - "Проследи последний удар: монстр уже упал, а дальше?"
+      - "dict(ENEMIES[name]) и проверка monster[\"hp\"] > 0 перед ответным ударом."
+    tests:
+      - name: последний удар
+        code: |
+          hero = {"hp": 1, "power": 5}
+          expect_eq(fight(hero, {"hp": 5, "power": 3}), True, "герой убил первым ударом")
+          expect_eq(hero["hp"], 1, "здоровье героя")
+      - name: новая крыса жива
+        code: |
+          fight({"hp": 50, "power": 5}, spawn("крыса"))
+          expect_eq(spawn("крыса")["hp"], 3, "здоровье следующей крысы")
+      - name: поражение
+        code: |
+          expect_eq(fight({"hp": 3, "power": 1}, spawn("волк")), False, "слабый герой против волка")

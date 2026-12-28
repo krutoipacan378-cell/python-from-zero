@@ -1,0 +1,66 @@
+title: Продали больше, чем было
+difficulty: 3
+after: 12-ai-review
+task: |
+  `Shop.buy(name, count)`: корутина. Если товара хватает, дождаться `await self.pay(count)`, уменьшить остаток и вернуть `True`. Не хватает или товара нет: `False`. Остаток не должен стать отрицательным, даже если покупают одновременно.
+code: |
+  import asyncio
+
+
+  class Shop:
+      def __init__(self, stock, pay):
+          self.stock = stock
+          self.pay = pay
+
+      async def buy(self, name, count):
+          if self.stock[name] < count:
+              return False
+          await self.pay(count)
+          self.stock[name] -= count
+          return True
+bugs:
+  - lines: [10]
+    category: none
+    also: [edge-case]
+    explanation: |
+      Для незнакомого товара `self.stock[name]` бросает `KeyError`, а по заданию нужно `False`. Подойдёт `self.stock.get(name, 0)`.
+  - lines: [12, 13]
+    category: async-race
+    explanation: |
+      Между проверкой остатка и списанием стоит `await`. Второй покупатель успевает пройти ту же проверку, и остаток уходит в минус. Нужен `asyncio.Lock` вокруг всего куска.
+fixed: |
+  import asyncio
+
+
+  class Shop:
+      def __init__(self, stock, pay):
+          self.stock = stock
+          self.pay = pay
+          self.lock = asyncio.Lock()
+
+      async def buy(self, name, count):
+          async with self.lock:
+              if self.stock.get(name, 0) < count:
+                  return False
+              await self.pay(count)
+              self.stock[name] -= count
+              return True
+tests:
+  - name: одновременная покупка
+    code: |
+      import asyncio
+      async def main():
+          async def pay(n):
+              await asyncio.sleep(0.1)
+          shop = Shop({"чай": 3}, pay)
+          results = await asyncio.gather(shop.buy("чай", 2), shop.buy("чай", 2))
+          return sorted(results), shop.stock["чай"]
+      expect_eq(asyncio.run(main()), ([False, True], 1), "двое покупают по 2 из 3")
+  - name: нет такого товара
+    code: |
+      import asyncio
+      async def main():
+          async def pay(n):
+              await asyncio.sleep(0.1)
+          return await Shop({}, pay).buy("кофе", 1)
+      expect_eq(asyncio.run(main()), False, "незнакомый товар")

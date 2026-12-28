@@ -1,0 +1,193 @@
+title: Функция от ИИ и твоё ревью
+minutes: 90
+summary: "Последний этап: запрос, который можно проверить, ревью чужого кода по списку, тест на каждую находку."
+topics: [project, review]
+
+tasks:
+  - id: review-find-command
+    kind: findbug
+    title: Поиск в трекере
+    difficulty: 4
+    topics: [review, sqlite]
+    prompt: |
+      Запрос был: «`find(db, text)`: задачи, в названии которых есть `text`, регистр не важен, в том числе для кириллицы. Вернуть список названий по порядку `id`. Пустой текст (или пробелы): пустой список». Отметь **две** строки, которые не дают это сделать.
+    code: |
+      def find(db, text):
+          text = text.strip()
+          rows = db.execute(
+              f"SELECT title FROM tasks WHERE title LIKE '%{text}%' ORDER BY id"
+          ).fetchall()
+          if text is None:
+              return []
+          return [row[0] for row in rows]
+    bugLines: [4, 6]
+    alsoOk: [2, 3, 8]
+    explanation: |
+      Строка 4: инъекция, и вдобавок `LIKE` в SQLite не различает регистр только для латиницы, поэтому «Хлеб» по запросу «хлеб» не найдётся. Строка 6: проверяют `None`, а после `strip` там пустая строка, она находит **все** задачи. Проще всего достать названия и сравнить в Python через `lower()`.
+    solution: |
+      def find(db, text):
+          text = text.strip().lower()
+          if not text:
+              return []
+          rows = db.execute("SELECT title FROM tasks ORDER BY id").fetchall()
+          return [title for (title,) in rows if text in title.lower()]
+    hints:
+      - "Что найдёт LIKE '%%'?"
+      - "Ищи f-строку рядом с execute."
+      - "if not text: return [] в начале, а сравнение через lower() в Python."
+    tests:
+      - name: кириллица и регистр
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)")
+          db.executemany("INSERT INTO tasks (title) VALUES (?)", [("Хлеб купить",), ("позвонить",), ("испечь хлеб",)])
+          expect_eq(find(db, " хлеб "), ["Хлеб купить", "испечь хлеб"], "поиск «хлеб»")
+      - name: пустой запрос
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)")
+          db.execute("INSERT INTO tasks (title) VALUES ('a')")
+          expect_eq(find(db, "   "), [], "одни пробелы")
+      - name: кавычка
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)")
+          db.execute("INSERT INTO tasks (title) VALUES ('a')")
+          expect_eq(find(db, "x' OR '1'='1"), [], "кавычка в запросе")
+
+  - id: review-top-clients
+    kind: findbug
+    title: Лучшие клиенты
+    difficulty: 4
+    topics: [review]
+    prompt: |
+      Запрос: «`top_clients(records, n=3)`: `n` клиентов с наибольшей суммой `total`. Клиент без имени (пустая строка) не считается. При равной сумме по алфавиту. Вернуть список пар `(имя, сумма)`». Отметь **две** строки с багами.
+    code: |
+      def top_clients(records, n=3):
+          totals = {}
+          for record in records:
+              name = record["client"]
+              if name is None:
+                  continue
+              totals[name] = totals.get(name, 0) + record["total"]
+          pairs = sorted(totals.items(), key=lambda pair: (pair[1], pair[0]), reverse=True)
+          return pairs[:n]
+    bugLines: [5, 8]
+    explanation: |
+      Проверка `is None` пропускает пустую строку, и безымянный клиент попадает в отчёт. А `reverse=True` перевернул **обе** части ключа, поэтому при равных суммах имена идут от Я к А. Нужен ключ `(-сумма, имя)` без `reverse`.
+    solution: |
+      def top_clients(records, n=3):
+          totals = {}
+          for record in records:
+              name = record["client"]
+              if not name:
+                  continue
+              totals[name] = totals.get(name, 0) + record["total"]
+          pairs = sorted(totals.items(), key=lambda pair: (-pair[1], pair[0]))
+          return pairs[:n]
+    hints:
+      - "Каким бывает имя у безымянного клиента по заданию?"
+      - "Проверь двух клиентов с равной суммой."
+      - "if not name и key=(-сумма, имя)."
+    tests:
+      - name: равные суммы
+        code: |
+          rows = [("Вера", 5), ("Аня", 5), ("Борис", 9)]
+          expect_eq(top_clients([{"client": c, "total": t} for c, t in rows], 2), [("Борис", 9), ("Аня", 5)], "равные суммы")
+      - name: без имени
+        code: |
+          rows = [("", 100), ("Аня", 5)]
+          expect_eq(top_clients([{"client": c, "total": t} for c, t in rows]), [("Аня", 5)], "клиент без имени")
+
+  - id: write-the-review
+    kind: code
+    title: Проверка вместо слов
+    difficulty: 4
+    topics: [review, tests]
+    prompt: |
+      ИИ прислал функцию для бота: `limit_text(text, size)` обрезает сообщение до `size` символов, при обрезке в конце ставит `…`, и вся строка вместе с многоточием не длиннее `size`. Короткий текст не меняется.
+
+      Напиши `review(func)`: верни **список входов** `(text, size)`, на которых функция нарушает эти правила. Используй не меньше шести своих входов. Для правильной функции список пустой. Если функция упала, это тоже нарушение.
+    starter: |
+      CASES = [
+          ("привет", 10),
+      ]
+
+
+      def review(func):
+          return []
+    solution: |
+      CASES = [
+          ("привет", 10),
+          ("привет", 6),
+          ("привет", 5),
+          ("привет", 1),
+          ("", 5),
+          ("а" * 100, 20),
+          ("ab cd ef", 4),
+      ]
+
+
+      def expected(text, size):
+          return text if len(text) <= size else text[:size - 1] + "…"
+
+
+      def review(func):
+          bad = []
+          for text, size in CASES:
+              try:
+                  ok = func(text, size) == expected(text, size)
+              except Exception:
+                  ok = False
+              if not ok:
+                  bad.append((text, size))
+          return bad
+    hints:
+      - "Граница: длина текста ровно size, на один больше, на один меньше."
+      - "Правильный ответ: текст целиком, если влезает, иначе text[:size - 1] + \"…\"."
+      - "try вокруг вызова: упала, значит вход попадает в список."
+    tests:
+      - name: правильная функция
+        code: |
+          assert len(CASES) >= 6, f"входов {len(CASES)}, нужно хотя бы 6"
+          expect_eq(review(lambda t, n: t if len(t) <= n else t[:n - 1] + "…"), [], "правильная функция")
+      - name: длиннее на символ
+        code: |
+          assert review(lambda t, n: t if len(t) <= n else t[:n] + "…"), "не замечено: с многоточием выходит size + 1"
+      - name: граница
+        code: |
+          assert review(lambda t, n: t if len(t) < n else t[:n - 1] + "…"), "не замечено: текст ровно в size символов обрезан"
+      - name: всегда с многоточием
+        code: |
+          assert review(lambda t, n: t[:n - 1] + "…"), "не замечено: короткий текст испорчен"
+      - name: падает на пустом
+        hidden: true
+        code: |
+          def broken(t, n):
+              t[0]
+              return t if len(t) <= n else t[:n - 1] + "…"
+          assert review(broken), "не замечено: падает на пустом тексте"
+    wrong:
+      - |
+        CASES = [("привет", 10), ("a", 5), ("b", 5), ("c", 5), ("d", 5), ("длинный текст", 3)]
+
+
+        def review(func):
+            return [c for c in CASES if len(func(*c)) > c[1]]
+
+quiz:
+  - q: "Что сделать до того, как просить ИИ о новой функции?"
+    options: ["Удалить тесты", "Коммит рабочей версии", "Обновить Python", "Переписать README"]
+    answer: 1
+    explain: "Иначе не отличить его правки от своих и некуда откатиться."
+  - q: "Зачем в запросе строка «не трогай»?"
+    options: ["Для вежливости", "Она ускоряет ответ", "Чтобы правки не расползлись по проекту", "ИИ её не читает"]
+    answer: 2
+    explain: "Чем меньше diff, тем внимательнее его проверка."
+  - q: "Ты нашёл баг в коде ИИ. Порядок действий?"
+    options: ["Тест с этим входом, починка, все тесты, коммит", "Починка, коммит, потом тест", "Попросить переписать всё", "Обернуть в try/except"]
+    answer: 0
+    explain: "Тест докажет, что баг был и что его больше нет."

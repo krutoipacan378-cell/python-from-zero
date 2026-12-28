@@ -1,0 +1,270 @@
+title: Шесть подозреваемых
+minutes: 220
+summary: "Любимые баги ИИ: граница, общий список, None, пустота, дробные, изменение на ходу. Улики и проверки."
+topics: [review, bugs]
+
+tasks:
+  - id: bug-three-suspects
+    kind: findbug
+    inline: true
+    title: Трое в одной функции
+    difficulty: 4
+    topics: [review, mutable-default, edge-cases]
+    prompt: |
+      Задание: «`best_scores(scores, limit, history=...)`: верни `limit` лучших результатов по убыванию и допиши лучший из них в `history`. Исходный список не меняй. Нет результатов: верни `[]`, историю не трогай».
+
+      Здесь **три** бага. Отметь три строки.
+    code: |
+      def best_scores(scores, limit, history=[]):
+          scores.sort(reverse=True)
+          best = scores[:limit]
+          history.append(best[0])
+          return best
+    bugLines: [1, 2, 4]
+    alsoOk: [3]
+    explanation: |
+      Строка 1: `history=[]` один на все вызовы. Строка 2: `sort` портит список вызывающего, нужен `sorted`. Строка 4: для пустых результатов `best[0]` падает с `IndexError`.
+    solution: |
+      def best_scores(scores, limit, history=None):
+          if history is None:
+              history = []
+          best = sorted(scores, reverse=True)[:limit]
+          if best:
+              history.append(best[0])
+          return best
+    hints:
+      - "Пройди функцию с вопросами: скобки def, пустота, чужой список."
+      - "Чем sort отличается от sorted?"
+      - "Что лежит в best[0], если scores пустой?"
+    tests:
+      - name: исходный список цел
+        code: |
+          data = [3, 9, 5]
+          expect_eq(best_scores(data, 2, []), [9, 5], "два лучших")
+          expect_eq(data, [3, 9, 5], "исходный список")
+      - name: нет результатов
+        code: |
+          h = []
+          expect_eq((best_scores([], 3, h), h), ([], []), "пустой список")
+      - name: история не общая
+        code: |
+          import inspect
+          default = inspect.signature(best_scores).parameters["history"].default
+          best_scores([1], 1)
+          assert default is None or default == [], "история по умолчанию копит чужие результаты"
+
+  - id: bug-pagination
+    kind: findbug
+    title: Лишняя страница
+    difficulty: 2
+    topics: [off-by-one]
+    prompt: |
+      `page(items, number, size)`: страницы нумеруются с **1**. Первая страница показывает не те записи. Найди строку.
+    code: |
+      def page(items, number, size):
+          if number < 1:
+              raise ValueError("страницы с единицы")
+          start = number * size
+          return items[start:start + size]
+    bugLines: [4]
+    alsoOk: [5]
+    explanation: |
+      Для первой страницы `start` должен быть нулём: `(number - 1) * size`. Проверка номера страницы сделана правильно и усыпляет внимание: автор знал про единицу, но в формуле забыл.
+    solution: |
+      def page(items, number, size):
+          if number < 1:
+              raise ValueError("страницы с единицы")
+          start = (number - 1) * size
+          return items[start:start + size]
+    hints:
+      - "Подставь number = 1 и посчитай start."
+      - "С какого индекса начинается первая страница?"
+      - "(number - 1) * size"
+    tests:
+      - name: страницы
+        code: |
+          data = list("абвгд")
+          expect_eq([page(data, n, 2) for n in (1, 2, 3, 4)], [["а", "б"], ["в", "г"], ["д"], []], "страницы 1, 2, 3, 4")
+
+  - id: money-in-kopecks
+    kind: code
+    title: Раздели счёт
+    difficulty: 3
+    topics: [float, edge-cases]
+    prompt: |
+      Друзья делят счёт. Claude написал `total / people` и потерял копейки. Напиши `split_bill(total_kopecks, people)`: сумма в **копейках**, целая. Верни список долей, сумма которых **точно** равна счёту. Доли отличаются не больше чем на копейку, лишние копейки платят первые в списке. Людей меньше одного: `ValueError`.
+    starter: |
+      def split_bill(total_kopecks, people):
+          return [round(total_kopecks / people)] * people
+    solution: |
+      def split_bill(total_kopecks, people):
+          if people < 1:
+              raise ValueError("нужен хотя бы один человек")
+          share, extra = divmod(total_kopecks, people)
+          return [share + 1] * extra + [share] * (people - extra)
+    hints:
+      - "Целая часть от деления достаётся каждому, остаток раздают по копейке."
+      - "divmod(100, 3) это (33, 1)."
+      - "[share + 1] * extra + [share] * (people - extra)"
+    tests:
+      - name: не делится
+        code: |
+          expect_eq(split_bill(100, 3), [34, 33, 33], "100 копеек на троих")
+          expect_eq(split_bill(200, 3), [67, 67, 66], "200 копеек на троих")
+      - name: делится
+        code: |
+          expect_eq(split_bill(900, 3), [300, 300, 300], "900 на троих")
+      - name: сумма сходится всегда
+        code: |
+          for total in range(0, 50):
+              for people in range(1, 8):
+                  expect_eq(sum(split_bill(total, people)), total, f"сумма долей, счёт {total}, людей {people}")
+      - name: никого
+        hidden: true
+        code: |
+          try:
+              split_bill(100, 0)
+          except ValueError:
+              pass
+          else:
+              assert False, "для 0 человек нужна ValueError"
+
+  - id: bug-remove-while
+    kind: findbug
+    title: Спам, который выжил
+    difficulty: 2
+    topics: [mutation]
+    prompt: |
+      Функция чистит письма от спама. Если два спам-письма стоят рядом, одно остаётся. Найди строку, из-за которой цикл перепрыгивает через письмо.
+    code: |
+      def clean(mails):
+          for mail in mails:
+              if "выигр" in mail.lower():
+                  mails.remove(mail)
+          return mails
+    bugLines: [4]
+    alsoOk: [2]
+    explanation: |
+      `remove` сдвигает всё, что стояло правее, на место удалённого, а цикл уже ушёл вперёд. Кроме того, функция портит список, который ей дали. Решение: новый список с условием.
+    solution: |
+      def clean(mails):
+          return [mail for mail in mails if "выигр" not in mail.lower()]
+    hints:
+      - "Проследи индексы для списка [спам, спам, письмо]."
+      - "Не удаляй из списка, по которому идёшь."
+      - "return [mail for mail in mails if ... not in ...]"
+    tests:
+      - name: два подряд
+        code: |
+          expect_eq(clean(["Вы выиграли!", "ВЫИГРЫШ ждёт", "Привет"]), ["Привет"], "спам подряд")
+      - name: исходный список цел
+        code: |
+          data = ["выигрыш", "Привет"]
+          clean(data)
+          expect_eq(len(data), 2, "длина исходного списка")
+
+  - id: predict-shared-grid
+    kind: predict
+    title: Поле для игры
+    difficulty: 3
+    topics: [shared-state]
+    code: |
+      class Board:
+          moves = []
+
+          def __init__(self):
+              self.cells = [["."] * 3 for _ in range(2)]
+
+          def put(self, r, c, mark):
+              self.cells[r][c] = mark
+              self.moves.append(mark)
+
+      a, b = Board(), Board()
+      a.put(0, 0, "X")
+      b.put(1, 1, "O")
+      print(a.cells)
+      print(a.moves)
+    output: |
+      [['X', '.', '.'], ['.', '.', '.']]
+      ['X', 'O']
+    explanation: |
+      Клетки у каждой доски свои: список создаётся в `__init__`, а строки через генератор, не через умножение. А `moves` объявлен в теле класса, он один на всех, и ходы двух игр перемешались.
+
+  - id: harden-stats
+    kind: code
+    title: Почини без списка жалоб
+    difficulty: 4
+    topics: [review, edge-cases]
+    prompt: |
+      Задание для ИИ было: «`day_stats(readings)`: `readings` это словарь «час: температура», где датчик мог не ответить (`None`). Верни словарь `{"max": ..., "avg": ..., "coldest_hour": ...}` по ответившим часам, среднее до одного знака. Если никто не ответил, все три значения `None`. При равенстве холодный час самый ранний».
+
+      Код ниже ломается в нескольких местах. Сколько их, мы не скажем: пройди шесть вопросов.
+    starter: |
+      def day_stats(readings):
+          values = [t for t in readings.values() if t]
+          coldest = min(readings, key=readings.get)
+          return {
+              "max": max(values),
+              "avg": round(sum(values) / len(readings), 1),
+              "coldest_hour": coldest,
+          }
+    solution: |
+      def day_stats(readings):
+          known = {hour: t for hour, t in readings.items() if t is not None}
+          if not known:
+              return {"max": None, "avg": None, "coldest_hour": None}
+          return {
+              "max": max(known.values()),
+              "avg": round(sum(known.values()) / len(known), 1),
+              "coldest_hour": min(known, key=lambda hour: (known[hour], hour)),
+          }
+    hints:
+      - "Ноль градусов это нормальная температура. А if t его выбрасывает."
+      - "Сделай словарь только с ответившими часами и работай дальше с ним."
+      - "min(known, key=lambda hour: (known[hour], hour)) выберет ранний час при равенстве."
+    tests:
+      - name: обычный день
+        code: |
+          expect_eq(day_stats({6: -2, 12: 5, 18: 3}), {"max": 5, "avg": 2.0, "coldest_hour": 6}, "три часа")
+      - name: ноль и молчание
+        code: |
+          expect_eq(day_stats({6: 0, 12: None, 18: 1}), {"max": 1, "avg": 0.5, "coldest_hour": 6}, "0, None, 1")
+          expect_eq(day_stats({6: 0, 7: 0}), {"max": 0, "avg": 0.0, "coldest_hour": 6}, "одни нули")
+      - name: никто не ответил
+        code: |
+          empty = {"max": None, "avg": None, "coldest_hour": None}
+          expect_eq(day_stats({}), empty, "пустой словарь")
+          expect_eq(day_stats({1: None}), empty, "датчик молчал")
+      - name: равные часы
+        hidden: true
+        code: |
+          expect_eq(day_stats({23: -5, 4: -5, 9: 1})["coldest_hour"], 4, "самый ранний из холодных")
+    wrong:
+      - |
+        def day_stats(readings):
+            known = {h: t for h, t in readings.items() if t is not None}
+            if not known:
+                return {"max": None, "avg": None, "coldest_hour": None}
+            return {"max": max(known.values()), "avg": round(sum(known.values()) / len(readings), 1), "coldest_hour": min(known, key=known.get)}
+
+quiz:
+  - q: "Какая проверка раскрывает `tags=[]` в параметрах?"
+    options: ["Пустой список", "Два вызова подряд", "Большой список", "Вызов с None"]
+    answer: 1
+    explain: "Второй вызов увидит данные первого."
+  - q: "`user = users.get(login).name`. Где улика?"
+    options: ["get может вернуть None, а точка сразу за ним", "Имя users", "Нет скобок", "get медленный"]
+    answer: 0
+    explain: "Для неизвестного логина будет AttributeError."
+  - q: "Сколько страниц для 10 записей по 10 вернёт `10 // 10 + 1`?"
+    options: ["1", "0", "2", "10"]
+    answer: 2
+    explain: "Формула верна всегда, кроме чисел, которые делятся нацело."
+  - q: "Как хранить цену 19,99?"
+    options: ["float 19.99", "строкой и складывать", "round(19.99)", "1999 копеек целым числом"]
+    answer: 3
+    explain: "Целые числа складываются точно."
+  - q: "Почему лучше шесть проходов с одним вопросом, чем один со всеми?"
+    options: ["Так быстрее читать", "Искать одно намного легче, чем всё сразу", "Код меняется между проходами", "Так требует PEP 8"]
+    answer: 1
+    explain: "Внимание не разбегается, и ты точно знаешь, что проверил."

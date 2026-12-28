@@ -1,0 +1,47 @@
+title: Самый активный автор
+difficulty: 2
+after: 12-ai-review
+task: |
+  `top_author(posts)`: `posts` это список словарей с ключом `author`. Вернуть имя того, у кого больше всего постов, при равенстве первого по алфавиту. Нет постов: `None`.
+code: |
+  from collections import Counter
+
+
+  def top_author(posts):
+      if posts is None:
+          return None
+      counts = Counter(p["author"] for p in posts)
+      best = counts.most_common(1)[0].count
+      names = [name for name, n in counts.items() if n == best]
+      return min(names)
+bugs:
+  - lines: [5]
+    category: edge-case
+    also: [none]
+    explanation: |
+      Проверили `None`, а пустой список пропустили: `most_common(1)` вернёт `[]`, и `[0]` упадёт с `IndexError`. Нужно `if not posts`.
+  - lines: [8]
+    category: hallucination
+    explanation: |
+      `most_common(1)[0]` это обычный кортеж `(имя, число)`. Поля `count` с числом у него нет: есть метод кортежа с таким именем, поэтому строка не падает, а сравнение `n == best` просто никогда не верно. Нужно `[0][1]`.
+fixed: |
+  from collections import Counter
+
+
+  def top_author(posts):
+      if not posts:
+          return None
+      counts = Counter(p["author"] for p in posts)
+      best = counts.most_common(1)[0][1]
+      names = [name for name, n in counts.items() if n == best]
+      return min(names)
+tests:
+  - name: один лидер
+    code: |
+      expect_eq(top_author([{"author": "Б"}, {"author": "А"}, {"author": "Б"}]), "Б", "лидер Б")
+  - name: равенство
+    code: |
+      expect_eq(top_author([{"author": "Б"}, {"author": "А"}]), "А", "поровну")
+  - name: нет постов
+    code: |
+      expect_eq(top_author([]), None, "пустой список")

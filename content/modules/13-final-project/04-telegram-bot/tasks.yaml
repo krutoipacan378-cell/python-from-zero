@@ -1,0 +1,244 @@
+title: "Проект: Telegram-бот"
+minutes: 150
+summary: "Бот-копилка: разбор сообщений, ядро с памятью для каждого, круг опроса без повторов, чужие баги."
+topics: [project, api, bot]
+
+tasks:
+  - id: bot-parse
+    kind: code
+    title: "Этап 1: понять сообщение"
+    difficulty: 3
+    topics: [strings, edge-cases]
+    prompt: |
+      Напиши `parse_expense(text)`. `"кофе 150"` превращается в `("кофе", 15000)`: название и сумма в **копейках**. Название может быть из нескольких слов: `"такси до дома 420,50"`. Сумма стоит последней, с точкой или запятой, не больше двух цифр после неё.
+
+      Всё остальное даёт `None`: нет названия, нет суммы, сумма не больше нуля, `text` равен `None`.
+    starter: |
+      def parse_expense(text):
+          name, amount = text.split()
+          return name, int(amount) * 100
+    solution: |
+      import re
+
+
+      def parse_expense(text):
+          match = re.fullmatch(r"\s*(.*\S)\s+(\d+)(?:[.,](\d{1,2}))?\s*", text or "")
+          if not match:
+              return None
+          name, rub, kop = match.groups()
+          amount = int(rub) * 100 + int((kop or "").ljust(2, "0"))
+          return (name, amount) if amount > 0 else None
+    hints:
+      - "rsplit(maxsplit=1) отрезает последнее слово, всё остальное это название."
+      - "Для копеек удобнее всего работать со строкой: \"420,5\" это 420 рублей и 50 копеек."
+      - "Регулярное выражение для суммы: (\\d+)(?:[.,](\\d{1,2}))?"
+    tests:
+      - name: обычные траты
+        code: |
+          expect_eq(parse_expense("кофе 150"), ("кофе", 15000), "кофе 150")
+          expect_eq(parse_expense("  такси до дома 420,50 "), ("такси до дома", 42050), "несколько слов и запятая")
+          expect_eq((parse_expense("чай 19.99"), parse_expense("чай 0,5")), (("чай", 1999), ("чай", 50)), "копейки")
+      - name: не траты
+        code: |
+          for text in (None, "", "кофе", "150", "кофе -5", "кофе 0", "кофе сто", "кофе 1.234", "кофе 5 6x"):
+              expect_eq(parse_expense(text), None, f"parse_expense({text!r})")
+    wrong:
+      - |
+        def parse_expense(text):
+            try:
+                name, amount = text.rsplit(maxsplit=1)
+                value = int(float(amount.replace(",", ".")) * 100)
+            except (AttributeError, ValueError):
+                return None
+            return (name, value) if value > 0 else None
+
+  - id: bot-brain
+    kind: code
+    title: "Этап 2: ядро"
+    difficulty: 4
+    topics: [project, class]
+    files:
+      parse.py: |
+        def parse_expense(text):
+            parts = (text or "").rsplit(maxsplit=1)
+            if len(parts) != 2 or not parts[1].isdigit() or int(parts[1]) == 0:
+                return None
+            return parts[0], int(parts[1]) * 100
+    prompt: |
+      Файл `brain.py`. Класс `Brain` с методом `reply(user_id, text)`, который возвращает ответ строкой:
+      - `/start`: `Привет! Пиши траты так: кофе 150`;
+      - трата: `Записал: кофе, 150. Сегодня: 150`;
+      - `/today`: `кофе 150, такси 420. Всего 570`, без трат `Трат пока нет`;
+      - `/undo`: `Удалил: такси, 420`, без трат `Нечего удалять`;
+      - остальное, в том числе `None`: `Не понял. Пример: кофе 150`.
+
+      У каждого `user_id` свой список. Функция `money(kop)` уже готова.
+    starter: |
+      from parse import parse_expense
+
+
+      def money(kop):
+          return f"{kop // 100}" if kop % 100 == 0 else f"{kop / 100:.2f}"
+
+
+      class Brain:
+          def reply(self, user_id, text):
+              return "Не понял. Пример: кофе 150"
+    solution: |
+      from parse import parse_expense
+
+
+      def money(kop):
+          return f"{kop // 100}" if kop % 100 == 0 else f"{kop / 100:.2f}"
+
+
+      class Brain:
+          def __init__(self):
+              self.expenses = {}
+
+          def reply(self, user_id, text):
+              mine = self.expenses.setdefault(user_id, [])
+              if text == "/start":
+                  return "Привет! Пиши траты так: кофе 150"
+              if text == "/today":
+                  if not mine:
+                      return "Трат пока нет"
+                  items = ", ".join(f"{name} {money(kop)}" for name, kop in mine)
+                  return f"{items}. Всего {money(sum(kop for _, kop in mine))}"
+              if text == "/undo":
+                  if not mine:
+                      return "Нечего удалять"
+                  name, kop = mine.pop()
+                  return f"Удалил: {name}, {money(kop)}"
+              expense = parse_expense(text)
+              if expense is None:
+                  return "Не понял. Пример: кофе 150"
+              mine.append(expense)
+              name, kop = expense
+              return f"Записал: {name}, {money(kop)}. Сегодня: {money(sum(k for _, k in mine))}"
+    hints:
+      - "self.expenses = {} в __init__, ключ это user_id."
+      - "mine = self.expenses.setdefault(user_id, []) даёт список этого человека."
+      - "/undo это mine.pop(), но сначала проверь, что список не пуст."
+    tests:
+      - name: день с ботом
+        code: |
+          b = Brain()
+          expect_eq(b.reply(1, "/start"), "Привет! Пиши траты так: кофе 150", "/start")
+          expect_eq(b.reply(1, "кофе 150"), "Записал: кофе, 150. Сегодня: 150", "первая трата")
+          expect_eq(b.reply(1, "такси 420"), "Записал: такси, 420. Сегодня: 570", "вторая трата")
+          expect_eq(b.reply(1, "/today"), "кофе 150, такси 420. Всего 570", "/today")
+          expect_eq(b.reply(1, "/undo"), "Удалил: такси, 420", "/undo")
+          expect_eq(b.reply(1, "/today"), "кофе 150. Всего 150", "после отмены")
+      - name: пусто и мусор
+        code: |
+          b = Brain()
+          expect_eq([b.reply(1, t) for t in ("/today", "/undo", "привет", None)], ["Трат пока нет", "Нечего удалять", "Не понял. Пример: кофе 150", "Не понял. Пример: кофе 150"], "ответы")
+      - name: чужих трат не видно
+        code: |
+          b, other = Brain(), Brain()
+          b.reply(1, "кофе 150")
+          expect_eq((b.reply(2, "/today"), other.reply(1, "/today")), ("Трат пока нет", "Трат пока нет"), "другой человек и другой бот")
+
+  - id: bot-loop
+    kind: code
+    title: "Этап 3: круг опроса"
+    difficulty: 3
+    topics: [api, project]
+    prompt: |
+      Файл `loop.py`. Напиши `step(api, brain, offset)`:
+      1. `api("getUpdates", offset=offset, timeout=30)` вернёт список обновлений;
+      2. на каждое, где есть `message`, ответь: `api("sendMessage", chat_id=..., text=brain.reply(chat_id, text))`. Текста может не быть (стикер), тогда передай `None`. Обновления без `message` пропускай;
+      3. верни новый `offset`: наибольший `update_id` плюс 1. Если обновлений не было, прежний `offset`.
+    starter: |
+      def step(api, brain, offset):
+          for update in api("getUpdates", offset=offset, timeout=30):
+              message = update["message"]
+              api("sendMessage", chat_id=message["chat"]["id"], text=brain.reply(message["chat"]["id"], message["text"]))
+          return offset
+    solution: |
+      def step(api, brain, offset):
+          for update in api("getUpdates", offset=offset, timeout=30):
+              offset = max(offset, update["update_id"] + 1)
+              message = update.get("message")
+              if message is None:
+                  continue
+              chat_id = message["chat"]["id"]
+              api("sendMessage", chat_id=chat_id, text=brain.reply(chat_id, message.get("text")))
+          return offset
+    hints:
+      - "Если offset не сдвигать, бот будет отвечать на одно сообщение вечно."
+      - "update.get(\"message\") и message.get(\"text\") не упадут, если ключа нет."
+      - "offset = max(offset, update[\"update_id\"] + 1) в начале каждого шага, даже для пропущенных."
+    tests:
+      - name: ответы и offset
+        code: |
+          class Echo:
+              def reply(self, user, text):
+                  return f"{user}:{text}"
+          sent = []
+          def api(method, **p):
+              if method == "getUpdates":
+                  expect_eq(p["offset"], 5, "offset в запросе")
+                  return [
+                      {"update_id": 7, "message": {"chat": {"id": 55}, "text": "hi"}},
+                      {"update_id": 8, "edited_message": {}},
+                      {"update_id": 9, "message": {"chat": {"id": 66}, "sticker": {}}},
+                      {"update_id": 10, "poll": {}},
+                  ]
+              sent.append((p["chat_id"], p["text"]))
+          expect_eq(step(api, Echo(), 5), 11, "новый offset")
+          expect_eq(sent, [(55, "55:hi"), (66, "66:None")], "отправленные ответы")
+      - name: тишина
+        code: |
+          expect_eq(step(lambda method, **p: [], None, 42), 42, "нет обновлений")
+
+  - id: bot-bugs
+    kind: findbug
+    title: "Этап 4: напоминания"
+    difficulty: 3
+    topics: [review, security]
+    prompt: |
+      ИИ дописал напоминания. `due(reminders, now)` возвращает тексты всех, чьё время **пришло или прошло**, и удаляет их из списка. `log_error(token, error)` готовит строку для лога, токена в ней быть не должно. Отметь **две** строки с багами.
+    code: |
+      def due(reminders, now):
+          ready = []
+          for item in reminders:
+              if item["time"] <= now:
+                  ready.append(item["text"])
+                  reminders.remove(item)
+          return ready
+
+
+      def log_error(token, error):
+          text = str(error)
+          return f"ошибка {type(error).__name__}: {text}"
+    bugLines: [6, 11]
+    alsoOk: [3, 12]
+    explanation: |
+      `remove` внутри обхода перепрыгивает через соседнее напоминание. А текст сетевой ошибки содержит адрес запроса, в котором стоит токен: его надо вырезать, прежде чем писать в лог.
+    solution: |
+      def due(reminders, now):
+          ready = [item["text"] for item in reminders if item["time"] <= now]
+          reminders[:] = [item for item in reminders if item["time"] > now]
+          return ready
+
+
+      def log_error(token, error):
+          text = str(error).replace(token, "***")
+          return f"ошибка {type(error).__name__}: {text}"
+    hints:
+      - "Что происходит со списком, который меняют во время обхода?"
+      - "Вспомни, как выглядит адрес: https://api.telegram.org/bot<токен>/..."
+      - "Собери два новых списка, а в тексте ошибки сделай replace(token, \"***\")."
+    tests:
+      - name: два подряд
+        code: |
+          data = [{"time": 1, "text": "a"}, {"time": 2, "text": "b"}, {"time": 9, "text": "c"}]
+          expect_eq(due(data, 5), ["a", "b"], "что пора")
+          expect_eq([x["text"] for x in data], ["c"], "что осталось")
+      - name: токен спрятан
+        code: |
+          line = log_error("123:ABC", ConnectionError("https://api.telegram.org/bot123:ABC/getUpdates"))
+          assert "123:ABC" not in line, f"токен в логе: {line}"
+          assert "ConnectionError" in line

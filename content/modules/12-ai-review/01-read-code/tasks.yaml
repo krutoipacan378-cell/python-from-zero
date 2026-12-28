@@ -1,0 +1,294 @@
+title: Как читать чужой код
+minutes: 180
+summary: "Список требований, дорога данных, опасные места, быстрая проверка на неудобных данных."
+topics: [review, reading]
+
+tasks:
+  - id: bug-missing-requirement
+    kind: findbug
+    inline: true
+    title: Потерянное условие
+    difficulty: 2
+    topics: [review]
+    prompt: |
+      Задание было таким: «Скидка 10% для заказов от 1000 рублей, но **не больше 500 рублей** скидки. Верни цену со скидкой».
+
+      Сверь код с каждым пунктом. Отметь строку, где пункт потерялся.
+    code: |
+      def final_price(total):
+          """Скидка 10% для заказов от 1000 рублей."""
+          if total < 1000:
+              return total
+          discount = total * 0.10
+          return total - discount
+    bugLines: [5]
+    alsoOk: [6]
+    explanation: |
+      Ограничения в 500 рублей в коде просто нет, ИИ потерял хвост предложения. Для заказа на 20 000 магазин отдаст 2000 вместо 500. Нужно `min(total * 0.10, 500)`. Заметь, что и описание функции пересказывает только половину задания.
+    solution: |
+      def final_price(total):
+          """Скидка 10% для заказов от 1000 рублей, но не больше 500 рублей."""
+          if total < 1000:
+              return total
+          discount = min(total * 0.10, 500)
+          return total - discount
+    hints:
+      - "В задании три условия. Найди в коде каждое."
+      - "Какой будет скидка для заказа на 20 000?"
+      - "min(total * 0.10, 500)"
+    tests:
+      - name: обычные заказы
+        code: |
+          expect_eq((final_price(999), final_price(1000)), (999, 900), "999 и 1000")
+      - name: предел скидки
+        code: |
+          expect_eq((final_price(5000), final_price(20000)), (4500, 19500), "5000 и 20000")
+
+  - id: predict-trace-window
+    kind: predict
+    title: Проведи данные
+    difficulty: 2
+    topics: [reading, loops]
+    code: |
+      def squash(items):
+          result = []
+          last = None
+          for item in items:
+              if item != last:
+                  result.append(item)
+              last = item
+          return result
+
+      print(squash([1, 1, 2, 2, 1]))
+      print(squash([None, None, 3]))
+    output: |
+      [1, 2, 1]
+      [3]
+    explanation: |
+      Функция убирает повторы **подряд**. А вот начальное `last = None` совпало с настоящими данными, и оба `None` пропали. Начальное значение, которое может встретиться в данных, это тихий баг.
+
+  - id: spec-to-checks
+    kind: code
+    title: Задание в проверки
+    difficulty: 3
+    topics: [review, tests]
+    prompt: |
+      Задание для ИИ: «`nickname_ok(name)`: ник годится, если в нём **от 3 до 12** символов, только латинские буквы, цифры и `_`, и он **не начинается с цифры**».
+
+      Напиши `check(func)`: вызывает переданную функцию на выбранных тобой никах и возвращает `True`, если все ответы верны, иначе `False`. Мы передадим правильную функцию и пять сломанных.
+    starter: |
+      def check(func):
+          return func("anna_99") is True
+    solution: |
+      def check(func):
+          good = ["anna_99", "abc", "a" * 12, "_x1", "ANNA"]
+          bad = ["ab", "a" * 13, "9lives", "", "аня", "a-b-c", "a b c"]
+          return all(func(name) for name in good) and not any(func(name) for name in bad)
+    hints:
+      - "На каждое условие нужны хороший и плохой пример."
+      - "Границы длины: 2, 3, 12 и 13 символов."
+      - "Плохие: \"9lives\", \"аня\" (кириллица), \"a-b-c\"."
+    tests:
+      - name: правильная функция
+        code: |
+          import re
+          assert check(lambda n: bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{2,11}", n))), "check забраковала правильную функцию"
+      - name: ошибки в длине
+        code: |
+          import re
+          assert not check(lambda n: bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{1,11}", n))), "не замечено: пропускает 2 символа"
+          assert not check(lambda n: bool(re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{2,}", n))), "не замечено: пропускает 13 символов и больше"
+      - name: забыта цифра в начале
+        code: |
+          import re
+          assert not check(lambda n: bool(re.fullmatch(r"[A-Za-z0-9_]{3,12}", n))), "не замечено: ник может начаться с цифры"
+      - name: кириллица
+        code: |
+          assert not check(lambda n: 3 <= len(n) <= 12 and n.isidentifier()), "не замечено: пропускает кириллицу"
+      - name: слишком строгая
+        hidden: true
+        code: |
+          import re
+          assert not check(lambda n: bool(re.fullmatch(r"[a-z_][a-z0-9_]{2,11}", n))), "не замечено: запрещает большие буквы"
+    wrong:
+      - |
+        def check(func):
+            return func("anna_99") and not func("ab") and not func("9lives")
+
+  - id: bug-two-in-report
+    kind: findbug
+    title: Отчёт за месяц
+    difficulty: 3
+    topics: [review]
+    prompt: |
+      Задание: «Верни названия **трёх самых дорогих** товаров, которые **есть в наличии**. Самый дорогой первым». Здесь **два** бага. Отметь обе строки.
+    code: |
+      def top_products(products):
+          available = []
+          for product in products:
+              if product["count"] >= 0:
+                  available.append(product)
+          available.sort(key=lambda p: p["price"])
+          return [p["name"] for p in available[:3]]
+    bugLines: [4, 6]
+    alsoOk: [7]
+    explanation: |
+      `count >= 0` пропускает товары с нулевым остатком: «есть в наличии» значит `> 0`. А сортировка идёт от дешёвых, поэтому срез берёт три самых дешёвых. Не хватает `reverse=True`.
+    solution: |
+      def top_products(products):
+          available = []
+          for product in products:
+              if product["count"] > 0:
+                  available.append(product)
+          available.sort(key=lambda p: p["price"], reverse=True)
+          return [p["name"] for p in available[:3]]
+    hints:
+      - "Сверь каждую строку с одним из условий."
+      - "Товар с нулевым остатком есть в наличии?"
+      - "По умолчанию sort идёт от меньшего к большему."
+    tests:
+      - name: порядок
+        code: |
+          data = [{"name": n, "price": p, "count": 1} for n, p in (("a", 1), ("b", 9), ("c", 5), ("d", 7))]
+          expect_eq(top_products(data), ["b", "d", "c"], "три дорогих")
+      - name: наличие
+        code: |
+          data = [{"name": "a", "price": 5, "count": 0}, {"name": "b", "price": 1, "count": 2}]
+          expect_eq(top_products(data), ["b"], "товар a закончился")
+
+  - id: explain-by-example
+    kind: code
+    title: Разгадай функцию
+    difficulty: 3
+    topics: [reading]
+    prompt: |
+      Claude прислал функцию без описания. Прочитай её и заполни `ANSWERS`: что она вернёт для каждого входа. Запускать её нечестно, сначала предскажи сам.
+
+      Затем напиши `simple(text)`: то же самое, но понятно, без вложенных циклов с индексами.
+    starter: |
+      def mystery(text):
+          r = ""
+          i = 0
+          while i < len(text):
+              j = i
+              while j < len(text) and text[j] == text[i]:
+                  j += 1
+              r += text[i] + (str(j - i) if j - i > 1 else "")
+              i = j
+          return r
+
+
+      ANSWERS = {
+          "aaab": "",
+          "abc": "",
+          "": "",
+      }
+
+
+      def simple(text):
+          pass
+    solution: |
+      from itertools import groupby
+
+
+      def mystery(text):
+          r = ""
+          i = 0
+          while i < len(text):
+              j = i
+              while j < len(text) and text[j] == text[i]:
+                  j += 1
+              r += text[i] + (str(j - i) if j - i > 1 else "")
+              i = j
+          return r
+
+
+      ANSWERS = {
+          "aaab": "a3b",
+          "abc": "abc",
+          "": "",
+      }
+
+
+      def simple(text):
+          parts = []
+          for letter, group in groupby(text):
+              count = len(list(group))
+              parts.append(letter if count == 1 else f"{letter}{count}")
+          return "".join(parts)
+    hints:
+      - "j убегает вперёд, пока буквы одинаковые. Что тогда значит j - i?"
+      - "Одинаковые буквы подряд превращаются в букву и число, одиночные остаются."
+      - "В simple поможет itertools.groupby или цикл с счётчиком повторов."
+    tests:
+      - name: предсказания
+        code: |
+          expect_eq(ANSWERS, {"aaab": "a3b", "abc": "abc", "": ""}, "ANSWERS")
+      - name: simple отвечает так же
+        code: |
+          for text in ("", "a", "aaab", "abc", "aabbaa", "zzzzzzzzzzzz"):
+              expect_eq(simple(text), mystery(text), f"simple({text!r})")
+      - name: simple написана заново
+        hidden: true
+        code: |
+          import inspect
+          assert "mystery" not in SOURCE.split("def simple")[1], "simple не должна вызывать mystery"
+
+  - id: bug-lost-return
+    kind: findbug
+    title: Дорога без ответа
+    difficulty: 2
+    topics: [reading, functions]
+    prompt: |
+      Функция ищет, с какого индекса начинается слово, и возвращает `-1`, если его нет. На слове в тексте работает, без слова возвращает странное. Найди строку.
+    code: |
+      def find_word(words, target):
+          for i, word in enumerate(words):
+              if word.lower() == target.lower():
+                  return i
+              else:
+                  -1
+    bugLines: [6]
+    alsoOk: [5]
+    explanation: |
+      Строка `-1` вычисляет число и выбрасывает его, `return` забыли. Но просто дописать `return -1` здесь нельзя: функция сдалась бы на первом же неподходящем слове. Ответ «не нашёл» ставят после цикла.
+    solution: |
+      def find_word(words, target):
+          for i, word in enumerate(words):
+              if word.lower() == target.lower():
+                  return i
+          return -1
+    hints:
+      - "Что делает строка, в которой просто написано число?"
+      - "Когда можно быть уверенным, что слова нет?"
+      - "return -1 после цикла, без отступа внутри него."
+    tests:
+      - name: слово есть
+        code: |
+          expect_eq(find_word(["да", "Нет", "да"], "нет"), 1, "второе слово")
+      - name: слова нет
+        code: |
+          expect_eq(find_word(["да"], "нет"), -1, "нет слова")
+          expect_eq(find_word([], "нет"), -1, "пустой список")
+
+quiz:
+  - q: "С чего начать проверку кода от ИИ?"
+    options: ["С первой строки", "С запуска", "С самого длинного куска", "Со списка требований из задания"]
+    answer: 3
+    explain: "Иначе не заметишь того, чего в коде нет."
+  - q: "Какой баг ИИ труднее всего увидеть глазами?"
+    options: ["Опечатку в имени", "Пропущенное условие", "Лишнюю скобку", "Плохой отступ"]
+    answer: 1
+    explain: "Строки, которой нет, глаз не замечает."
+  - q: "`return data[0]` в функции поиска. Первый вопрос?"
+    options: ["А если data пустой?", "Почему не data[1]?", "Нужен ли return?", "Какой тип у data[0]?"]
+    answer: 0
+    explain: "Пустой результат даст IndexError."
+  - q: "Ты не понимаешь кусок кода, но он работает. Что делать?"
+    options: ["Принять", "Удалить", "Разобраться или попросить проще", "Добавить комментарий «не трогать»"]
+    answer: 2
+    explain: "Сломается он в худший момент, и чинить придётся вслепую."
+  - q: "Функция с `if ... return x` без else. Что она вернёт, если условие ложно?"
+    options: ["x", "False", "Ошибку", "None"]
+    answer: 3
+    explain: "Дорога без return всегда возвращает None."

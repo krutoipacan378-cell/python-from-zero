@@ -1,0 +1,209 @@
+title: Выдуманные функции
+minutes: 170
+summary: "Методы из других языков, несуществующие параметры и библиотеки, тихие подмены. Как проверить за десять секунд."
+topics: [review, hallucination]
+
+tasks:
+  - id: bug-fake-method
+    kind: findbug
+    inline: true
+    title: Метод-призрак
+    difficulty: 1
+    topics: [hallucination]
+    prompt: |
+      Функция считает, сколько строк содержат слово. Одного из методов в Python не существует. Найди строку.
+    code: |
+      def count_lines(lines, word):
+          count = 0
+          for line in lines:
+              if line.lower().contains(word.lower()):
+                  count += 1
+          return count
+    bugLines: [4]
+    explanation: |
+      `contains` есть у строк в Java и C#, а в Python пишут `word in line`. Проверить можно за секунду: `hasattr("", "contains")` вернёт `False`. Заметь: на пустом списке строк функция не упадёт.
+    solution: |
+      def count_lines(lines, word):
+          count = 0
+          for line in lines:
+              if word.lower() in line.lower():
+                  count += 1
+          return count
+    hints:
+      - "Какие методы здесь вызываются? Все ли тебе знакомы?"
+      - "Проверь каждый через hasattr(\"\", \"имя\")."
+      - "В Python проверка вхождения это оператор in."
+    tests:
+      - name: считает строки
+        code: |
+          expect_eq(count_lines(["Ошибка сети", "всё хорошо", "ОШИБКА диска"], "ошибка"), 2, "строк с ошибкой")
+          expect_eq(count_lines([], "x"), 0, "нет строк")
+
+  - id: real-or-fake
+    kind: code
+    title: Детектор выдумок
+    difficulty: 2
+    topics: [hallucination, builtins]
+    prompt: |
+      Напиши `fake_methods(value, names)`: вернуть из списка имён те, которых у значения **нет** как методов, в том же порядке. Имя, которое есть, но не вызывается как функция, тоже считается выдумкой.
+    starter: |
+      def fake_methods(value, names):
+          pass
+    solution: |
+      def fake_methods(value, names):
+          return [name for name in names if not callable(getattr(value, name, None))]
+    hints:
+      - "getattr(value, name, None) достаёт атрибут или None."
+      - "callable(x) отвечает, можно ли это вызвать."
+      - "Оставь имена, для которых not callable(getattr(value, name, None))."
+    tests:
+      - name: список
+        code: |
+          expect_eq(fake_methods([], ["append", "push", "pop", "length"]), ["push", "length"], "методы списка")
+      - name: строка
+        code: |
+          expect_eq(fake_methods("", ["contains", "strip", "reverse", "removesuffix"]), ["contains", "reverse"], "методы строки")
+      - name: атрибут, но не метод
+        hidden: true
+        code: |
+          expect_eq(fake_methods(5, ["real", "bit_length"]), ["real"], "у числа real это значение")
+    wrong:
+      - |
+        def fake_methods(value, names):
+            return [n for n in names if not hasattr(value, n)]
+
+  - id: translate-from-js
+    kind: code
+    title: Переведи на Python
+    difficulty: 2
+    topics: [hallucination, strings]
+    prompt: |
+      ИИ написал функцию наполовину на JavaScript. Исправь **все** выдумки, логику не меняй. `tag_cloud(text)`: список уникальных слов длиннее 3 букв, строчными, в порядке появления, каждое с `#` впереди.
+    starter: |
+      def tag_cloud(text):
+          tags = []
+          for word in text.toLowerCase().split():
+              if word.length > 3 and !tags.includes("#" + word):
+                  tags.push("#" + word)
+          return tags
+    solution: |
+      def tag_cloud(text):
+          tags = []
+          for word in text.lower().split():
+              if len(word) > 3 and "#" + word not in tags:
+                  tags.append("#" + word)
+          return tags
+    hints:
+      - "toLowerCase() это lower()."
+      - "Длина: len(word). Отрицание: not. Проверка: in."
+      - "push это append."
+    tests:
+      - name: теги
+        code: |
+          expect_eq(tag_cloud("Python это язык и python ЯЗЫК для всех"), ["#python", "#язык", "#всех"], "tag_cloud")
+          expect_eq(tag_cloud(""), [], "пустой текст")
+
+  - id: predict-strip
+    kind: predict
+    title: Что срежет strip
+    difficulty: 3
+    topics: [hallucination, strings]
+    code: |
+      print("data.txt".strip(".txt"))
+      print("text.txt".strip(".txt"))
+      print("text.txt".removesuffix(".txt"))
+      print("report.csv".replace(".csv", "").upper())
+    output: |
+      data
+      e
+      text
+      REPORT
+    explanation: |
+      `strip(".txt")` снимает с обоих концов любые буквы из набора `.`, `t`, `x`. Для `data.txt` случайно вышло верно, поэтому баг прошёл проверку. От `text.txt` осталась одна `e`.
+
+  - id: bug-returns-none
+    kind: findbug
+    title: Пропавший список
+    difficulty: 2
+    topics: [hallucination, none]
+    prompt: |
+      Функция должна вернуть имена по алфавиту без повторов. Возвращает `None`. Найди строку.
+    code: |
+      def tidy(names):
+          unique = list(set(names))
+          result = unique.sort()
+          return result
+    bugLines: [3]
+    alsoOk: [4]
+    explanation: |
+      `list.sort()` сортирует на месте и возвращает `None`. Новый список возвращает `sorted(...)`. То же самое с `append`, `reverse`, `random.shuffle`: они меняют список и ничего не отдают.
+    solution: |
+      def tidy(names):
+          return sorted(set(names))
+    hints:
+      - "Что возвращает метод sort?"
+      - "Есть функция с похожим именем, которая отдаёт новый список."
+      - "return sorted(set(names))"
+    tests:
+      - name: по алфавиту
+        code: |
+          expect_eq(tidy(["Вера", "Аня", "Вера"]), ["Аня", "Вера"], "tidy")
+
+  - id: bug-wrong-kwarg
+    kind: findbug
+    title: Почти настоящий параметр
+    difficulty: 3
+    topics: [hallucination, json]
+    prompt: |
+      Сохранение настроек падает на второй строке функции. Найди строку с выдуманным параметром. Кириллица в файле должна остаться читаемой.
+    code: |
+      import json
+
+
+      def save(path, settings):
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(settings, f, indent=2, ascii=False)
+          return path
+    bugLines: [6]
+    explanation: |
+      Параметр называется `ensure_ascii`. Ошибка `unexpected keyword argument 'ascii'` прямо на это указывает. Но файл к этому моменту уже открыт на запись, то есть старые настройки стёрты: выдумка дорого обошлась.
+    solution: |
+      import json
+
+
+      def save(path, settings):
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(settings, f, indent=2, ensure_ascii=False)
+          return path
+    hints:
+      - "Посмотри описание: help(json.dump)."
+      - "Похожий параметр отвечает за кириллицу."
+      - "ensure_ascii=False"
+    tests:
+      - name: сохраняет кириллицу
+        code: |
+          save("s.json", {"имя": "Аня"})
+          text = open("s.json", encoding="utf-8").read()
+          assert "Аня" in text, f"в файле нет читаемого имени: {text}"
+
+quiz:
+  - q: "ИИ написал `text.contains(\"a\")`. Как проверить, есть ли такой метод?"
+    options: ["Спросить ИИ ещё раз", "hasattr(\"\", \"contains\")", "Поставить библиотеку", "Перезапустить Python"]
+    answer: 1
+    explain: "Python сам знает, что у строк есть, а чего нет."
+  - q: "`ModuleNotFoundError: No module named 'easy_csv_pro'`. Что сделать первым?"
+    options: ["pip install easy_csv_pro", "Удалить import", "Найти её на pypi.org и посмотреть, кто автор", "Переименовать свой файл"]
+    answer: 2
+    explain: "Имя могли выдумать, а кто-то мог положить под ним вредный код."
+  - q: "Чему равно `result` после `result = items.append(5)`?"
+    options: ["None", "Списку с пятёркой", "5", "Длине списка"]
+    answer: 0
+    explain: "append меняет список и ничего не возвращает."
+  - q: "`\"xmas.txt\".strip(\".txt\")` вернёт..."
+    options: ["\"xmas\"", "\"xmas.txt\"", "ошибку", "\"mas\""]
+    answer: 3
+    explain: "strip срезал и первую букву x: она есть в наборе."
+  - q: "Что прислать ИИ, чтобы он меньше выдумывал?"
+    options: ["«Не ошибайся»", "Кусок документации и точный текст ошибки", "Больше восклицательных знаков", "Весь проект без пояснений"]
+    answer: 1
+    explain: "Факты в запросе полезнее просьбы стараться."

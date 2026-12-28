@@ -1,0 +1,370 @@
+title: "Проект: трекер задач"
+minutes: 150
+summary: "Программа для терминала с базой SQLite: хранилище, команды, оболочка, поиск поломок."
+topics: [project, sqlite, cli]
+
+tasks:
+  - id: tracker-store
+    kind: code
+    title: "Этап 1: хранилище"
+    difficulty: 3
+    topics: [sqlite]
+    prompt: |
+      Файл `store.py`. Напиши:
+      - `open_db(path)`: подключиться, создать таблицу `tasks (id, title, done)`, если её нет, вернуть подключение;
+      - `add(db, title)`: вернуть номер новой задачи;
+      - `all_tasks(db)`: список кортежей `(id, title, done)`, где `done` это `True` или `False`. Сначала невыполненные, внутри по номеру;
+      - `finish(db, task_id)` и `delete(db, task_id)`: вернуть название задачи или `None`, если такой нет.
+
+      Каждое изменение сохраняй сразу.
+    starter: |
+      import sqlite3
+
+
+      def open_db(path):
+          db = sqlite3.connect(path)
+          return db
+    solution: |
+      import sqlite3
+
+
+      def open_db(path):
+          db = sqlite3.connect(path)
+          db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)")
+          return db
+
+
+      def add(db, title):
+          with db:
+              return db.execute("INSERT INTO tasks (title) VALUES (?)", (title,)).lastrowid
+
+
+      def all_tasks(db):
+          rows = db.execute("SELECT id, title, done FROM tasks ORDER BY done, id")
+          return [(task_id, title, bool(done)) for task_id, title, done in rows]
+
+
+      def title_of(db, task_id):
+          row = db.execute("SELECT title FROM tasks WHERE id = ?", (task_id,)).fetchone()
+          return row[0] if row else None
+
+
+      def finish(db, task_id):
+          title = title_of(db, task_id)
+          with db:
+              db.execute("UPDATE tasks SET done = 1 WHERE id = ?", (task_id,))
+          return title
+
+
+      def delete(db, task_id):
+          title = title_of(db, task_id)
+          with db:
+              db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+          return title
+    hints:
+      - "CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)"
+      - "ORDER BY done, id: ноль идёт раньше единицы."
+      - "Название пригодится в двух функциях, вынеси его поиск в отдельную."
+    tests:
+      - name: добавить и показать
+        code: |
+          db = open_db(":memory:")
+          expect_eq((add(db, "хлеб"), add(db, "it's ok")), (1, 2), "номера")
+          expect_eq(all_tasks(db), [(1, "хлеб", False), (2, "it's ok", False)], "список")
+      - name: отметить и удалить
+        code: |
+          db = open_db(":memory:")
+          for t in ("a", "b", "c"):
+              add(db, t)
+          expect_eq((finish(db, 1), finish(db, 9)), ("a", None), "finish(1), finish(9)")
+          expect_eq(all_tasks(db), [(2, "b", False), (3, "c", False), (1, "a", True)], "невыполненные первыми")
+          expect_eq((delete(db, 2), delete(db, 2)), ("b", None), "delete(2) дважды")
+      - name: переживает перезапуск
+        code: |
+          db = open_db("todo.db")
+          add(db, "хлеб")
+          finish(db, 1)
+          db.close()
+          expect_eq(all_tasks(open_db("todo.db")), [(1, "хлеб", True)], "после закрытия и открытия")
+    wrong:
+      - |
+        import sqlite3
+
+
+        def open_db(path):
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0)")
+            return db
+
+
+        def add(db, title):
+            return db.execute("INSERT INTO tasks (title) VALUES (?)", (title,)).lastrowid
+
+
+        def all_tasks(db):
+            return [(i, t, bool(d)) for i, t, d in db.execute("SELECT id, title, done FROM tasks ORDER BY done, id")]
+
+
+        def finish(db, task_id):
+            row = db.execute("SELECT title FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            db.execute("UPDATE tasks SET done = 1 WHERE id = ?", (task_id,))
+            return row[0] if row else None
+
+
+        def delete(db, task_id):
+            row = db.execute("SELECT title FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+            return row[0] if row else None
+
+  - id: tracker-commands
+    kind: code
+    title: "Этап 2: команды"
+    difficulty: 3
+    topics: [project, exceptions]
+    files: &tracker
+      store.py: |
+        import sqlite3
+
+
+        def open_db(path):
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE IF NOT EXISTS tasks (id INTEGER PRIMARY KEY, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)")
+            return db
+
+
+        def add(db, title):
+            with db:
+                return db.execute("INSERT INTO tasks (title) VALUES (?)", (title,)).lastrowid
+
+
+        def all_tasks(db):
+            rows = db.execute("SELECT id, title, done FROM tasks ORDER BY done, id")
+            return [(task_id, title, bool(done)) for task_id, title, done in rows]
+
+
+        def title_of(db, task_id):
+            row = db.execute("SELECT title FROM tasks WHERE id = ?", (task_id,)).fetchone()
+            return row[0] if row else None
+
+
+        def finish(db, task_id):
+            title = title_of(db, task_id)
+            with db:
+                db.execute("UPDATE tasks SET done = 1 WHERE id = ?", (task_id,))
+            return title
+
+
+        def delete(db, task_id):
+            title = title_of(db, task_id)
+            with db:
+                db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+            return title
+    prompt: |
+      Файл `commands.py`. `store.py` из первого этапа уже лежит рядом. Напиши `execute(db, words)`, которая возвращает **текст** ответа:
+      - `["add", "купить", "хлеб"]`: `Добавлена задача 1` (слова склеиваются пробелом);
+      - `["list"]`: строки вида `1 [ ] купить хлеб`, у выполненных `[x]`; нет задач: `Задач нет`;
+      - `["done", "1"]`: `Готово: купить хлеб`;
+      - `["delete", "1"]`: `Удалена задача 1`.
+
+      Всё неправильное бросает `UsageError` с понятным текстом: пустой список, незнакомая команда, `add` без текста, номер не число, такой задачи нет.
+    starter: |
+      import store
+
+
+      class UsageError(Exception):
+          """Пользователь ввёл что-то не то."""
+
+
+      def execute(db, words):
+          pass
+    solution: |
+      import store
+
+
+      class UsageError(Exception):
+          """Пользователь ввёл что-то не то."""
+
+
+      def task_number(args):
+          if len(args) != 1 or not args[0].isdigit():
+              raise UsageError("нужен один номер задачи, например: done 3")
+          return int(args[0])
+
+
+      def execute(db, words):
+          if not words:
+              raise UsageError("команды: add, list, done, delete")
+          command, *args = words
+
+          if command == "add":
+              title = " ".join(args).strip()
+              if not title:
+                  raise UsageError("напиши текст задачи")
+              return f"Добавлена задача {store.add(db, title)}"
+
+          if command == "list":
+              tasks = store.all_tasks(db)
+              if not tasks:
+                  return "Задач нет"
+              return "\n".join(f"{task_id} [{'x' if done else ' '}] {title}" for task_id, title, done in tasks)
+
+          if command in ("done", "delete"):
+              number = task_number(args)
+              title = store.finish(db, number) if command == "done" else store.delete(db, number)
+              if title is None:
+                  raise UsageError(f"нет задачи {number}")
+              return f"Готово: {title}" if command == "done" else f"Удалена задача {number}"
+
+          raise UsageError(f"не знаю команду {command!r}")
+    hints:
+      - "command, *args = words отделяет команду от остального."
+      - "Проверку номера вынеси в отдельную функцию: она нужна дважды."
+      - "store.finish вернула None, значит такой задачи нет: raise UsageError."
+    tests:
+      - name: обычный день
+        code: |
+          import store
+          db = store.open_db(":memory:")
+          expect_eq(execute(db, ["list"]), "Задач нет", "пустой список")
+          expect_eq(execute(db, ["add", "купить", "хлеб"]), "Добавлена задача 1", "add")
+          execute(db, ["add", "позвонить"])
+          expect_eq(execute(db, ["done", "1"]), "Готово: купить хлеб", "done 1")
+          expect_eq(execute(db, ["list"]), "2 [ ] позвонить\n1 [x] купить хлеб", "list")
+          expect_eq(execute(db, ["delete", "2"]), "Удалена задача 2", "delete 2")
+      - name: ошибки пользователя
+        code: |
+          import store
+          db = store.open_db(":memory:")
+          for words in ([], ["fly"], ["add"], ["add", "  "], ["done"], ["done", "abc"], ["done", "7"], ["delete", "7"]):
+              try:
+                  execute(db, words)
+              except UsageError as e:
+                  assert str(e), f"для {words} нужен текст ошибки"
+              else:
+                  assert False, f"{words} должно давать UsageError"
+
+  - id: tracker-main
+    kind: code
+    title: "Этап 3: оболочка"
+    difficulty: 2
+    topics: [project, terminal]
+    files:
+      store.py: |
+        def open_db(path):
+            return {"path": path}
+      commands.py: |
+        class UsageError(Exception):
+            pass
+
+
+        def execute(db, words):
+            if words == ["list"]:
+                return f"база {db['path']}"
+            if words == ["bug"]:
+                raise ZeroDivisionError("ошибка в программе")
+            raise UsageError("не знаю команду")
+    prompt: |
+      Файл `todo.py`. Напиши `main(argv, path="todo.db")`: открыть базу, выполнить команду, напечатать ответ и вернуть `0`. При `UsageError` напечатать `Ошибка: <текст>` и вернуть `1`. Любая другая ошибка это баг в программе, её **не прячь**.
+
+      Файлы `store.py` и `commands.py` здесь заменены маленькими подделками.
+    starter: |
+      import commands
+      import store
+
+
+      def main(argv, path="todo.db"):
+          pass
+    solution: |
+      import commands
+      import store
+
+
+      def main(argv, path="todo.db"):
+          db = store.open_db(path)
+          try:
+              print(commands.execute(db, argv))
+          except commands.UsageError as e:
+              print(f"Ошибка: {e}")
+              return 1
+          return 0
+    hints:
+      - "Вся работа уже сделана в commands.execute, осталось напечатать."
+      - "except commands.UsageError as e, а не except Exception."
+      - "return 1 внутри except, return 0 в конце."
+    tests:
+      - name: успех
+        code: |
+          expect_eq(main(["list"], "x.db"), 0, "код возврата")
+          expect_eq(printed(), "база x.db\n", "вывод")
+      - name: ошибка пользователя
+        code: |
+          expect_eq(main(["fly"]), 1, "код возврата")
+          expect_eq(printed(), "Ошибка: не знаю команду\n", "вывод")
+      - name: баг не спрятан
+        code: |
+          try:
+              main(["bug"])
+          except ZeroDivisionError:
+              pass
+          else:
+              assert False, "ошибка в программе проглочена"
+
+  - id: tracker-bugs
+    kind: findbug
+    title: "Этап 4: чужая правка"
+    difficulty: 3
+    topics: [review, sqlite]
+    prompt: |
+      ИИ дописал в трекер очистку выполненных и статистику. Здесь **два** бага: один стирает лишнее, другой роняет программу на пустой базе. Отметь обе строки.
+    code: |
+      def clear_done(db):
+          """Удалить выполненные задачи, вернуть, сколько удалено."""
+          with db:
+              cursor = db.execute("DELETE FROM tasks WHERE done = 1 OR done = 0")
+          return cursor.rowcount
+
+
+      def progress(db):
+          """Процент выполненных задач, для пустой базы 0."""
+          total = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+          done = db.execute("SELECT COUNT(*) FROM tasks WHERE done = 1").fetchone()[0]
+          return round(done / total * 100)
+    bugLines: [4, 12]
+    alsoOk: [10]
+    explanation: |
+      `done = 1 OR done = 0` верно для любой строки, поэтому удаляется вообще всё. А в `progress` на пустой базе случается деление на ноль, хотя описание функции обещает 0.
+    solution: |
+      def clear_done(db):
+          """Удалить выполненные задачи, вернуть, сколько удалено."""
+          with db:
+              cursor = db.execute("DELETE FROM tasks WHERE done = 1")
+          return cursor.rowcount
+
+
+      def progress(db):
+          """Процент выполненных задач, для пустой базы 0."""
+          total = db.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+          if total == 0:
+              return 0
+          done = db.execute("SELECT COUNT(*) FROM tasks WHERE done = 1").fetchone()[0]
+          return round(done / total * 100)
+    hints:
+      - "Прочитай условие DELETE: какая строка под него не подходит?"
+      - "Чему равен total в пустой базе?"
+      - "WHERE done = 1 и проверка if total == 0."
+    tests:
+      - name: удаляет только выполненные
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER)")
+          db.executemany("INSERT INTO tasks (title, done) VALUES (?, ?)", [("a", 1), ("b", 0), ("c", 1)])
+          expect_eq(progress(db), 67, "процент")
+          expect_eq(clear_done(db), 2, "удалено")
+          expect_eq(db.execute("SELECT title FROM tasks").fetchall(), [("b",)], "осталось")
+      - name: пустая база
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER)")
+          expect_eq(progress(db), 0, "процент без задач")

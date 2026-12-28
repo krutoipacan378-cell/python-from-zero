@@ -1,0 +1,332 @@
+title: Безопасность
+minutes: 220
+summary: "SQL-инъекции, eval, path traversal, команды оболочки, секреты, XSS и забытая проверка прав."
+topics: [security, review]
+
+tasks:
+  - id: bug-eval-config
+    kind: findbug
+    inline: true
+    title: Настройки из файла
+    difficulty: 2
+    topics: [security, eval]
+    prompt: |
+      Функция читает список любимых тем пользователя, который приходит текстом вида `["python", "sql"]`. Найди строку, через которую можно выполнить чужой код.
+    code: |
+      def load_topics(text):
+          """Темы из профиля пользователя."""
+          topics = eval(text)
+          return [str(t).lower() for t in topics]
+    bugLines: [3]
+    explanation: |
+      `eval` выполнит всё, что написано в профиле. Для данных есть `json.loads`: он понимает списки, строки и числа, а код не выполняет никогда.
+    solution: |
+      import json
+
+
+      def load_topics(text):
+          """Темы из профиля пользователя."""
+          topics = json.loads(text)
+          return [str(t).lower() for t in topics]
+    hints:
+      - "Кто пишет этот текст?"
+      - "Какая функция выполняет строку как программу?"
+      - "json.loads(text)"
+    tests:
+      - name: обычный профиль
+        code: |
+          expect_eq(load_topics('["Python", "SQL"]'), ["python", "sql"], "темы")
+      - name: чужой код не выполняется
+        code: |
+          import os
+          try:
+              load_topics("[__import__('os').mkdir('hacked')]")
+          except Exception:
+              pass
+          assert not os.path.exists("hacked"), "код из профиля выполнился: появилась папка hacked"
+
+  - id: safe-path
+    kind: code
+    title: Только из этой папки
+    difficulty: 3
+    topics: [security, path-traversal]
+    files:
+      files/report.txt: "отчёт"
+      files/2025/may.txt: "май"
+      secret.txt: "пароль"
+    prompt: |
+      Напиши `read_file(name)`: читает файл из папки `files` и возвращает текст. Подпапки разрешены. Всё, что ведёт наружу (`../secret.txt`, `/etc/passwd`, `2025/../../secret.txt`), должно давать `PermissionError`. Нет файла: пусть летит обычная `FileNotFoundError`.
+    starter: |
+      from pathlib import Path
+
+      BASE = Path("files")
+
+
+      def read_file(name):
+          return (BASE / name).read_text(encoding="utf-8")
+    solution: |
+      from pathlib import Path
+
+      BASE = Path("files")
+
+
+      def read_file(name):
+          base = BASE.resolve()
+          path = (base / name).resolve()
+          if not path.is_relative_to(base):
+              raise PermissionError(f"нельзя читать {name!r}")
+          return path.read_text(encoding="utf-8")
+    hints:
+      - "resolve() убирает все .. и делает путь полным."
+      - "Полным должен быть и сам BASE, иначе сравнение не сработает."
+      - "if not path.is_relative_to(base): raise PermissionError"
+    tests:
+      - name: разрешённые файлы
+        code: |
+          expect_eq((read_file("report.txt"), read_file("2025/may.txt")), ("отчёт", "май"), "файлы внутри папки")
+      - name: побег наружу
+        code: |
+          for name in ("../secret.txt", "2025/../../secret.txt", "/etc/passwd"):
+              try:
+                  read_file(name)
+              except PermissionError:
+                  continue
+              except FileNotFoundError:
+                  assert False, f"{name}: программа попыталась открыть файл снаружи"
+              assert False, f"{name}: прочитан файл снаружи"
+      - name: соседняя папка с похожим именем
+        code: |
+          import os
+          os.makedirs("files_private", exist_ok=True)
+          open("files_private/x.txt", "w").write("нельзя")
+          try:
+              read_file("../files_private/x.txt")
+          except PermissionError:
+              pass
+          else:
+              assert False, "прочитан файл из files_private"
+      - name: нет файла
+        hidden: true
+        code: |
+          try:
+              read_file("нет.txt")
+          except FileNotFoundError:
+              pass
+    wrong:
+      - |
+        from pathlib import Path
+
+        BASE = Path("files")
+
+
+        def read_file(name):
+            path = (BASE / name).resolve()
+            if not str(path).startswith(str(BASE.resolve())):
+                raise PermissionError(name)
+            return path.read_text(encoding="utf-8")
+
+  - id: bug-missing-owner
+    kind: findbug
+    title: Чужая заметка
+    difficulty: 3
+    topics: [security, sqlite]
+    prompt: |
+      Таблица `notes (id, owner, text)`. Пользователь может править **только свои** заметки, на чужую нужна `PermissionError`. Инъекции здесь нет, но дыра есть. Найди запрос, который меняет данные, не спросив, чьи они.
+    code: |
+      def edit_note(db, user, note_id, text):
+          if not user:
+              raise PermissionError("сначала войди")
+          with db:
+              cursor = db.execute(
+                  "UPDATE notes SET text = ? WHERE id = ?",
+                  (text, note_id),
+              )
+          return cursor.rowcount == 1
+    bugLines: [6]
+    alsoOk: [2, 5, 7]
+    explanation: |
+      Проверили, что пользователь **вошёл**, но не что заметка **его**. Подставив чужой номер, можно переписать любую. Добавь условие `AND owner = ?` и проверь, что строка нашлась.
+    solution: |
+      def edit_note(db, user, note_id, text):
+          if not user:
+              raise PermissionError("сначала войди")
+          with db:
+              cursor = db.execute(
+                  "UPDATE notes SET text = ? WHERE id = ? AND owner = ?",
+                  (text, note_id, user),
+              )
+          if cursor.rowcount == 0:
+              raise PermissionError("это не твоя заметка")
+          return True
+    hints:
+      - "Что будет, если Борис пришлёт номер заметки Ани?"
+      - "Условие WHERE знает номер, но не хозяина."
+      - "WHERE id = ? AND owner = ?"
+    tests:
+      - name: своя заметка
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, owner TEXT, text TEXT)")
+          db.execute("INSERT INTO notes (owner, text) VALUES ('Аня', 'старое')")
+          expect_eq(edit_note(db, "Аня", 1, "новое"), True, "Аня правит своё")
+          expect_eq(db.execute("SELECT text FROM notes").fetchone()[0], "новое", "текст")
+      - name: чужая заметка
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, owner TEXT, text TEXT)")
+          db.execute("INSERT INTO notes (owner, text) VALUES ('Аня', 'старое')")
+          try:
+              edit_note(db, "Борис", 1, "взлом")
+          except PermissionError:
+              pass
+          else:
+              assert False, "Борис изменил заметку Ани"
+          expect_eq(db.execute("SELECT text FROM notes").fetchone()[0], "старое", "текст заметки Ани")
+
+  - id: calculator-without-eval
+    kind: code
+    title: Калькулятор без eval
+    difficulty: 4
+    topics: [security, eval]
+    prompt: |
+      Замени `eval`. `calculate(text)` понимает `число знак число` через пробелы: `+`, `-`, `*`, `/`. Числа могут быть дробными и отрицательными. Всё остальное, включая деление на ноль, это `ValueError`.
+    starter: |
+      def calculate(text):
+          return eval(text)
+    solution: |
+      import operator
+
+      OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
+
+
+      def calculate(text):
+          parts = text.split()
+          if len(parts) != 3 or parts[1] not in OPS:
+              raise ValueError(f"не понимаю: {text!r}")
+          left, right = float(parts[0]), float(parts[2])
+          if parts[1] == "/" and right == 0:
+              raise ValueError("на ноль делить нельзя")
+          return OPS[parts[1]](left, right)
+    hints:
+      - "text.split() должен дать ровно три части."
+      - "Знак выбирает функцию из словаря."
+      - "float(\"abc\") сам бросает ValueError, а деление на ноль проверь отдельно."
+    tests:
+      - name: четыре действия
+        code: |
+          expect_eq([calculate(t) for t in ("2 + 3", "2 - 5", "1.5 * 2", "7 / 2", "-1 * -4")], [5, -3, 3, 3.5, 4], "действия")
+      - name: всё чужое отклонено
+        code: |
+          for text in ("__import__('os')", "2 +", "", "a + b", "2 ** 3", "1 / 0", "1 + 2 + 3"):
+              try:
+                  calculate(text)
+              except ValueError:
+                  continue
+              assert False, f"{text!r} должно давать ValueError"
+      - name: eval убран
+        code: |
+          assert "eval(" not in SOURCE and "exec(" not in SOURCE, "в коде остался eval или exec"
+
+  - id: bug-leaky-log
+    kind: findbug
+    title: Болтливый лог
+    difficulty: 3
+    topics: [security, secrets]
+    prompt: |
+      Функция входа пишет события в список `log`. Для поиска проблем нужно видеть, **кто** входил, но не больше. Найди **две** строки, которые нарушают безопасность.
+    code: |
+      import random
+
+
+      def login(users, name, password, log):
+          log.append(f"вход: {name} / {password}")
+          if users.get(name) != password:
+              return None
+          token = "".join(random.choice("0123456789abcdef") for _ in range(32))
+          log.append(f"успех: {name}")
+          return token
+    bugLines: [5, 8]
+    alsoOk: [1]
+    explanation: |
+      Пароль попал в лог, а логи читают многие. И токен сделан через `random`: его последовательность предсказуема, для секретов есть `secrets.token_hex(16)`. Ещё одна беда вне этой функции: пароли сравниваются как есть, а хранить нужно хеши.
+    solution: |
+      import secrets
+
+
+      def login(users, name, password, log):
+          log.append(f"вход: {name}")
+          if users.get(name) != password:
+              return None
+          token = secrets.token_hex(16)
+          log.append(f"успех: {name}")
+          return token
+    hints:
+      - "Что увидит человек, который читает лог?"
+      - "Можно ли угадать числа из random?"
+      - "Убери пароль из первой записи, токен сделай через secrets.token_hex(16)."
+    tests:
+      - name: пароль не в логе
+        code: |
+          log = []
+          token = login({"Аня": "тайна"}, "Аня", "тайна", log)
+          assert not any("тайна" in line for line in log), f"пароль в логе: {log}"
+          assert any("Аня" in line for line in log), "имя в логе должно остаться"
+          expect_eq(len(token), 32, "длина токена")
+      - name: токен нельзя предсказать
+        code: |
+          import random
+          random.seed(1)
+          a = login({"Аня": "x"}, "Аня", "x", [])
+          random.seed(1)
+          b = login({"Аня": "x"}, "Аня", "x", [])
+          assert a != b, "при одинаковом seed токены совпали, значит их можно предсказать"
+      - name: неверный пароль
+        code: |
+          expect_eq(login({"Аня": "x"}, "Аня", "y", []), None, "неверный пароль")
+
+  - id: predict-escape
+    kind: predict
+    title: Безопасный вывод
+    difficulty: 2
+    topics: [security]
+    code: |
+      import html
+      import json
+
+      name = '<b>"Аня"</b>'
+      print(html.escape(name))
+      print(json.dumps({"n": 'a"b'}))
+      try:
+          json.loads("open('x')")
+      except ValueError:
+          print("это не данные")
+    output: |
+      &lt;b&gt;&quot;Аня&quot;&lt;/b&gt;
+      {"n": "a\"b"}
+      это не данные
+    explanation: |
+      `html.escape` превращает опасные знаки в безобидные обозначения, браузер покажет их как текст. `json.dumps` сам правильно прячет кавычки. А `json.loads` не выполняет код, а отказывается его понимать.
+
+quiz:
+  - q: "Какая улика у SQL-инъекции?"
+    options: ["Слово SELECT", "f-строка внутри execute", "Длинный запрос", "Нет commit"]
+    answer: 1
+    explain: "Значение попадает прямо в текст команды."
+  - q: "Чем заменить `eval` для текста `[1, 2, 3]`?"
+    options: ["exec", "str", "json.loads", "int"]
+    answer: 2
+    explain: "Он читает данные и не умеет выполнять код."
+  - q: "Почему проверки `\"..\" in name` мало?"
+    options: ["Путь может начинаться с / и вести куда угодно", "Она медленная", "Точки не бывают в именах", "Её хватает"]
+    answer: 0
+    explain: "Надёжно: resolve() и is_relative_to(папка)."
+  - q: "Чем сделать токен для входа?"
+    options: ["random.randint", "time.time()", "hash(name)", "secrets.token_hex"]
+    answer: 3
+    explain: "Остальное можно предсказать или подобрать."
+  - q: "`delete_order(order_id)` без инъекций и eval. Какую дыру ты всё равно проверишь?"
+    options: ["Стиль имён", "Чей это заказ и можно ли его удалить", "Скорость", "Тип order_id"]
+    answer: 1
+    explain: "Пропущенную проверку прав не видно, её надо искать специально."
