@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { award } from "@/game/profile";
 import { db, safe } from "./index";
 import type { Annotation } from "@/features/bughunt/scoring";
 
@@ -50,6 +51,7 @@ export async function saveAnswers(id: string, answers: ExamAnswers) {
 
 export async function finishExam(id: string, attempt: ExamAttempt) {
   const prev = useExams.getState().recs[id] ?? blank(id);
+  if (attempt.passed && !prev.passed) award({ xp: 100, coins: 40, text: "Экзамен сдан" });
   await put({
     id,
     passed: prev.passed || attempt.passed,

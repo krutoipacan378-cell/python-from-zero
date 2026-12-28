@@ -1,0 +1,367 @@
+- id: pair-for-gate
+  title: Пара для ворот
+  lesson: 01-big-o
+  story: Нужны две тыквы, которые вместе весят ровно TARGET. Каждый взгляд `peek(i)` стоит действия.
+  task: "Claude перебирает все пары и не укладывается в лимит. Запоминай увиденное во множестве и пройди список один раз."
+  api: [peek, count, open_gate, right, set]
+  kind: fix
+  worlds:
+    - map: |
+        S.G.H
+      setup: &peek |
+        import random
+        sizes = random.Random(4).sample(range(10, 400), 60)
+        sizes[-1], sizes[-9] = 1000, 7
+        TARGET = 1007
+        count = len(sizes)
+        def peek(i):
+            """Размер тыквы номер i. Стоит одно действие."""
+            world.tick_quiet()
+            return sizes[i]
+      gates: [[7, 1000]]
+    - map: |
+        S.G.H
+      setup: |
+        import random
+        sizes = random.Random(9).sample(range(10, 900), 60)
+        sizes[30], sizes[55] = 2000, 3
+        TARGET = 2003
+        count = len(sizes)
+        def peek(i):
+            """Размер тыквы номер i. Стоит одно действие."""
+            world.tick_quiet()
+            return sizes[i]
+      gates: [[3, 2000]]
+  max: 400
+  goal: {gate: true, home: true, actions: 100}
+  starter: |
+    pair = None
+    for i in range(count):
+        for j in range(i + 1, count):
+            if peek(i) + peek(j) == TARGET:
+                pair = sorted([peek(i), peek(j)])
+
+    right()
+    open_gate(pair)
+    right(3)
+  solution: |
+    pair = None
+    seen = set()
+    for i in range(count):
+        size = peek(i)
+        if TARGET - size in seen:
+            pair = sorted([size, TARGET - size])
+            break
+        seen.add(size)
+
+    right()
+    open_gate(pair)
+    right(3)
+  par: 11
+  hints:
+    - Для 60 тыкв перебор пар делает больше 3500 взглядов.
+    - Глядя на тыкву size, ты уже знаешь, какая ей нужна пара. Это TARGET - size.
+    - "Если TARGET - size уже в seen, пара найдена. Иначе добавь size в seen."
+
+- id: harvest-queue
+  title: Грузовик по порядку
+  lesson: 02-stack-queue
+  story: "Заказы приходят по одному, но самый срочный едет первым. Чем меньше число, тем срочнее."
+  task: "Обслужи заказы через `heapq` в порядке срочности. Каждый заказ это `(срочность, x)`: дойди до клетки x и собери её."
+  api: [heapq, orders, go_to, harvest]
+  setup: |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        Swwwww
+      setup: &q |
+        def go_to(x, y):
+            """Дойти до клетки (x, y)."""
+            px, py = pos()
+            go("right" if x > px else "left", abs(x - px))
+        orders = [(5, 1), (1, 4), (3, 2), (2, 5), (4, 3)]
+      goal: {check: [{text: "Собрать в порядке 4, 5, 2, 3, 1", code: "assert [e['x'] for e in world.events if e['a'] == 'harvest'] == [4, 5, 2, 3, 1]"}]}
+    - map: |
+        Swwwww
+      setup: |
+        def go_to(x, y):
+            """Дойти до клетки (x, y)."""
+            px, py = pos()
+            go("right" if x > px else "left", abs(x - px))
+        orders = [(9, 3), (2, 1), (7, 5), (1, 2), (8, 4)]
+      goal: {check: [{text: "Собрать в порядке 2, 1, 5, 4, 3", code: "assert [e['x'] for e in world.events if e['a'] == 'harvest'] == [2, 1, 5, 4, 3]"}]}
+  goal:
+    crops: true
+    check:
+      - text: Использовать heapq
+        code: "assert 'heappop' in SOURCE"
+  starter: |
+    import heapq
+
+    queue = []
+    for order in orders:
+        queue.append(order)
+
+    while queue:
+        urgency, x = queue.pop(0)
+        go_to(x, 0)
+        harvest()
+  solution: |
+    import heapq
+
+    queue = []
+    for order in orders:
+        heapq.heappush(queue, order)
+
+    while queue:
+        urgency, x = heapq.heappop(queue)
+        go_to(x, 0)
+        harvest()
+  par: 8
+  hints:
+    - pop(0) берёт того, кто пришёл первым, а не самого срочного.
+    - heappush кладёт в кучу, heappop достаёт самый маленький элемент.
+    - Кортежи сравниваются по первому полю, поэтому срочность стоит впереди.
+
+- id: five-looks
+  title: Пять взглядов
+  lesson: 03-search-sort
+  story: Тридцать тыкв стоят по возрастанию. Нужна первая размером не меньше TARGET.
+  task: "Найди её номер двоичным поиском: `peek(i)` разрешено вызвать не больше пяти раз. Номер это код от ворот."
+  api: [peek, count, open_gate, right]
+  worlds:
+    - map: |
+        S.G.H
+      setup: |
+        sizes = [3 * i + 2 for i in range(30)]
+        TARGET = 50
+        count = len(sizes)
+        looks = []
+        def peek(i):
+            """Размер тыквы номер i."""
+            looks.append(i)
+            world.tick_quiet()
+            return sizes[i]
+      gates: [16]
+    - map: |
+        S.G.H
+      setup: |
+        sizes = [3 * i + 2 for i in range(30)]
+        TARGET = 3
+        count = len(sizes)
+        looks = []
+        def peek(i):
+            """Размер тыквы номер i."""
+            looks.append(i)
+            world.tick_quiet()
+            return sizes[i]
+      gates: [1]
+    - map: |
+        S.G.H
+      setup: |
+        sizes = [3 * i + 2 for i in range(30)]
+        TARGET = 89
+        count = len(sizes)
+        looks = []
+        def peek(i):
+            """Размер тыквы номер i."""
+            looks.append(i)
+            world.tick_quiet()
+            return sizes[i]
+      gates: [29]
+  goal:
+    gate: true
+    home: true
+    check:
+      - text: Не больше пяти взглядов
+        code: "assert len(looks) <= 5, f'сейчас {len(looks)}'"
+  starter: |
+    low, high = 0, count
+
+    while peek(low) < TARGET:
+        low += 1
+
+    right()
+    open_gate(low)
+    right(3)
+  solution: |
+    low, high = 0, count
+
+    while low < high:
+        middle = (low + high) // 2
+        if peek(middle) < TARGET:
+            low = middle + 1
+        else:
+            high = middle
+
+    right()
+    open_gate(low)
+    right(3)
+  par: 10
+  hints:
+    - Смотри в середину и каждый раз отбрасывай половину.
+    - "Если тыква в середине мала, ответ правее: low = middle + 1."
+    - "Иначе ответ это middle или левее: high = middle. Цикл идёт, пока low < high."
+
+- id: sort-the-row
+  title: Построить тыквы
+  lesson: 03-search-sort
+  story: Тыквы стоят вразнобой, а фотограф хочет по росту.
+  task: "Расставь ряд по возрастанию. `swap(\"right\")` меняет тыкву под Питоном с правой соседкой."
+  api: [right, left, measure, swap]
+  worlds:
+    - map: |
+        5381
+      setup: "world.x = 0"
+    - map: |
+        9742
+      setup: "world.x = 0"
+  goal:
+    check:
+      - text: Ряд стоит по возрастанию
+        code: "row = [world.cells[x, 0]['size'] for x in range(world.width)]\nassert row == sorted(row), f'сейчас {row}'"
+  starter: |
+    for i in range(3):
+        here = measure()
+        right()
+        if measure() < here:
+            swap("left")
+    left(3)
+  solution: |
+    for lap in range(3):
+        for i in range(3):
+            here = measure()
+            right()
+            if measure() < here:
+                swap("left")
+        left(3)
+  par: 7
+  hints:
+    - Один проход ставит на место только самую большую тыкву.
+    - Повтори проход столько раз, сколько тыкв ещё может стоять не там.
+    - "Оберни всё в цикл: for lap in range(3):"
+
+- id: best-window
+  title: Лучшие три подряд
+  lesson: 04-patterns
+  story: Комбайн берёт ровно три соседние тыквы за один заезд.
+  task: "Найди три соседние тыквы с наибольшей суммой и собери только их. Размеры уже в списке `sizes`."
+  api: [right, harvest, sizes, sum]
+  worlds:
+    - map: |
+        S41728912
+      setup: "sizes = [4, 1, 7, 2, 8, 9, 1, 2]"
+      goal: {check: [{text: "Собрать 2, 8 и 9", code: "assert [e['x'] for e in world.events if e['a'] == 'harvest'] == [4, 5, 6]"}]}
+    - map: |
+        S99512341
+      setup: "sizes = [9, 9, 5, 1, 2, 3, 4, 1]"
+      goal: {check: [{text: "Собрать 9, 9 и 5", code: "assert [e['x'] for e in world.events if e['a'] == 'harvest'] == [1, 2, 3]"}]}
+  goal: {}
+  starter: |
+    start = 0
+    best = sum(sizes[0:3])
+
+    right(start)
+    for i in range(3):
+        right()
+        harvest()
+  solution: |
+    start = 0
+    best = sum(sizes[0:3])
+    for i in range(len(sizes) - 2):
+        total = sum(sizes[i:i + 3])
+        if total > best:
+            best = total
+            start = i
+
+    right(start)
+    for i in range(3):
+        right()
+        harvest()
+  par: 11
+  hints:
+    - Перебери все начала тройки. Их len(sizes) - 2.
+    - Сумма тройки, которая начинается с i, это sum(sizes[i:i + 3]).
+    - Если сумма больше best, запомни и её, и начало i.
+
+- id: shortest-way
+  title: Кратчайший путь
+  lesson: 05-graphs
+  story: Норы запутанные, а времени мало. Лишний шаг, и флаг закроют.
+  task: "Допиши поиск в ширину: `route` это кратчайший список направлений до флага. Стены спрашивай у `is_open(x, y)`."
+  api: [deque, is_open, go]
+  setup: |
+    def is_open(x, y):
+        """Можно ли стоять в клетке (x, y)."""
+        return world.cell(x, y)["kind"] not in ("wall", "water", "gate", "edge")
+  worlds:
+    - map: |
+        S.....
+        .####.
+        .#....
+        .#.##.
+        ...#H.
+      setup: &bfs |
+        def is_open(x, y):
+            """Можно ли стоять в клетке (x, y)."""
+            return world.cell(x, y)["kind"] not in ("wall", "water", "gate", "edge")
+        FLAG = (4, 4)
+      goal: {actions: 10}
+    - map: |
+        S#....
+        .#.##.
+        ...#H.
+        .#.#.#
+        .#....
+      setup: |
+        def is_open(x, y):
+            """Можно ли стоять в клетке (x, y)."""
+            return world.cell(x, y)["kind"] not in ("wall", "water", "gate", "edge")
+        FLAG = (4, 2)
+      goal: {actions: 10}
+  goal: {home: true}
+  starter: |
+    from collections import deque
+
+    STEPS = {"right": (1, 0), "down": (0, 1), "left": (-1, 0), "up": (0, -1)}
+
+    def find_route(start, goal):
+        queue = deque([(start, [])])
+        seen = {start}
+        while queue:
+            (x, y), route = queue.popleft()
+            if (x, y) == goal:
+                return route
+            # добавь в очередь соседние открытые клетки
+
+    for direction in find_route(pos(), FLAG) or []:
+        go(direction)
+  solution: |
+    from collections import deque
+
+    STEPS = {"right": (1, 0), "down": (0, 1), "left": (-1, 0), "up": (0, -1)}
+
+    def find_route(start, goal):
+        queue = deque([(start, [])])
+        seen = {start}
+        while queue:
+            (x, y), route = queue.popleft()
+            if (x, y) == goal:
+                return route
+            for direction, (dx, dy) in STEPS.items():
+                cell = (x + dx, y + dy)
+                if is_open(*cell) and cell not in seen:
+                    seen.add(cell)
+                    queue.append((cell, route + [direction]))
+
+    for direction in find_route(pos(), FLAG) or []:
+        go(direction)
+  par: 17
+  hints:
+    - "Соседи клетки: for direction, (dx, dy) in STEPS.items()"
+    - Клетку добавляй, только если она открыта и её ещё нет в seen.
+    - "seen.add(cell) сразу при добавлении, а в очередь идёт (cell, route + [direction])"

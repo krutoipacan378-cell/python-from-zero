@@ -19,6 +19,9 @@ import { Spinner } from "@/ui/Spinner";
 import { SnakeProgress } from "@/ui/SnakeProgress";
 import { ModuleArt } from "@/ui/ModuleArt";
 import { mdxComponents } from "./mdxComponents";
+import { useSettings } from "@/lib/settings";
+import { useProgress } from "@/db/progress";
+import { LessonPath, Missions } from "./LessonPath";
 import { TaskList } from "./Tasks";
 import { Quiz } from "./Quiz";
 import { LessonContext } from "./LessonContext";
@@ -28,6 +31,8 @@ export function LessonPage() {
   const lesson = getLesson(moduleId, lessonSlug);
   const desktop = useMedia("(min-width: 1024px)");
   const [drawer, setDrawer] = useState(false);
+  /** Grows when a link leads straight to a task: the lesson then opens at its task list. */
+  const [jump, setJump] = useState(0);
   const pane = useWorkspace((s) => s.mobilePane);
   const setPane = useWorkspace((s) => s.setMobilePane);
   const [params, setParams] = useSearchParams();
@@ -45,7 +50,8 @@ export function LessonPage() {
     const task = lesson.tasks.find((t) => t.id === id);
     if (task && (task.kind === "code" || task.kind === "findbug")) openTask({ lesson, task });
     if (task) setPane("lesson");
-    setTimeout(() => document.getElementById(`task-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 300);
+    setJump((j) => j + 1);
+    setTimeout(() => document.getElementById(`task-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 700);
     params.delete("task");
     setParams(params, { replace: true });
   }, [lesson, params, setParams, openTask, setPane]);
@@ -112,7 +118,7 @@ export function LessonPage() {
           </Panel>
           <PanelResizeHandle />
           <Panel defaultSize={44} minSize={28} className="panel min-h-0 rounded-[16px]">
-            <LessonScroll lesson={lesson} />
+            <LessonScroll lesson={lesson} jump={jump} />
           </Panel>
           <PanelResizeHandle />
           <Panel defaultSize={37} minSize={24} className="panel min-h-0 rounded-[16px]">
@@ -144,7 +150,7 @@ export function LessonPage() {
         ))}
       </div>
       <div className="min-h-0 flex-1">
-        {pane === "lesson" ? <LessonScroll lesson={lesson} /> : <Workspace />}
+        {pane === "lesson" ? <LessonScroll lesson={lesson} jump={jump} /> : <Workspace />}
       </div>
       <AnimatePresence>
         {drawer && (
@@ -179,10 +185,13 @@ function formatMinutes(min: number) {
   return m ? `${h} ч ${m} мин` : `${h} ч`;
 }
 
-function LessonScroll({ lesson }: { lesson: Lesson }) {
+function LessonScroll({ lesson, jump }: { lesson: Lesson; jump: number }) {
   const ref = useRef<HTMLDivElement>(null);
   const [Content, setContent] = useState<ComponentType<{ components?: Record<string, unknown> }> | null>(null);
   const stats = useLessonStats(lesson);
+  const byCards = useSettings((s) => s.lessonCards);
+  const setSetting = useSettings((s) => s.set);
+  const loaded = useProgress((s) => s.loaded);
   const { prev, next } = neighbours(lesson);
   const mod = getModule(lesson.moduleId);
   const lessonIndex = mod ? mod.lessons.findIndex((l) => l.id === lesson.id) : 0;
@@ -196,6 +205,13 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
       alive = false;
     };
   }, [lesson]);
+
+  if (byCards && Content && loaded)
+    return (
+      <div ref={ref} className="@container h-full overflow-y-auto">
+        <LessonPath key={`${lesson.id}-${jump}`} atTasks={jump > 0} lesson={lesson} content={Content} onAll={() => setSetting({ lessonCards: false })} />
+      </div>
+    );
 
   return (
     <div ref={ref} className="h-full overflow-y-auto">
@@ -217,6 +233,9 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
             </div>
           </div>
           <p className="mt-7 max-w-[58ch] text-[18px] leading-relaxed text-[#dbd9d3]">{lesson.summary}</p>
+          <Button variant="secondary" size="sm" className="mt-5" onClick={() => setSetting({ lessonCards: true })}>
+            По одной карточке
+          </Button>
           <SnakeProgress value={stats.solved} total={stats.total} label="Решено задач" className="mt-7" />
           <dl className="mt-4 flex flex-wrap gap-x-10 gap-y-3 text-[14px]">
             <div>
@@ -258,6 +277,9 @@ function LessonScroll({ lesson }: { lesson: Lesson }) {
 
         {Content && (
           <>
+            <div className="mt-16">
+              <Missions lesson={lesson} />
+            </div>
             <TaskList lesson={lesson} />
             <Quiz lesson={lesson} />
           </>

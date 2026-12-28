@@ -1,0 +1,393 @@
+- id: cell-number
+  title: Клетка номер N
+  lesson: 01-numbers
+  story: Клетки поля пронумерованы слева направо, сверху вниз, начиная с нуля. В ряду пять клеток. На табличке номер клетки с багом.
+  task: Посчитай, в каком ряду и столбце баг. Тебе помогут `//` и `%`.
+  api: [right, down, read, int, eat]
+  worlds:
+    - map: |
+        ?....
+        .....
+        ..b..
+        .....
+      signs: ["12"]
+    - map: |
+        ?....
+        ....b
+        .....
+        .....
+      signs: ["9"]
+    - map: |
+        ?....
+        .....
+        .....
+        b....
+      signs: ["15"]
+  goal: {bugs: true}
+  starter: |
+    n = int(read())
+    row = 0
+    col = 0
+    right(col)
+    down(row)
+    eat()
+  solution: |
+    n = int(read())
+    row = n // 5
+    col = n % 5
+    right(col)
+    down(row)
+    eat()
+  wrong:
+    - |
+      n = int(read())
+      row = n % 5
+      col = n // 5
+      right(col)
+      down(row)
+      eat()
+  par: 6
+  hints:
+    - "Клетка 12: две полные пятёрки и ещё 2. Значит, ряд 2, столбец 2."
+    - Сколько полных рядов поместилось, показывает n // 5.
+    - "row = n // 5, а столбец это остаток: col = n % 5"
+
+- id: hidden-code
+  title: Код в строке
+  lesson: 02-strings
+  story: На табличке длинный текст, а код от ворот это последние четыре символа.
+  task: Вырежи код срезом и открой ворота. Код это **текст**, в число его превращать не нужно.
+  api: [right, read, open_gate]
+  worlds:
+    - map: |
+        S?.G.H
+      signs: ["Пароль сегодня: 4821"]
+      gates: ["4821"]
+    - map: |
+        S?.G.H
+      signs: ["Код 0073"]
+      gates: ["0073"]
+  goal: {gate: true, home: true}
+  starter: |
+    right()
+    text = read()
+    code = text[0:4]
+    right()
+    open_gate(code)
+    right(3)
+  solution: |
+    right()
+    text = read()
+    code = text[-4:]
+    right()
+    open_gate(code)
+    right(3)
+  wrong:
+    - |
+      right()
+      text = read()
+      code = text[16:20]
+      right()
+      open_gate(code)
+      right(3)
+  par: 6
+  hints:
+    - Сейчас берутся первые четыре символа. Нужны последние.
+    - Индексы с конца отрицательные, последний символ это text[-1].
+    - "Последние четыре символа: text[-4:]"
+
+- id: messy-route
+  title: Кривая записка
+  lesson: 03-string-methods
+  story: "Фермер записал маршрут как попало: пробелы, большие буквы, запятые."
+  task: Разбей записку на слова, почисти каждое и пройди маршрут командой `go(слово)`. Шагов всегда три.
+  api: [read, go]
+  worlds:
+    - map: |
+        ?..
+        .#.
+        ..H
+      signs: ["  Right ,RIGHT, down"]
+      goal: {check: [{text: Пройти три шага по записке, code: "assert world.x == 2 and world.y == 1"}]}
+    - map: |
+        ?#.
+        ...
+        ...
+      signs: ["Down, down , RIGHT "]
+      goal: {check: [{text: Пройти три шага по записке, code: "assert world.x == 1 and world.y == 2"}]}
+  goal: {}
+  starter: |
+    words = read().split(",")
+    go(words[0])
+    go(words[1])
+    go(words[2])
+  solution: |
+    words = read().split(",")
+    go(words[0].strip().lower())
+    go(words[1].strip().lower())
+    go(words[2].strip().lower())
+  par: 4
+  hints:
+    - Запусти и посмотри в ошибке, какое именно слово не понял Питон.
+    - Пробелы по краям убирает strip(), маленькие буквы делает lower().
+    - "Методы можно ставить цепочкой: words[0].strip().lower()"
+
+- id: time-lock
+  title: Замок с часами
+  lesson: 04-f-strings
+  story: "Ворота открывает время вида `07:05`: всегда две цифры, двоеточие, две цифры."
+  task: Собери строку из чисел на двух табличках через f-строку с форматом `:02`.
+  api: [right, read, int, open_gate]
+  worlds:
+    - map: |
+        S??.G.H
+      signs: ["7", "5"]
+      gates: ["07:05"]
+    - map: |
+        S??.G.H
+      signs: ["18", "30"]
+      gates: ["18:30"]
+  goal: {gate: true, home: true}
+  starter: |
+    right()
+    hours = int(read())
+    right()
+    minutes = int(read())
+    right()
+    open_gate(f"{hours}:{minutes}")
+    right(3)
+  solution: |
+    right()
+    hours = int(read())
+    right()
+    minutes = int(read())
+    right()
+    open_gate(f"{hours:02}:{minutes:02}")
+    right(3)
+  wrong:
+    - |
+      right()
+      hours = int(read())
+      right()
+      minutes = int(read())
+      right()
+      open_gate(f"0{hours}:0{minutes}")
+      right(3)
+  par: 7
+  hints:
+    - Сейчас получается 7:5, а нужно 07:05.
+    - "Формат пишется после двоеточия внутри скобок: {число:02}"
+    - 'open_gate(f"{hours:02}:{minutes:02}")'
+
+- id: what-is-it
+  title: Что под носом
+  lesson: 05-conditions
+  story: Впереди одна клетка. Там может оказаться баг, пшеница или гниль.
+  task: "Посмотри командой `look()` и реши: бага съесть, пшеницу собрать, гнилое не трогать. Потом иди к флагу."
+  api: [right, look, eat, harvest]
+  worlds:
+    - map: |
+        S.b.H
+    - map: |
+        S.w.H
+    - map: |
+        S.r.H
+    - map: |
+        S...H
+  goal: {bugs: true, crops: true, clean: true, home: true}
+  starter: |
+    right(2)
+    if look() == "bug":
+        eat()
+    right(2)
+  solution: |
+    right(2)
+    if look() == "bug":
+        eat()
+    elif look() == "wheat":
+        harvest()
+    right(2)
+  wrong:
+    - |
+      right(2)
+      if look() == "bug":
+          eat()
+      else:
+          harvest()
+      right(2)
+  par: 6
+  hints:
+    - Для бага всё уже написано. Не хватает ветки для пшеницы.
+    - else подойдёт плохо, потому что туда попадёт и гниль.
+    - 'Добавь ветку: elif look() == "wheat": и внутри harvest()'
+
+- id: how-far
+  title: Сколько идти, неизвестно
+  lesson: 06-while
+  story: Баг где-то справа. Где именно, заранее не скажет никто.
+  task: Иди вправо, **пока** под тобой не баг. Потом съешь.
+  api: [right, look, eat]
+  worlds:
+    - map: |
+        S....b...
+    - map: |
+        S.b......
+    - map: |
+        S.......b
+  goal: {bugs: true}
+  starter: |
+    while look() == "bug":
+        right()
+    eat()
+  solution: |
+    while look() != "bug":
+        right()
+    eat()
+  par: 3
+  hints:
+    - Условие отвечает на вопрос «продолжать ли идти». Сейчас ответ сразу «нет».
+    - Идти нужно, пока под Питоном НЕ баг.
+    - 'while look() != "bug":'
+
+- id: big-bug
+  title: Жирный баг
+  lesson: 06-while
+  story: Большого бага за один укус не съесть. Сколько укусов нужно, видно только в бою.
+  task: Дойди до бага и кусай, пока он там. Потом то же самое со вторым.
+  api: [right, look, eat]
+  worlds:
+    - map: |
+        S..B..B
+      hp: [3, 5]
+    - map: |
+        S..B..B
+      hp: [6, 2]
+  goal: {bugs: true}
+  starter: |
+    right(3)
+    eat()
+  solution: |
+    right(3)
+    while look() == "bug":
+        eat()
+    right(3)
+    while look() == "bug":
+        eat()
+  wrong:
+    - |
+      right(3)
+      eat()
+      eat()
+      eat()
+      right(3)
+      eat()
+      eat()
+      eat()
+      eat()
+      eat()
+  par: 6
+  hints:
+    - Число укусов каждый раз разное, поэтому копировать eat() бесполезно.
+    - Пока бага не доели, look() возвращает "bug".
+    - 'while look() == "bug": и внутри eat()'
+
+- id: one-too-few
+  title: Последний колосок
+  lesson: 07-for-loops
+  kind: fix
+  story: Claude собрал почти всю пшеницу. Почти.
+  task: В ряду восемь колосков, а цикл оставляет последний. Почини границу.
+  api: [right, harvest, range]
+  worlds:
+    - map: |
+        Swwwwwwww
+  goal: {crops: true}
+  starter: |
+    for i in range(1, 8):
+        right()
+        harvest()
+  solution: |
+    for i in range(1, 9):
+        right()
+        harvest()
+  wrong:
+    - |
+      for i in range(9):
+          right()
+          harvest()
+  par: 3
+  hints:
+    - Посчитай по переменной i, сколько раз выполнился цикл.
+    - Правая граница range не входит в диапазон.
+    - "Чтобы получить восемь повторов, нужно range(1, 9) или range(8)."
+
+- id: whole-field
+  title: Всё поле
+  lesson: 07-for-loops
+  story: Четыре ряда по шесть колосков. Вручную это 24 раза harvest().
+  task: "Собери всё двумя циклами: внешний идёт по рядам, внутренний по клеткам ряда. После ряда вернись влево и спустись."
+  api: [right, left, down, harvest, range]
+  worlds:
+    - map: |
+        Swwwwww
+        .wwwwww
+        .wwwwww
+        .wwwwww
+  goal: {crops: true}
+  starter: |
+    for col in range(6):
+        right()
+        harvest()
+  solution: |
+    for row in range(4):
+        for col in range(6):
+            right()
+            harvest()
+        left(6)
+        if row < 3:
+            down()
+  wrong:
+    - |
+      for row in range(4):
+          for col in range(6):
+              right()
+              harvest()
+          left(6)
+          down()
+  par: 7
+  hints:
+    - Один ряд уже готов. Нужно повторить его четыре раза.
+    - "После ряда: left(6), чтобы вернуться, и down() на следующий ряд."
+    - "После последнего ряда спускаться некуда. Проверь: if row < 3: down()"
+
+- id: skip-rotten
+  title: Мимо гнили
+  lesson: 08-break-continue
+  story: В ряду вперемешку пшеница и гниль, а дальше флаг. После флага ни шагу.
+  task: Иди вправо. Гнилое пропускай (`continue`), у флага остановись (`break`), остальное собирай.
+  api: [right, look, harvest]
+  worlds:
+    - map: |
+        SwrwwrwHww
+      goal: {check: [{text: "Собрать 4 колоска до флага", code: "assert world.bag.count('wheat') == 4"}]}
+    - map: |
+        SrrwHwwwww
+      goal: {check: [{text: "Собрать 1 колосок до флага", code: "assert world.bag.count('wheat') == 1"}]}
+  goal: {home: true, clean: true}
+  starter: |
+    while True:
+        right()
+        harvest()
+  solution: |
+    while True:
+        right()
+        if look() == "home":
+            break
+        if look() == "rotten":
+            continue
+        harvest()
+  par: 7
+  hints:
+    - После right() посмотри, что под Питоном. Решение зависит от этого.
+    - "У флага break заканчивает цикл, а на гнили continue переходит к следующему кругу."
+    - Обе проверки должны стоять до harvest().

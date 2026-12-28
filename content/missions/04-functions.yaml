@@ -1,0 +1,295 @@
+- id: go-to
+  title: Своя команда
+  lesson: 01-def-return
+  story: "Ходить стрелками надоело. Хочется сказать: иди в клетку (4, 2)."
+  task: "Допиши функцию `go_to(x, y)`. Она должна работать из любой клетки и в любую сторону. `pos()` возвращает, где Питон сейчас."
+  api: [pos, right, left, up, down, eat]
+  worlds:
+    - map: |
+        .....b
+        ..S...
+        b.....
+        ....b.
+      setup: "targets = [(5, 0), (0, 2), (4, 3)]"
+    - map: |
+        b.....
+        .....b
+        ......
+        S.....
+      setup: "targets = [(0, 0), (5, 1)]"
+  goal: {bugs: true}
+  starter: |
+    def go_to(x, y):
+        px, py = pos()
+        right(x - px)
+        down(y - py)
+
+    for x, y in targets:
+        go_to(x, y)
+        eat()
+  solution: |
+    def go_to(x, y):
+        px, py = pos()
+        if x > px:
+            right(x - px)
+        else:
+            left(px - x)
+        if y > py:
+            down(y - py)
+        else:
+            up(py - y)
+
+    for x, y in targets:
+        go_to(x, y)
+        eat()
+  par: 13
+  hints:
+    - "Функция умеет только вправо и вниз: right(-5) не делает ничего."
+    - Если x меньше текущего, нужно идти влево на px - x шагов.
+    - "if x > px: right(x - px), иначе left(px - x). С y так же, но down и up."
+
+- id: default-row
+  title: Команда с настройкой
+  lesson: 02-arguments
+  story: Почти все ряды идут вправо, но последний фермер посадил наоборот.
+  task: "Напиши `harvest_row(length, direction=\"right\")`. Без второго аргумента она собирает ряд вправо."
+  api: [go, down, harvest]
+  worlds:
+    - map: |
+        Swwwww
+        wwwww.
+  goal:
+    crops: true
+    check:
+      - text: По умолчанию direction равен right
+        code: "import inspect\nassert inspect.signature(harvest_row).parameters['direction'].default == 'right'"
+  starter: |
+    def harvest_row(length):
+        for i in range(length):
+            go("right")
+            harvest()
+
+    harvest_row(5)
+    down()
+    harvest_row(5, direction="left")
+  solution: |
+    def harvest_row(length, direction="right"):
+        for i in range(length):
+            go(direction)
+            harvest()
+
+    harvest_row(5)
+    down()
+    harvest_row(5, direction="left")
+  par: 7
+  hints:
+    - TypeError говорит, что функция не знает аргумента direction.
+    - Значение по умолчанию пишется прямо в скобках def.
+    - 'def harvest_row(length, direction="right"): и внутри go(direction)'
+
+- id: lost-counter
+  title: Потерянный счётчик
+  lesson: 03-scope
+  kind: fix
+  story: Claude решил считать багов переменной снаружи функции. Python против.
+  task: "Почини так, чтобы функция **возвращала** результат, а счётчик менялся снаружи. Без слова `global`."
+  api: [right, look, eat]
+  worlds:
+    - map: |
+        Sb.bb.b
+      goal: {printed: "4"}
+    - map: |
+        S..b..b
+      goal: {printed: "2"}
+  goal:
+    bugs: true
+    check:
+      - text: Обойтись без global
+        code: "assert 'global' not in SOURCE"
+  starter: |
+    eaten = 0
+
+    def try_eat():
+        if look() == "bug":
+            eat()
+            eaten += 1
+
+    for i in range(6):
+        right()
+        try_eat()
+
+    print(eaten)
+  solution: |
+    eaten = 0
+
+    def try_eat():
+        if look() == "bug":
+            eat()
+            return 1
+        return 0
+
+    for i in range(6):
+        right()
+        eaten += try_eat()
+
+    print(eaten)
+  par: 10
+  hints:
+    - UnboundLocalError появляется, потому что eaten += 1 делает eaten локальной.
+    - Пусть функция возвращает 1, если съела, и 0, если нет.
+    - "В цикле: eaten += try_eat()"
+
+- id: top-three
+  title: Тройка лучших
+  lesson: 04-lambda-sorting
+  story: Грузовик берёт только три тыквы, и берёт самые большие.
+  task: "Отсортируй тыквы из `scan()` по размеру от большей к меньшей и собери первые три."
+  api: [scan, go_to, harvest, sorted, lambda]
+  setup: |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        S.4.9
+        .2.7.
+        5..1.
+      goal: {check: [{text: "Собрать тыквы 9, 7 и 5", code: "assert len(world.bag) == 3 and sorted(c['size'] for c in world.cells.values() if 'size' in c) == [1, 2, 4]"}]}
+    - map: |
+        S8...
+        .3.6.
+        9....
+      goal: {check: [{text: "Собрать тыквы 9, 8 и 6", code: "assert len(world.bag) == 3 and sorted(c['size'] for c in world.cells.values() if 'size' in c) == [3]"}]}
+  goal: {}
+  starter: |
+    pumpkins = scan()
+    best = sorted(pumpkins, key=lambda p: p["x"])
+
+    for p in best[:3]:
+        go_to(p["x"], p["y"])
+        harvest()
+  solution: |
+    pumpkins = scan()
+    best = sorted(pumpkins, key=lambda p: p["size"], reverse=True)
+
+    for p in best[:3]:
+        go_to(p["x"], p["y"])
+        harvest()
+  wrong:
+    - |
+      pumpkins = scan()
+      best = sorted(pumpkins, key=lambda p: p["size"])
+
+      for p in best[:3]:
+          go_to(p["x"], p["y"])
+          harvest()
+  par: 5
+  hints:
+    - "key говорит, по чему сортировать. Сейчас это столбец x."
+    - От большего к меньшему сортирует reverse=True.
+    - 'sorted(pumpkins, key=lambda p: p["size"], reverse=True)'
+
+- id: tunnels
+  title: Норы
+  lesson: 05-recursion
+  story: Норы ветвятся, и в каждой может сидеть баг. Карту никто не рисовал.
+  task: "Допиши `explore()`: зайти в каждую соседнюю клетку, где ещё не был, исследовать оттуда всё и **вернуться назад**."
+  api: [look, go, pos, eat]
+  worlds:
+    - map: |
+        S..#b
+        #.##.
+        b....
+        ##.#.
+        b..#b
+    - map: |
+        S#b..
+        .###.
+        ..b..
+        .#.##
+        b#..b
+  goal: {bugs: true}
+  starter: |
+    BACK = {"right": "left", "left": "right", "up": "down", "down": "up"}
+    seen = set()
+
+    def explore():
+        seen.add(pos())
+        eat()
+        for d in BACK:
+            if look(d) != "wall":
+                go(d)
+                if pos() not in seen:
+                    explore()
+
+    explore()
+  solution: |
+    BACK = {"right": "left", "left": "right", "up": "down", "down": "up"}
+    seen = set()
+
+    def explore():
+        seen.add(pos())
+        eat()
+        for d in BACK:
+            if look(d) != "wall":
+                go(d)
+                if pos() not in seen:
+                    explore()
+                go(BACK[d])
+
+    explore()
+  par: 12
+  hints:
+    - Посмотри, куда Питон заходит и откуда потом продолжает. Он не возвращается.
+    - Вернуться надо в любом случае, даже если клетка уже знакома.
+    - "Последняя строка внутри if look(d): go(BACK[d]), на уровне с вложенным if"
+
+- id: honest-docstring
+  title: Обещание функции
+  lesson: 06-docstrings-types
+  kind: fix
+  story: Docstring обещает одно, код делает другое. Верь обещанию, чини код.
+  task: Прочитай описание `collect` и приведи функцию в соответствие с ним.
+  api: [right, look, harvest]
+  worlds:
+    - map: |
+        Swrwwrw
+      goal: {printed: "4"}
+    - map: |
+        Srrwrrr
+      goal: {printed: "1"}
+  goal: {crops: true, clean: true}
+  starter: |
+    def collect(cells: int) -> int:
+        """Пройти вправо cells клеток, собрать пшеницу.
+
+        Гнилое не трогать. Вернуть, сколько колосков собрано.
+        """
+        for i in range(cells):
+            right()
+            harvest()
+        return cells
+
+    print(collect(6))
+  solution: |
+    def collect(cells: int) -> int:
+        """Пройти вправо cells клеток, собрать пшеницу.
+
+        Гнилое не трогать. Вернуть, сколько колосков собрано.
+        """
+        count = 0
+        for i in range(cells):
+            right()
+            if look() == "wheat":
+                harvest()
+                count += 1
+        return count
+
+    print(collect(6))
+  par: 14
+  hints:
+    - В описании два обещания, и оба нарушены.
+    - Собирать нужно только если look() == "wheat".
+    - Заведи count = 0, увеличивай при сборе и верни его в конце.

@@ -2,6 +2,7 @@
 import type { PyodideInterface } from "pyodide";
 import runtimeSource from "./py/runtime.py?raw";
 import tracerSource from "./py/tracer.py?raw";
+import farmSource from "./py/farm.py?raw";
 import {
   STDIN_CANCELLED,
   STDIN_WAITING,
@@ -79,6 +80,7 @@ async function init(msg: Extract<ToWorker, { type: "init" }>) {
     py.registerJsModule("_bridge", { readline });
     py.runPython(runtimeSource);
     py.runPython(tracerSource);
+    py.runPython(farmSource);
     post({ type: "ready", version: py.version });
   } catch (e) {
     post({ type: "init-error", message: e instanceof Error ? e.message : String(e) });
@@ -114,6 +116,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const res = JSON.parse(call("trace_code", msg.code, JSON.stringify(msg.stdin), 1000, JSON.stringify(msg.files ?? {})));
       flush();
       post({ type: "trace-done", id: msg.id, result: res });
+    } else if (msg.type === "farm") {
+      const res = JSON.parse(call("run_farm", msg.code, msg.world));
+      post({ type: "farm-done", id: msg.id, result: res });
     }
   } catch (err) {
     flush();

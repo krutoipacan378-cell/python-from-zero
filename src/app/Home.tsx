@@ -4,6 +4,7 @@ import { bugHunts } from "@/content/extra";
 import { useProgress } from "@/db/progress";
 import { Button } from "@/ui/Button";
 import { TopBar } from "./TopBar";
+import { Today, useNextStep } from "@/game/Today";
 import { HeroBug } from "./HeroBug";
 import { SnakeField } from "./SnakeField";
 import { CourseMap } from "./CourseMap";
@@ -15,8 +16,8 @@ export function Home() {
   const solved = Object.values(tasks).filter((t) => t.solved).length;
   const totalTasks = allLessons.reduce((n, l) => n + l.tasks.length, 0);
 
-  const last = Object.values(lessons).sort((a, b) => b.visitedAt - a.visitedAt)[0];
-  const resume = allLessons.find((l) => l.id === last?.lessonId) ?? allLessons[0];
+  const started = Object.keys(lessons).length > 0;
+  const step = useNextStep();
 
   return (
     <div className="flex h-full flex-col">
@@ -30,17 +31,15 @@ export function Home() {
                 <br />с нуля
               </h1>
               <p className="mt-6 max-w-[40ch] text-[17px] leading-relaxed text-[#cfcdc6] sm:text-[19px]">
-                Курс для тех, кто пишет код вместе с Claude. Учишься читать программы, понимать ошибки и находить баги,
-                которые оставляет ИИ.
+                Игра для тех, кто пишет код вместе с Claude. Управляешь питоном на ферме, а по дороге учишься читать
+                программы и находить баги, которые оставляет ИИ.
               </p>
               <div className="mt-8 flex flex-wrap items-center gap-3">
-                {resume && (
-                  <Button variant="primary" size="lg" onClick={() => navigate(`/learn/${resume.moduleId}/${resume.slug}`)}>
-                    {last ? `Продолжить: ${resume.title}` : "Начать первый урок"}
-                  </Button>
-                )}
-                <Button variant="secondary" size="lg" onClick={() => navigate("/bughunt")}>
-                  Искать баги
+                <Button variant="primary" size="lg" onClick={() => navigate(step.to)}>
+                  {started ? `${step.verb}: ${step.title}` : "Начать первый урок"}
+                </Button>
+                <Button variant="secondary" size="lg" onClick={() => navigate("/play")}>
+                  На ферму
                 </Button>
               </div>
             </div>
@@ -49,6 +48,8 @@ export function Home() {
             </p>
           </div>
         </SnakeField>
+
+        <Today />
 
         <section aria-labelledby="try" className="bg-accent text-accent-fg">
           <div className="mx-auto grid max-w-[1320px] items-center gap-10 px-5 py-16 sm:px-8 sm:py-24 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16">

@@ -1,0 +1,185 @@
+- id: blind-walk
+  title: Вслепую
+  lesson: 01-try-except
+  story: Где камень, не видно. Питон узнаёт о нём лбом, и это нормально.
+  task: Иди вправо до упора, поймай `WallError` и съешь бага прямо перед камнем.
+  api: [right, eat, WallError]
+  worlds:
+    - map: |
+        S...b#..
+    - map: |
+        S.b#....
+    - map: |
+        S......b
+  goal: {bugs: true}
+  starter: |
+    while True:
+        right()
+    eat()
+  solution: |
+    while True:
+        try:
+            right()
+        except WallError:
+            break
+    eat()
+  par: 6
+  hints:
+    - Программа падает на камне и до eat() не доходит.
+    - Оберни right() в try, а в except поставь break.
+    - Лови именно WallError, а не всё подряд.
+
+- id: strict-seeds
+  title: Строгий склад
+  lesson: 02-raise
+  story: На склад приносят что попало, а он молча принимает.
+  task: "Допиши `check_seed(name)`: для неизвестных семян бросай `ValueError`, известные возвращай строчными буквами. Цикл ниже уже умеет ловить ошибку."
+  api: [plant, right, raise, ValueError]
+  worlds:
+    - map: |
+        S....
+      setup: 'seeds = ["Wheat", "камень", "carrot"]'
+      goal: {printed: "нет семян: камень"}
+    - map: |
+        S....
+      setup: 'seeds = ["песок", "PUMPKIN", "wheat"]'
+      goal: {printed: "нет семян: песок"}
+  goal:
+    check:
+      - text: Посадить два ростка подряд
+        code: "assert [world.cells[i, 0]['kind'] for i in range(3)] == ['sprout', 'sprout', 'empty']"
+  starter: |
+    KNOWN = ["wheat", "carrot", "pumpkin"]
+
+    def check_seed(name):
+        return name
+
+    for seed in seeds:
+        try:
+            plant(check_seed(seed))
+            right()
+        except ValueError as e:
+            print(e)
+  solution: |
+    KNOWN = ["wheat", "carrot", "pumpkin"]
+
+    def check_seed(name):
+        name = name.lower()
+        if name not in KNOWN:
+            raise ValueError(f"нет семян: {name}")
+        return name
+
+    for seed in seeds:
+        try:
+            plant(check_seed(seed))
+            right()
+        except ValueError as e:
+            print(e)
+  par: 12
+  hints:
+    - Сначала приведи имя к строчным буквам, потом проверяй.
+    - "Если имени нет в KNOWN, брось ошибку: raise ValueError(...)"
+    - 'raise ValueError(f"нет семян: {name}")'
+
+- id: three-at-once
+  title: Три бага в одном файле
+  lesson: 03-debugging
+  kind: fix
+  story: "Claude: «Готово, всё протестировано». Конечно."
+  task: Программа не падает на первой карте, но урожай остаётся. Найди все три ошибки. Помогут `print` и переменные рядом с полем.
+  api: [right, left, down, look, harvest]
+  worlds:
+    - map: |
+        Swwrw
+        w.www
+        wwrww
+      goal: {printed: "11"}
+    - map: |
+        Srrrr
+        wwwww
+        rrrrw
+      goal: {printed: "6"}
+  goal: {crops: true, clean: true}
+  starter: |
+    count = 0
+
+    for row in range(HEIGHT):
+        for col in range(WIDTH - 1):
+            if look() == "wheat":
+                harvest()
+            count += 1
+            if col < WIDTH - 2:
+                right()
+        left(WIDTH - 2)
+        if row < HEIGHT - 1:
+            down()
+
+    print(count)
+  solution: |
+    count = 0
+
+    for row in range(HEIGHT):
+        for col in range(WIDTH):
+            if look() == "wheat":
+                harvest()
+                count += 1
+            if col < WIDTH - 1:
+                right()
+        left(WIDTH - 1)
+        if row < HEIGHT - 1:
+            down()
+
+    print(count)
+  par: 12
+  hints:
+    - Последний столбец никто не проверяет. Посмотри на границы, где стоит WIDTH.
+    - Счётчик растёт даже тогда, когда колоска не было.
+    - "Нужно range(WIDTH), col < WIDTH - 1, left(WIDTH - 1), а count += 1 внутри if."
+
+- id: dirty-signs
+  title: Грязные таблички
+  lesson: 04-defensive
+  story: "На табличках должны быть числа, но дети постарались: там и слова, и пустота, и минус."
+  task: "Сложи только нормальные положительные числа и напечатай сумму. Программа не должна упасть."
+  api: [right, read, int, print]
+  worlds:
+    - map: |
+        S?????
+      signs: ["3", "", "abc", "-2", "10"]
+      goal: {printed: "13"}
+    - map: |
+        S?????
+      signs: ["кот", " 4 ", "0", "2.5", "1"]
+      goal: {printed: "5"}
+  goal: {}
+  starter: |
+    total = 0
+    for i in range(5):
+        right()
+        total += int(read())
+    print(total)
+  solution: |
+    total = 0
+    for i in range(5):
+        right()
+        try:
+            number = int(read())
+        except ValueError:
+            continue
+        if number > 0:
+            total += number
+    print(total)
+  wrong:
+    - |
+      total = 0
+      for i in range(5):
+          right()
+          text = read()
+          if text.isdigit():
+              total += int(text)
+      print(total)
+  par: 10
+  hints:
+    - int("abc") бросает ValueError. Его можно поймать и пропустить табличку.
+    - continue внутри except переходит к следующей табличке.
+    - После try останется проверить number > 0.

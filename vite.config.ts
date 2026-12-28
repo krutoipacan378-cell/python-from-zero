@@ -17,7 +17,7 @@ export default defineConfig({
   // GitHub Pages serves the site from /<repository>/; everywhere else it lives at the root.
   base: process.env.PAGES_BASE ?? "/",
   plugins: [
-    { enforce: "pre", ...mdx({ remarkPlugins: [remarkGfm], rehypePlugins: [rehypeCodeMeta], providerImportSource: "@mdx-js/react" }) },
+    { enforce: "pre", ...mdx({ remarkPlugins: [remarkGfm], rehypePlugins: [rehypeCodeMeta] }) },
     react({ include: /\.(mdx|js|jsx|ts|tsx)$/ }),
     tailwind(),
   ],
@@ -26,7 +26,7 @@ export default defineConfig({
   preview: { headers: isolation },
   worker: { format: "es" },
   // MDX lessons load lazily; pre-bundle their runtime deps so Vite never re-optimizes mid-session.
-  optimizeDeps: { include: ["@mdx-js/react", "react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"] },
+  optimizeDeps: { include: ["react", "react-dom", "react/jsx-runtime", "react/jsx-dev-runtime"] },
   build: {
     target: "es2022",
     rollupOptions: {

@@ -1,0 +1,207 @@
+- id: basket
+  title: Корзина
+  lesson: 01-classes
+  story: Программа фермера уже работает с корзиной. Самой корзины только нет.
+  task: "Напиши класс `Basket`: `add(amount)` добавляет к весу, `is_full()` отвечает, набралось ли `limit`. Код ниже класса не меняй."
+  api: [right, harvest, class, self]
+  worlds:
+    - map: |
+        S23451
+      goal: {check: [{text: "Остановиться на весе 9", code: "assert basket.weight == 9 and len(world.bag) == 3"}]}
+    - map: |
+        S91111
+      goal: {check: [{text: "Остановиться на весе 9", code: "assert basket.weight == 9 and len(world.bag) == 1"}]}
+  goal: {}
+  starter: |
+    class Basket:
+        def __init__(self, limit):
+            self.limit = limit
+
+    basket = Basket(limit=8)
+    while not basket.is_full():
+        right()
+        basket.add(harvest())
+    print("вес", basket.weight)
+  solution: |
+    class Basket:
+        def __init__(self, limit):
+            self.limit = limit
+            self.weight = 0
+
+        def add(self, amount):
+            self.weight += amount
+
+        def is_full(self):
+            return self.weight >= self.limit
+
+    basket = Basket(limit=8)
+    while not basket.is_full():
+        right()
+        basket.add(harvest())
+    print("вес", basket.weight)
+  par: 13
+  hints:
+    - "Начальный вес задай в __init__: self.weight = 0"
+    - "Каждый метод получает self первым: def add(self, amount):"
+    - "is_full возвращает сравнение: return self.weight >= self.limit"
+
+- id: point-math
+  title: Точки складываются
+  lesson: 02-dunder
+  story: "Хочется писать `here + step` и сравнивать точки через `==`."
+  task: "Добавь классу `Point` методы `__add__` и `__eq__`, чтобы заработал цикл внизу."
+  api: [go, pos, eat, __add__, __eq__]
+  worlds:
+    - map: |
+        S....
+        .....
+        ...b.
+  goal: {bugs: true}
+  starter: |
+    class Point:
+        def __init__(self, x, y):
+            self.x, self.y = x, y
+
+        def __repr__(self):
+            return f"Point({self.x}, {self.y})"
+
+    here, goal = Point(0, 0), Point(3, 2)
+    while here != goal:
+        direction = "right" if here.x < goal.x else "down"
+        step = Point(1, 0) if direction == "right" else Point(0, 1)
+        go(direction)
+        here = here + step
+    eat()
+  solution: |
+    class Point:
+        def __init__(self, x, y):
+            self.x, self.y = x, y
+
+        def __repr__(self):
+            return f"Point({self.x}, {self.y})"
+
+        def __add__(self, other):
+            return Point(self.x + other.x, self.y + other.y)
+
+        def __eq__(self, other):
+            return self.x == other.x and self.y == other.y
+
+    here, goal = Point(0, 0), Point(3, 2)
+    while here != goal:
+        direction = "right" if here.x < goal.x else "down"
+        step = Point(1, 0) if direction == "right" else Point(0, 1)
+        go(direction)
+        here = here + step
+    eat()
+  par: 16
+  hints:
+    - TypeError говорит, что две Point нельзя сложить. Этому учит метод __add__.
+    - __add__ возвращает новую точку, а не меняет старую.
+    - "Без __eq__ две одинаковые точки считаются разными, и цикл не остановится."
+
+- id: tools
+  title: Инструменты
+  lesson: 03-inheritance
+  story: "Для каждого гостя на поле свой инструмент. Все они умеют `use()`."
+  task: "Напиши `Scythe` (собирает) и `Swatter` (ест багов): оба наследники `Tool` со своим `use()`. Базовый `use()` не делает ничего и подходит для гнили."
+  api: [right, look, eat, harvest, class]
+  worlds:
+    - map: |
+        Swbrwb
+    - map: |
+        Sbbrrw
+  goal:
+    bugs: true
+    crops: true
+    clean: true
+    check:
+      - text: Оба инструмента наследуют Tool
+        code: "assert issubclass(Scythe, Tool) and issubclass(Swatter, Tool)"
+  starter: |
+    class Tool:
+        def use(self):
+            pass
+
+    tools = {"wheat": Tool(), "bug": Tool()}
+
+    for i in range(5):
+        right()
+        tool = tools.get(look(), Tool())
+        tool.use()
+  solution: |
+    class Tool:
+        def use(self):
+            pass
+
+    class Scythe(Tool):
+        def use(self):
+            harvest()
+
+    class Swatter(Tool):
+        def use(self):
+            eat()
+
+    tools = {"wheat": Scythe(), "bug": Swatter()}
+
+    for i in range(5):
+        right()
+        tool = tools.get(look(), Tool())
+        tool.use()
+  par: 14
+  hints:
+    - "Наследник: class Scythe(Tool):"
+    - Внутри переопредели use(self) и вызови harvest() или eat().
+    - 'В словаре замени Tool() на Scythe() для "wheat" и Swatter() для "bug".'
+
+- id: shared-orders
+  title: Общий мешок
+  lesson: 04-dataclasses
+  kind: fix
+  story: Claude сделал датакласс, и он даже не запускается.
+  task: "У каждого заказа должен быть **свой** список `items`. Прочитай ValueError и почини поле."
+  api: [right, harvest, field, default_factory]
+  worlds:
+    - map: |
+        Swwwc
+  goal:
+    crops: true
+    check:
+      - text: Списки у заказов разные
+        code: "assert anna.items == ['wheat', 'wheat'], f'у Ани {anna.items}'\nassert boris.items == ['wheat', 'carrot'], f'у Бориса {boris.items}'"
+  starter: |
+    from dataclasses import dataclass
+
+    @dataclass
+    class Order:
+        name: str
+        items: list = []
+
+    anna, boris = Order("Аня"), Order("Борис")
+
+    for order in [anna, anna, boris, boris]:
+        right()
+        harvest()
+        order.items.append(bag()[-1])
+
+    print(anna, boris)
+  solution: |
+    from dataclasses import dataclass, field
+
+    @dataclass
+    class Order:
+        name: str
+        items: list = field(default_factory=list)
+
+    anna, boris = Order("Аня"), Order("Борис")
+
+    for order in [anna, anna, boris, boris]:
+        right()
+        harvest()
+        order.items.append(bag()[-1])
+
+    print(anna, boris)
+  par: 11
+  hints:
+    - "Python сам подсказывает: use default_factory."
+    - Функцию field нужно импортировать из dataclasses.
+    - "items: list = field(default_factory=list)"

@@ -77,11 +77,49 @@ export interface TraceResult {
   killed?: boolean;
 }
 
+/** One recorded action of the game; `c` lists cells that changed: [x, y, kind, value]. */
+export interface FarmEvent {
+  a: string;
+  x: number;
+  y: number;
+  l?: number;
+  v?: Record<string, string | null>;
+  c?: FarmCell[];
+  k?: string;
+  n?: number;
+  dx?: number;
+  dy?: number;
+}
+export type FarmCell = [x: number, y: number, kind: string, value: number | string];
+export interface FarmInit {
+  w: number;
+  h: number;
+  x: number;
+  y: number;
+  cells: FarmCell[];
+}
+export interface FarmResult {
+  init: FarmInit | null;
+  events: FarmEvent[];
+  goals: { text: string; done: boolean }[];
+  ok: boolean;
+  error: PyErrorInfo | null;
+  tooLong: boolean;
+  out: string;
+  actions: number;
+  coins: number;
+  bag: string[];
+  interrupted?: boolean;
+  timedOut?: boolean;
+  killed?: boolean;
+}
+
 export type ToWorker =
   | { type: "init"; interrupt: SharedArrayBuffer | null; ctrl: SharedArrayBuffer | null; data: SharedArrayBuffer | null }
   | { type: "run"; id: number; code: string; files?: Record<string, string> }
   | { type: "test"; id: number; code: string; tests: TestSpec[] }
-  | { type: "trace"; id: number; code: string; stdin: string[]; files?: Record<string, string> };
+  | { type: "trace"; id: number; code: string; stdin: string[]; files?: Record<string, string> }
+  | { type: "farm"; id: number; code: string; world: string };
 
 export type FromWorker =
   | { type: "ready"; version: string }
@@ -92,6 +130,7 @@ export type FromWorker =
   | { type: "run-done"; id: number; result: RunResult }
   | { type: "test-done"; id: number; report: TestReport }
   | { type: "trace-done"; id: number; result: TraceResult }
+  | { type: "farm-done"; id: number; result: FarmResult }
   | { type: "fatal"; id: number; message: string };
 
 /** ctrl[0] states for the stdin handshake. */

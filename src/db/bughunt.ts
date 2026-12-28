@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { getBugHunt } from "@/content/extra";
+import { award } from "@/game/profile";
 import { db, safe } from "./index";
 
 export interface BugHuntRec {
@@ -52,6 +54,10 @@ export async function saveBugHuntResult(id: string, points: number, solved: bool
     firstAt: prev?.firstAt ?? Date.now(),
     missed: [...new Set([...(prev?.missed ?? []), ...missed])],
   };
+  if (solved && !prev?.solved) {
+    const d = getBugHunt(id)?.difficulty ?? 1;
+    award({ xp: 15 * d, coins: 4 * d, count: "bugs", text: "Баги найдены и исправлены" });
+  }
   const rating = first ? st.rating + ratingDelta : st.rating;
   const history = first ? [...st.history, { at: Date.now(), task: id, delta: ratingDelta }] : st.history;
   useBugHuntStats.setState({ results: { ...st.results, [id]: rec }, rating, history });

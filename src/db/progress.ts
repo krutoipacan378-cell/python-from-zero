@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { allLessons } from "@/content";
+import { award } from "@/game/profile";
 import { db, safe, type TaskStatusRec, type LessonProgressRec } from "./index";
 
 interface ProgressState {
@@ -45,6 +47,11 @@ export async function recordAttempt(
     solvedAt: prev.solvedAt ?? (passed ? Date.now() : undefined),
   };
   await putStatus(next);
+  if (passed && !prev.solved) {
+    const task = allLessons.find((l) => l.id === lessonId)?.tasks.find((t) => `${lessonId}/${t.id}` === taskKey);
+    award({ xp: 8 + (task?.difficulty ?? 1) * 4, coins: 2, count: "tasks", text: "Задача решена" });
+    if (task?.kind === "findbug") award({ count: "bugs", text: "", quiet: true });
+  }
   await safe(
     async () => (await db()).add("attempts", { taskKey, lessonId, at: Date.now(), passed, failed, topics }),
     0,
@@ -69,8 +76,20 @@ export async function visitLesson(lessonId: string) {
   await safe(async () => (await db()).put("lessonProgress", rec), undefined);
 }
 
+/** The learner moved to step `card` of a lesson. Returns true the first time. */
+export async function reachCard(lessonId: string, card: number, completed: boolean) {
+  const prev = useProgress.getState().lessons[lessonId] ?? { lessonId, visitedAt: Date.now(), completed: false };
+  if ((prev.card ?? 0) >= card && (prev.completed || !completed)) return false;
+  const rec: LessonProgressRec = { ...prev, card: Math.max(prev.card ?? 0, card), completed: prev.completed || completed };
+  useProgress.setState((s) => ({ lessons: { ...s.lessons, [lessonId]: rec } }));
+  await safe(async () => (await db()).put("lessonProgress", rec), undefined);
+  return true;
+}
+
 export async function saveQuiz(lessonId: string, correct: number, total: number) {
   const prev = useProgress.getState().lessons[lessonId] ?? { lessonId, visitedAt: Date.now(), completed: false };
+  const gain = Math.max(0, correct - (prev.quiz?.correct ?? 0));
+  if (correct) award({ xp: gain * 3 + 1, count: "quiz", n: correct, text: `Квиз: ${correct} из ${total}` });
   const best = prev.quiz && prev.quiz.correct > correct ? prev.quiz : { correct, total, at: Date.now() };
   const rec: LessonProgressRec = { ...prev, quiz: best };
   useProgress.setState((s) => ({ lessons: { ...s.lessons, [lessonId]: rec } }));

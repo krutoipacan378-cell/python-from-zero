@@ -4,9 +4,12 @@ import { create } from "zustand";
 export interface Settings {
   /** Next module opens only after passing the previous module's exam. */
   examGating: boolean;
+  sound: boolean;
+  /** Lessons go one card at a time instead of one long page. */
+  lessonCards: boolean;
 }
 const KEY = "pfz:settings";
-const defaults: Settings = { examGating: true };
+const defaults: Settings = { examGating: true, sound: true, lessonCards: true };
 
 export function readSettings(): Settings {
   try {
@@ -22,8 +25,7 @@ export const useSettings = create<Settings & { set: (p: Partial<Settings>) => vo
   set: (patch) => {
     set(patch);
     try {
-      const { examGating } = { ...readSettings(), ...patch };
-      localStorage.setItem(KEY, JSON.stringify({ examGating }));
+      localStorage.setItem(KEY, JSON.stringify({ ...readSettings(), ...patch }));
     } catch {
       /* storage unavailable: setting lives for this session only */
     }

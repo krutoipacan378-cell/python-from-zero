@@ -1,0 +1,179 @@
+# Шпаргалка и колода для запоминания команд.
+# items: [команда, что делает, слово для вспоминания, пример, результат]
+# Пример проверяется скриптом: у выражения сверяется repr, у программы напечатанное.
+- group: Вывод, ввод, переменные
+  lesson: 01-start/01-first-program
+  items:
+    - ["print(a, b)", "Печатает значения через пробел", print, 'print("баг", 3)', "баг 3"]
+    - ['print(a, sep="-")', "Меняет разделитель между значениями", sep, 'print(1, 2, 3, sep="-")', "1-2-3"]
+    - ['print(a, end="")', "Не переносит строку в конце", end, "print(1, end=\"!\")\nprint(2)", "1!2"]
+    - ["type(x)", "Говорит, какого типа значение", type, "type(3.5)", "<class 'float'>"]
+    - ["int(s)", "Превращает строку в целое число", int, 'int("42") + 1', "43"]
+    - ["float(s)", "Превращает строку в дробное число", float, 'float("2.5") * 2', "5.0"]
+    - ["str(n)", "Превращает число в строку", str, 'str(7) + "!"', "'7!'"]
+    - ["bool(x)", "Говорит, считается ли значение истиной", bool, 'bool("")', "False"]
+- group: Числа
+  lesson: 02-basics/01-numbers
+  items:
+    - ["a // b", "Деление нацело", "//", "17 // 5", "3"]
+    - ["a % b", "Остаток от деления", "%", "17 % 5", "2"]
+    - ["a ** b", "Степень", "**", "2 ** 10", "1024"]
+    - ["round(x, 2)", "Округляет до двух знаков", round, "round(3.14159, 2)", "3.14"]
+    - ["abs(x)", "Число без знака минус", abs, "abs(-8)", "8"]
+    - ["divmod(a, b)", "Частное и остаток сразу", divmod, "divmod(17, 5)", "(3, 2)"]
+    - ["min(a, b)", "Меньшее из значений", min, "min(4, 9, 2)", "2"]
+    - ["max(a, b)", "Большее из значений", max, "max(4, 9, 2)", "9"]
+- group: Строки
+  lesson: 02-basics/02-strings
+  items:
+    - ["len(s)", "Длина строки или коллекции", len, 'len("питон")', "5"]
+    - ["s[0]", "Первый символ", "0", '"питон"[0]', "'п'"]
+    - ["s[-1]", "Последний символ", "-1", '"питон"[-1]', "'н'"]
+    - ["s[1:4]", "Срез: с первого индекса до четвёртого, не включая его", "1:4", '"питон"[1:4]', "'ито'"]
+    - ["s[::-1]", "Строка наоборот", "::-1", '"питон"[::-1]', "'нотип'"]
+    - ["x in s", "Проверяет, есть ли подстрока", in, '"баг" in "багаж"', "True"]
+- group: Методы строк
+  lesson: 02-basics/03-string-methods
+  items:
+    - ["s.upper()", "Все буквы заглавные", upper, '"bug".upper()', "'BUG'"]
+    - ["s.lower()", "Все буквы строчные", lower, '"BUG".lower()', "'bug'"]
+    - ["s.strip()", "Убирает пробелы и переносы по краям", strip, '"  да\n".strip()', "'да'"]
+    - ["s.replace(a, b)", "Заменяет одно на другое", replace, '"кот".replace("к", "р")', "'рот'"]
+    - ["s.split(sep)", "Режет строку на список", split, '"a,b,c".split(",")', "['a', 'b', 'c']"]
+    - ["sep.join(list)", "Склеивает список строк в одну", join, '"-".join(["a", "b"])', "'a-b'"]
+    - ["s.startswith(x)", "Начинается ли строка с x", startswith, '"main.py".startswith("main")', "True"]
+    - ["s.endswith(x)", "Заканчивается ли строка на x", endswith, '"main.py".endswith(".py")', "True"]
+    - ["s.find(x)", "Где стоит x, или -1, если его нет", find, '"питон".find("т")', "2"]
+    - ["s.count(x)", "Сколько раз встречается x", count, '"банан".count("а")', "2"]
+    - ["s.isdigit()", "Состоит ли строка из одних цифр", isdigit, '"42".isdigit()', "True"]
+    - ["s.title()", "Каждое слово с заглавной", title, '"анна каренина".title()', "'Анна Каренина'"]
+- group: f-строки
+  lesson: 02-basics/04-f-strings
+  items:
+    - ['f"{x}"', "Вставляет значение в строку", f, 'f"{2 + 2} бага"', "'4 бага'"]
+    - ['f"{x:.2f}"', "Два знака после точки", ".2f", 'f"{3.14159:.2f}"', "'3.14'"]
+    - ['f"{n:03d}"', "Дополняет нулями до трёх цифр", "03d", 'f"{7:03d}"', "'007'"]
+    - ['f"{s:>5}"', "Прижимает вправо в ширине 5", ">5", 'f"{42:>5}"', "'   42'"]
+    - ['f"{n:,}"', "Разделяет тысячи запятыми", ",", 'f"{1500000:,}"', "'1,500,000'"]
+    - ['f"{x=}"', "Печатает имя и значение, удобно для отладки", "=", "x = 5\nprint(f\"{x=}\")", "x=5"]
+- group: Условия и циклы
+  lesson: 02-basics/05-conditions
+  items:
+    - ["elif условие:", "Ещё одна проверка, если прошлая не подошла", elif, "x = 5\nif x > 9:\n    print(\"много\")\nelif x > 3:\n    print(\"норм\")", "норм"]
+    - ["a and b", "Правда, только если верны оба", and, "3 > 1 and 3 < 2", "False"]
+    - ["a or b", "Правда, если верно хотя бы одно", or, "3 > 1 or 3 < 2", "True"]
+    - ["not a", "Переворачивает условие", not, "not 3 > 1", "False"]
+    - ["x if c else y", "Выбор значения в одну строку", else, '"чёт" if 4 % 2 == 0 else "нечёт"', "'чёт'"]
+    - ["while условие:", "Повторяет, пока условие верно", while, "n = 3\nwhile n > 0:\n    n -= 1\nprint(n)", "0"]
+- group: Цикл for
+  lesson: 02-basics/07-for-loops
+  items:
+    - ["range(n)", "Числа от нуля до n, не включая n", range, "list(range(4))", "[0, 1, 2, 3]"]
+    - ["range(a, b, step)", "От a до b с шагом", range, "list(range(10, 0, -3))", "[10, 7, 4, 1]"]
+    - ["enumerate(xs)", "Номер и элемент вместе", enumerate, 'list(enumerate("ab"))', "[(0, 'a'), (1, 'b')]"]
+    - ["zip(a, b)", "Идёт по двум спискам сразу", zip, 'list(zip([1, 2], "ab"))', "[(1, 'a'), (2, 'b')]"]
+    - ["break", "Выходит из цикла", break, "for i in range(9):\n    if i == 2:\n        break\nprint(i)", "2"]
+    - ["continue", "Сразу переходит к следующему кругу", continue, "for i in range(3):\n    if i == 1:\n        continue\n    print(i, end=\"\")", "02"]
+- group: Списки
+  lesson: 03-collections/01-lists
+  items:
+    - ["xs.append(x)", "Добавляет в конец", append, "xs = [1]\nxs.append(2)\nprint(xs)", "[1, 2]"]
+    - ["xs.insert(i, x)", "Вставляет на место i", insert, "xs = [1, 3]\nxs.insert(1, 2)\nprint(xs)", "[1, 2, 3]"]
+    - ["xs.extend(ys)", "Дописывает все элементы другого списка", extend, "xs = [1]\nxs.extend([2, 3])\nprint(xs)", "[1, 2, 3]"]
+    - ["xs.pop()", "Убирает последний и возвращает его", pop, "[1, 2, 3].pop()", "3"]
+    - ["xs.remove(x)", "Удаляет первый равный x", remove, "xs = [5, 6, 5]\nxs.remove(5)\nprint(xs)", "[6, 5]"]
+    - ["xs.index(x)", "Номер первого равного x", index, "[7, 8, 9].index(8)", "1"]
+    - ["xs.sort()", "Сортирует сам список, возвращает None", sort, "xs = [3, 1, 2]\nxs.sort()\nprint(xs)", "[1, 2, 3]"]
+    - ["sorted(xs)", "Новый отсортированный список", sorted, "sorted([3, 1, 2])", "[1, 2, 3]"]
+    - ["reversed(xs)", "Обход с конца", reversed, "list(reversed([1, 2, 3]))", "[3, 2, 1]"]
+    - ["xs.copy()", "Отдельная копия списка", copy, "a = [1]\nb = a.copy()\nb.append(2)\nprint(a)", "[1]"]
+    - ["sum(xs)", "Сумма чисел", sum, "sum([1, 2, 3])", "6"]
+- group: Словари
+  lesson: 03-collections/04-dicts
+  items:
+    - ["d.get(k, 0)", "Значение по ключу или запасное, без KeyError", get, '{"a": 1}.get("b", 0)', "0"]
+    - ["d.items()", "Пары ключ и значение", items, 'list({"a": 1}.items())', "[('a', 1)]"]
+    - ["d.keys()", "Все ключи", keys, 'list({"a": 1, "b": 2}.keys())', "['a', 'b']"]
+    - ["d.values()", "Все значения", values, 'list({"a": 1, "b": 2}.values())', "[1, 2]"]
+    - ["k in d", "Есть ли такой ключ", in, '"a" in {"a": 1}', "True"]
+    - ["d.pop(k)", "Удаляет ключ и отдаёт значение", pop, '{"a": 1}.pop("a")', "1"]
+    - ["d.update(e)", "Дописывает ключи из другого словаря", update, "d = {\"a\": 1}\nd.update({\"b\": 2})\nprint(d)", "{'a': 1, 'b': 2}"]
+    - ["d.setdefault(k, [])", "Значение ключа, а если его нет, сначала создаёт", setdefault, "d = {}\nd.setdefault(\"a\", []).append(1)\nprint(d)", "{'a': [1]}"]
+- group: Множества и включения
+  lesson: 03-collections/05-sets
+  items:
+    - ["set(xs)", "Убирает повторы", set, "len(set([1, 1, 2]))", "2"]
+    - ["s.add(x)", "Добавляет во множество", add, "s = {1}\ns.add(2)\nprint(s)", "{1, 2}"]
+    - ["a & b", "Что есть в обоих множествах", "&", "{1, 2} & {2, 3}", "{2}"]
+    - ["a - b", "Что есть в первом, но нет во втором", "-", "{1, 2} - {2, 3}", "{1}"]
+    - ["[f(x) for x in xs]", "Новый список в одну строку", for, "[x * 2 for x in [1, 2]]", "[2, 4]"]
+    - ["[x for x in xs if c]", "Список с отбором", if, "[x for x in [1, 2, 3] if x > 1]", "[2, 3]"]
+- group: Функции
+  lesson: 04-functions/01-def-return
+  items:
+    - ["def f(x):", "Объявляет функцию", def, "def f(x):\n    return x * 2\nprint(f(4))", "8"]
+    - ["return x", "Отдаёт результат и выходит из функции", return, "def f():\n    return 5\nprint(f())", "5"]
+    - ["lambda x: x + 1", "Функция без имени в одну строку", lambda, "(lambda x: x + 1)(4)", "5"]
+    - ["sorted(xs, key=f)", "Сортирует по тому, что вернёт f", key, 'sorted(["ccc", "a", "bb"], key=len)', "['a', 'bb', 'ccc']"]
+    - ["sorted(xs, reverse=True)", "От большего к меньшему", reverse, "sorted([1, 3, 2], reverse=True)", "[3, 2, 1]"]
+    - ["any(xs)", "Есть ли хоть одно истинное", any, "any([False, True])", "True"]
+    - ["all(xs)", "Все ли истинные", all, "all([True, False])", "False"]
+    - ["isinstance(x, int)", "Проверяет тип значения", isinstance, 'isinstance("5", int)', "False"]
+- group: Ошибки
+  lesson: 05-errors/01-try-except
+  items:
+    - ["try:", "Пробует выполнить опасный код", try, "try:\n    int(\"a\")\nexcept ValueError:\n    print(\"не число\")", "не число"]
+    - ["except ValueError:", "Ловит неверное значение, например int от слова", ValueError, "try:\n    int(\"кот\")\nexcept ValueError:\n    print(\"поймал\")", "поймал"]
+    - ["except KeyError:", "Ловит отсутствующий ключ словаря", KeyError, "try:\n    {}[\"a\"]\nexcept KeyError:\n    print(\"нет ключа\")", "нет ключа"]
+    - ["except IndexError:", "Ловит номер за границей списка", IndexError, "try:\n    [][0]\nexcept IndexError:\n    print(\"пусто\")", "пусто"]
+    - ["except TypeError:", "Ловит операцию над неподходящими типами", TypeError, "try:\n    \"a\" + 1\nexcept TypeError:\n    print(\"типы\")", "типы"]
+    - ["finally:", "Выполняется в любом случае", finally, "try:\n    print(1, end=\"\")\nfinally:\n    print(2)", "12"]
+    - ["raise ValueError(...)", "Бросает ошибку самому", raise, "try:\n    raise ValueError(\"мало\")\nexcept ValueError as e:\n    print(e)", "мало"]
+- group: Файлы и JSON
+  lesson: 06-files-modules/01-files
+  items:
+    - ["with open(p) as f:", "Открывает файл и сам его закроет", with, "with open(\"a.txt\", \"w\") as f:\n    f.write(\"да\")\nprint(open(\"a.txt\").read())", "да"]
+    - ["f.read()", "Весь файл одной строкой", read, "open(\"a.txt\", \"w\").write(\"баг\")\nprint(open(\"a.txt\").read())", "баг"]
+    - ["f.readlines()", "Список строк файла", readlines, "open(\"a.txt\", \"w\").write(\"1\\n2\")\nprint(open(\"a.txt\").readlines())", "['1\\n', '2']"]
+    - ["json.loads(s)", "Из строки JSON в словарь или список", loads, "import json\nprint(json.loads('{\"a\": 1}')[\"a\"])", "1"]
+    - ["json.dumps(d)", "Из словаря в строку JSON", dumps, "import json\nprint(json.dumps({\"a\": None}))", '{"a": null}']
+    - ["Path(p).exists()", "Есть ли такой файл", exists, "from pathlib import Path\nprint(Path(\"нет.txt\").exists())", "False"]
+- group: Стандартная библиотека
+  lesson: 06-files-modules/04-stdlib
+  items:
+    - ["Counter(xs)", "Считает, что сколько раз встретилось", Counter, "from collections import Counter\nprint(Counter(\"aab\")[\"a\"])", "2"]
+    - ["c.most_common(1)", "Самые частые элементы", most_common, "from collections import Counter\nprint(Counter(\"aab\").most_common(1))", "[('a', 2)]"]
+    - ["defaultdict(list)", "Словарь, который сам создаёт пустое значение", defaultdict, "from collections import defaultdict\nd = defaultdict(list)\nd[\"a\"].append(1)\nprint(dict(d))", "{'a': [1]}"]
+    - ["random.choice(xs)", "Случайный элемент", choice, "import random\nprint(random.choice([7, 7]))", "7"]
+    - ["timedelta(days=1)", "Промежуток времени", timedelta, "from datetime import date, timedelta\nprint(date(2026, 1, 31) + timedelta(days=1))", "2026-02-01"]
+    - ["math.ceil(x)", "Округляет вверх", ceil, "import math\nprint(math.ceil(2.1))", "3"]
+- group: Классы
+  lesson: 07-oop/01-classes
+  items:
+    - ["class A:", "Объявляет класс", class, "class A:\n    x = 1\nprint(A.x)", "1"]
+    - ["def __init__(self):", "Настраивает новый объект", __init__, "class A:\n    def __init__(self):\n        self.x = 3\nprint(A().x)", "3"]
+    - ["def __repr__(self):", "Как объект выглядит при печати", __repr__, "class A:\n    def __repr__(self):\n        return \"A!\"\nprint(A())", "A!"]
+    - ["def __eq__(self, other):", "Что значит == для объектов", __eq__, "class A:\n    def __eq__(self, other):\n        return True\nprint(A() == A())", "True"]
+    - ["super().__init__()", "Вызывает версию родителя", super, "class A:\n    def hi(self):\n        return \"a\"\nclass B(A):\n    def hi(self):\n        return super().hi() + \"b\"\nprint(B().hi())", "ab"]
+    - ["@dataclass", "Сам пишет __init__, __repr__ и __eq__", dataclass, "from dataclasses import dataclass\n@dataclass\nclass P:\n    x: int\nprint(P(1))", "P(x=1)"]
+    - ["field(default_factory=list)", "Свой новый список каждому объекту", default_factory, "from dataclasses import dataclass, field\n@dataclass\nclass P:\n    xs: list = field(default_factory=list)\nprint(P())", "P(xs=[])"]
+- group: Генераторы, декораторы, менеджеры
+  lesson: 08-advanced/01-generators
+  items:
+    - ["yield x", "Отдаёт значение и ставит функцию на паузу", yield, "def g():\n    yield 1\n    yield 2\nprint(list(g()))", "[1, 2]"]
+    - ["next(it)", "Берёт следующее значение", next, "next(iter([5, 6]))", "5"]
+    - ["@wraps(func)", "Сохраняет имя функции под декоратором", wraps, "from functools import wraps\ndef d(f):\n    @wraps(f)\n    def w():\n        return f()\n    return w\n@d\ndef hi():\n    pass\nprint(hi.__name__)", "hi"]
+    - ["@contextmanager", "Делает из генератора объект для with", contextmanager, "from contextlib import contextmanager\n@contextmanager\ndef m():\n    print(1)\n    yield\n    print(2)\nwith m():\n    pass", "1\n2"]
+    - ["@lru_cache", "Запоминает результаты вызовов", lru_cache, "from functools import lru_cache\n@lru_cache\ndef f(n):\n    print(\"считаю\")\n    return n\nf(1)\nf(1)", "считаю"]
+- group: Алгоритмы
+  lesson: 09-algorithms/02-stack-queue
+  items:
+    - ["q.popleft()", "Берёт первого из очереди deque", popleft, "from collections import deque\nprint(deque([1, 2]).popleft())", "1"]
+    - ["heapq.heappush(h, x)", "Кладёт в кучу", heappush, "import heapq\nh = [2, 5]\nheapq.heappush(h, 1)\nprint(h[0])", "1"]
+    - ["heapq.heappop(h)", "Достаёт самый маленький", heappop, "import heapq\nprint(heapq.heappop([1, 4, 2]))", "1"]
+    - ["bisect_left(xs, x)", "Место в отсортированном списке за логарифм", bisect_left, "from bisect import bisect_left\nprint(bisect_left([1, 3, 5], 3))", "1"]
+- group: Тесты
+  lesson: 10-testing/01-assert
+  items:
+    - ["assert условие", "Падает, если условие неверно", assert, "try:\n    assert 1 == 2\nexcept AssertionError:\n    print(\"упал\")", "упал"]
+    - ["math.isclose(a, b)", "Сравнивает дробные числа с допуском", isclose, "import math\nprint(math.isclose(0.1 + 0.2, 0.3))", "True"]

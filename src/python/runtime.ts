@@ -3,6 +3,7 @@ import {
   STDIN_BYTES,
   STDIN_CANCELLED,
   STDIN_READY,
+  type FarmResult,
   type FromWorker,
   type RunResult,
   type TestReport,
@@ -36,12 +37,15 @@ export interface RunHandlers {
   onInput?: (prompt: string) => void;
 }
 
+type AnyResult = RunResult | TestReport | TraceResult | FarmResult;
+type JobKind = "run" | "test" | "trace" | "farm";
+
 interface Job {
   id: number;
-  kind: "run" | "test" | "trace";
+  kind: JobKind;
   owner: string;
   handlers: RunHandlers;
-  resolve: (v: RunResult | TestReport | TraceResult) => void;
+  resolve: (v: AnyResult) => void;
   remainingMs: number;
   startedAt: number;
   timer: ReturnType<typeof setTimeout> | null;
@@ -49,8 +53,10 @@ interface Job {
   timedOut: boolean;
 }
 
+const EMPTY_FARM: FarmResult = { init: null, events: [], goals: [], ok: false, error: null, tooLong: false, out: "", actions: 0, coins: 0, bag: [] };
 const RUN_TIMEOUT_MS = 10_000;
 const TEST_TIMEOUT_MS = 8_000;
+const FARM_TIMEOUT_MS = 5_000;
 const KILL_GRACE_MS = 1_500;
 
 class PythonRuntime {
@@ -130,6 +136,9 @@ class PythonRuntime {
       case "trace-done":
         this.finish({ ...m.result, timedOut: job.timedOut || undefined });
         break;
+      case "farm-done":
+        this.finish({ ...m.result, timedOut: job.timedOut || undefined });
+        break;
       case "fatal":
         job.handlers.onStderr?.(`Внутренняя ошибка Python: ${m.message}\n`);
         // The interpreter is unusable after a fatal error: start a fresh worker.
@@ -143,14 +152,15 @@ class PythonRuntime {
     }
   }
 
-  private failure(job: Job, message: string): RunResult | TestReport | TraceResult {
+  private failure(job: Job, message: string): AnyResult {
     const error = { type: "RuntimeError", message, line: null, text: message, hint: null };
     if (job.kind === "run") return { ok: false, error };
     if (job.kind === "trace") return { steps: [], error, limited: false, out: "" };
+    if (job.kind === "farm") return { ...EMPTY_FARM, error };
     return { results: [] };
   }
 
-  private finish(value: RunResult | TestReport | TraceResult) {
+  private finish(value: AnyResult) {
     const job = this.job;
     if (!job) return;
     if (job.timer) clearTimeout(job.timer);
@@ -195,19 +205,21 @@ class PythonRuntime {
     this.readyPromise = null;
     usePython.setState({ status: "restarting" });
     job.handlers.onStderr?.("Python перезапущен: код не реагировал на остановку.\n");
-    const killed: RunResult | TestReport | TraceResult =
+    const killed: AnyResult =
       job.kind === "run"
         ? { ok: false, interrupted: true, timedOut: job.timedOut || undefined, killed: true }
         : job.kind === "trace"
           ? { steps: [], error: null, limited: false, out: "", interrupted: true, timedOut: job.timedOut || undefined, killed: true }
-          : { results: [], timedOut: true, killed: true };
+          : job.kind === "farm"
+            ? { ...EMPTY_FARM, interrupted: true, timedOut: job.timedOut || undefined, killed: true }
+            : { results: [], timedOut: true, killed: true };
     this.finish(killed);
     usePython.setState({ status: "loading" });
     void this.start();
   }
 
-  private async submit<T extends RunResult | TestReport | TraceResult>(
-    kind: "run" | "test" | "trace",
+  private async submit<T extends AnyResult>(
+    kind: JobKind,
     owner: string,
     handlers: RunHandlers,
     build: (id: number) => ToWorker,
@@ -223,7 +235,7 @@ class PythonRuntime {
         owner,
         handlers,
         resolve: resolve as Job["resolve"],
-        remainingMs: kind === "test" ? TEST_TIMEOUT_MS : RUN_TIMEOUT_MS,
+        remainingMs: kind === "farm" ? FARM_TIMEOUT_MS : kind === "test" ? TEST_TIMEOUT_MS : RUN_TIMEOUT_MS,
         startedAt: 0,
         timer: null,
         killTimer: null,
@@ -246,6 +258,11 @@ class PythonRuntime {
 
   trace(code: string, stdin: string[], owner: string, files?: Record<string, string>): Promise<TraceResult> {
     return this.submit<TraceResult>("trace", owner, {}, (id) => ({ type: "trace", id, code, stdin, files }));
+  }
+
+  /** Play a program on a field of the game. `world` is JSON from worldSpec(). */
+  farm(code: string, world: string): Promise<FarmResult> {
+    return this.submit<FarmResult>("farm", "farm", {}, (id) => ({ type: "farm", id, code, world }));
   }
 
   /** Answer a pending input() call. */

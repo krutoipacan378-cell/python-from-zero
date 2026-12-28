@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { skinMaterial, snakeHead } from "@/game/python3d";
+import type { Skin } from "@/game/skins";
 import { BUGS, Game, type Cell } from "./snakeGame";
 
 /**
@@ -16,7 +18,6 @@ const SIDES = 18;
 const BITS = 48;
 
 const BASE = 0x0a0a0a;
-const YELLOW = new THREE.Color("#ffcb05");
 const RED = new THREE.Color("#ff3b3b");
 const KEY = new THREE.Color("#242426");
 const KEY_ALT = new THREE.Color("#303033");
@@ -52,7 +53,7 @@ export interface Scene {
   dispose(): void;
 }
 
-export function mountSnake(host: HTMLElement, canvas: HTMLCanvasElement, labels: HTMLElement[], still: boolean): Scene {
+export function mountSnake(host: HTMLElement, canvas: HTMLCanvasElement, labels: HTMLElement[], still: boolean, look: Skin): Scene {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
   let dpr = Math.min(1.75, window.devicePixelRatio || 1);
   renderer.setPixelRatio(dpr);
@@ -169,75 +170,13 @@ export function mountSnake(host: HTMLElement, canvas: HTMLCanvasElement, labels:
   tubeGeo.setAttribute("normal", nor);
   tubeGeo.setAttribute("skinAt", skinAt);
   tubeGeo.setIndex(idx);
-  const skin = new THREE.MeshPhysicalMaterial({
-    color: YELLOW,
-    roughness: 0.36,
-    clearcoat: 0.55,
-    clearcoatRoughness: 0.3,
-    side: THREE.DoubleSide,
-  });
-  skin.onBeforeCompile = (s) => {
-    s.vertexShader = s.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute vec3 skinAt;\nvarying vec3 vSkin;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSkin = skinAt;");
-    s.fragmentShader = s.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vSkin;")
-      .replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-        float off = abs(vSkin.y - 1.5708) / 1.5708;
-        float beat = abs(fract((vSkin.x - 0.7) / 1.3) - 0.5) * 2.0;
-        float d = 0.6 - off * 0.52 - beat;
-        float px = fwidth(d);
-        float on = step(0.75, vSkin.x) * smoothstep(0.0, 0.8, vSkin.z);
-        float ring = smoothstep(-px, px, d + 0.12) * on;
-        float saddle = smoothstep(-px, px, d) * on;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.24, 0.0), ring);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.011, 0.004), saddle);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.8, 0.32), smoothstep(1.05, 1.5, off) * 0.6);`,
-      );
-  };
+  const skin = skinMaterial(look);
   const tube = new THREE.Mesh(tubeGeo, skin);
   tube.castShadow = tube.receiveShadow = true;
   tube.frustumCulled = false;
   board.add(tube);
 
-  const head = new THREE.Group();
-  const headSkin = new THREE.MeshPhysicalMaterial({ color: YELLOW, roughness: 0.34, clearcoat: 0.6, clearcoatRoughness: 0.25 });
-  const skullGeo = new THREE.SphereGeometry(1, 40, 28);
-  const sp = skullGeo.attributes.position;
-  for (let i = 0; i < sp.count; i++) {
-    // Narrower towards the snout, flat underneath.
-    const z = sp.getZ(i);
-    const k = z > 0 ? 1 - 0.3 * z * z : 1;
-    sp.setXYZ(i, sp.getX(i) * 0.5 * k, sp.getY(i) * 0.36 * (z > 0 ? 1 - 0.28 * z : 1), z * 0.68);
-  }
-  skullGeo.computeVertexNormals();
-  const skull = new THREE.Mesh(skullGeo, headSkin);
-  skull.castShadow = true;
-  head.add(skull);
-  const eyeMat = new THREE.MeshPhysicalMaterial({ color: "#0a0a0a", roughness: 0.08, clearcoat: 1 });
-  const glintMat = new THREE.MeshBasicMaterial({ color: "#ffffff" });
-  for (const side of [-1, 1]) {
-    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.115, 20, 16), eyeMat);
-    eye.position.set(side * 0.31, 0.21, 0.2);
-    const glint = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), glintMat);
-    glint.position.set(side * 0.33, 0.305, 0.235);
-    head.add(eye, glint);
-  }
-  const tongue = new THREE.Group();
-  const tongueMat = new THREE.MeshStandardMaterial({ color: RED, roughness: 0.5 });
-  const stem = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.34), tongueMat);
-  stem.position.z = 0.17;
-  tongue.add(stem);
-  for (const side of [-1, 1]) {
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.025, 0.18), tongueMat);
-    tip.position.set(side * 0.05, 0, 0.4);
-    tip.rotation.y = side * 0.5;
-    tongue.add(tip);
-  }
-  tongue.position.set(0, -0.06, 0.55);
-  head.add(tongue);
+  const { head, tongue } = snakeHead(look);
   board.add(head);
 
   /* ---------------------------------------------------------------- bits */

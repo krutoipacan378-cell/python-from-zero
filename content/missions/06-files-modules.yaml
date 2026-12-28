@@ -1,0 +1,176 @@
+- id: route-file
+  title: Маршрут в файле
+  lesson: 01-files
+  story: Рядом с программой лежит файл route.txt. В каждой строке одно направление.
+  task: Прочитай файл построчно и пройди маршрут до флага. В конце строки прячется символ переноса.
+  api: [open, go, strip]
+  worlds:
+    - map: |
+        S..#
+        ##..
+        ##.H
+      files: {route.txt: "right\nright\ndown\ndown\nright\n"}
+    - map: |
+        S###
+        ...H
+        ####
+      files: {route.txt: "down\nright\nright\n\nright\n"}
+  goal: {home: true}
+  starter: |
+    with open("route.txt", encoding="utf-8") as f:
+        for line in f:
+            go(line)
+  solution: |
+    with open("route.txt", encoding="utf-8") as f:
+        for line in f:
+            step = line.strip()
+            if step:
+                go(step)
+  par: 5
+  hints:
+    - "В ошибке видно 'right\\n'. Лишний символ приехал из файла."
+    - strip() убирает пробелы и переносы по краям.
+    - Во втором файле есть пустая строка. Перед go проверь, что шаг не пустой.
+
+- id: json-map
+  title: Карта в JSON
+  lesson: 02-json-csv
+  story: Координаты багов лежат в bugs.json, а отчёт нужно положить в report.json.
+  task: "Съешь багов по списку и запиши отчёт вида `{\"eaten\": число}`."
+  api: [json, open, go_to, eat]
+  setup: |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        S..b.
+        .....
+        b...b
+      files: {bugs.json: '{"bugs": [{"x": 3, "y": 0}, {"x": 0, "y": 2}, {"x": 4, "y": 2}]}'}
+      goal: {check: [{text: "В report.json записано 3", code: "import json\nassert json.load(open('report.json')) == {'eaten': 3}"}]}
+    - map: |
+        S....
+        ..b..
+      files: {bugs.json: '{"bugs": [{"x": 2, "y": 1}]}'}
+      goal: {check: [{text: "В report.json записано 1", code: "import json\nassert json.load(open('report.json')) == {'eaten': 1}"}]}
+  goal: {bugs: true}
+  starter: |
+    import json
+
+    with open("bugs.json", encoding="utf-8") as f:
+        data = json.load(f)
+
+    print(data)
+  solution: |
+    import json
+
+    with open("bugs.json", encoding="utf-8") as f:
+        data = json.load(f)
+
+    for bug in data["bugs"]:
+        go_to(bug["x"], bug["y"])
+        eat()
+
+    with open("report.json", "w", encoding="utf-8") as f:
+        json.dump({"eaten": len(data["bugs"])}, f)
+  par: 8
+  hints:
+    - 'Список багов лежит под ключом: data["bugs"].'
+    - 'Каждый баг это словарь: bug["x"] и bug["y"].'
+    - 'Отчёт: open("report.json", "w") и json.dump({"eaten": len(data["bugs"])}, f)'
+
+- id: helper-module
+  title: Чужой модуль
+  lesson: 03-modules
+  story: В файле helpers.py уже есть готовая функция. Писать её заново незачем.
+  task: "Импортируй `zigzag` из `helpers` и пройди поле по клеткам, которые она вернёт. Сначала загляни в неё: `print(zigzag(3, 2))`."
+  api: [import, go_to, harvest]
+  setup: |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  files:
+    helpers.py: |
+      """Помощники для фермы."""
+
+      def zigzag(width, height):
+          """Все клетки поля змейкой: ряд вправо, ряд влево."""
+          cells = []
+          for y in range(height):
+              row = range(width) if y % 2 == 0 else range(width - 1, -1, -1)
+              for x in row:
+                  cells.append((x, y))
+          return cells
+  worlds:
+    - map: |
+        Swwww
+        wwwww
+        wwwww
+  goal:
+    crops: true
+    actions: 32
+    check:
+      - text: Взять zigzag из helpers
+        code: "import helpers\nassert zigzag is helpers.zigzag"
+  starter: |
+    for y in range(HEIGHT):
+        for x in range(WIDTH):
+            go_to(x, y)
+            harvest()
+  solution: |
+    from helpers import zigzag
+
+    for x, y in zigzag(WIDTH, HEIGHT):
+        go_to(x, y)
+        harvest()
+  par: 4
+  hints:
+    - Обычный обход каждый раз возвращается в начало ряда и не укладывается в 32 действия.
+    - "Функция из файла helpers.py: from helpers import zigzag"
+    - "for x, y in zigzag(WIDTH, HEIGHT):"
+
+- id: most-common
+  title: Чего больше
+  lesson: 04-stdlib
+  story: Код от ворот это название самой частой культуры на поле.
+  task: Посчитай виды через `Counter` и открой ворота. Считать нужно только то, что растёт.
+  api: [scan, Counter, open_gate, right]
+  worlds:
+    - map: |
+        S.G.H
+        #####
+        wcwbw
+        bbbbc
+      gates: [wheat]
+    - map: |
+        S.G.H
+        #####
+        ccc.p
+        bbbbb
+      gates: [carrot]
+  goal: {gate: true, home: true}
+  starter: |
+    from collections import Counter
+
+    CROPS = {"wheat", "carrot", "pumpkin"}
+    counts = Counter(thing["kind"] for thing in scan())
+    print(counts)
+  solution: |
+    from collections import Counter
+
+    CROPS = {"wheat", "carrot", "pumpkin"}
+    counts = Counter(thing["kind"] for thing in scan() if thing["kind"] in CROPS)
+    name, count = counts.most_common(1)[0]
+    right()
+    open_gate(name)
+    right(3)
+  par: 7
+  hints:
+    - Сейчас в счёт попадают баги и флаг. Отфильтруй по CROPS.
+    - "most_common(1) возвращает список с одной парой: [('wheat', 3)]"
+    - "name, count = counts.most_common(1)[0], потом right(), open_gate(name), right(3)"

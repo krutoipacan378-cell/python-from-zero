@@ -1,0 +1,313 @@
+- id: first-bug
+  title: Первый баг
+  lesson: 01-first-program
+  story: Это Питон. Он сам ничего не решает и делает ровно то, что ты напишешь.
+  task: Доведи Питона до красного бага и съешь его. Каждая строка это одно действие, строки выполняются сверху вниз.
+  api: [right, eat]
+  worlds:
+    - map: |
+        S..b
+  goal: {bugs: true}
+  starter: |
+    right()
+  solution: |
+    right(3)
+    eat()
+  wrong:
+    - |
+      eat()
+      right(3)
+  par: 2
+  hints:
+    - До бага три клетки. Сейчас программа делает один шаг.
+    - Можно написать right() три раза или один раз right(3).
+    - "Дойди до бага и добавь последнюю строку: eat()"
+
+- id: around-corner
+  title: За угол
+  lesson: 01-first-program
+  story: Баг спрятался за камнями.
+  task: "Обойди камни и съешь бага. Порядок строк важен: Питон не видит, что будет дальше."
+  api: [right, left, up, down, eat]
+  worlds:
+    - map: |
+        S.#..
+        #.#b.
+        #...#
+  goal: {bugs: true}
+  starter: |
+    right()
+    down(2)
+  solution: |
+    right()
+    down(2)
+    right(2)
+    up()
+    eat()
+  wrong:
+    - |
+      right()
+      down(2)
+      right(2)
+      eat()
+  par: 5
+  hints:
+    - Запусти программу и посмотри, где Питон остановился. Продолжай с этой клетки.
+    - Дальше нужно вправо на две клетки и вверх на одну.
+    - "После down(2) идут три строки: right(2), up(), eat()"
+
+- id: say-hello
+  title: Питон заговорил
+  lesson: 01-first-program
+  story: Сторож у флага пускает только тех, кто здоровается.
+  task: Дойди до флага и напечатай `Привет, ферма!` через `print`. Буквы, запятая и восклицательный знак должны совпасть.
+  api: [right, down, print]
+  worlds:
+    - map: |
+        S...
+        ##..
+        ##.H
+  goal: {home: true, printed: "Привет, ферма!"}
+  starter: |
+    right(3)
+  solution: |
+    right(3)
+    down(2)
+    print("Привет, ферма!")
+  wrong:
+    - |
+      right(3)
+      down(2)
+      print("Привет ферма")
+  par: 3
+  hints:
+    - Сначала дойди до флага, потом печатай.
+    - Текст в print пишется в кавычках.
+    - 'Последняя строка: print("Привет, ферма!")'
+
+- id: one-number
+  title: Одно число на всё
+  lesson: 02-variables
+  kind: fix
+  story: Claude написал программу и ошибся с расстоянием. Баги сидят через каждые пять клеток.
+  task: Почини программу, изменив **одну** строку. Для этого и нужны переменные.
+  api: [right, eat]
+  worlds:
+    - map: |
+        S....b....b....b
+  goal: {bugs: true}
+  starter: |
+    steps = 4
+    right(steps)
+    eat()
+    right(steps)
+    eat()
+    right(steps)
+    eat()
+  solution: |
+    steps = 5
+    right(steps)
+    eat()
+    right(steps)
+    eat()
+    right(steps)
+    eat()
+  par: 7
+  hints:
+    - Запусти и посмотри, на сколько клеток Питон не дошёл до бага.
+    - Число 4 записано в переменной steps в первой строке.
+    - "Первая строка должна быть: steps = 5"
+
+- id: growing-step
+  title: Шаг растёт
+  lesson: 02-variables
+  story: Каждый следующий баг сидит на клетку дальше предыдущего.
+  task: Съешь всех. Переменная `step` хранит длину шага. После каждого бага увеличивай её на 1.
+  api: [right, eat]
+  worlds:
+    - map: |
+        S.b..b...b....b
+  goal: {bugs: true}
+  starter: |
+    step = 2
+    right(step)
+    eat()
+  solution: |
+    step = 2
+    right(step)
+    eat()
+    step += 1
+    right(step)
+    eat()
+    step += 1
+    right(step)
+    eat()
+    step += 1
+    right(step)
+    eat()
+  wrong:
+    - |
+      step = 2
+      right(step)
+      eat()
+      step = 1
+      right(step)
+      eat()
+  par: 12
+  hints:
+    - "Первый прыжок 2 клетки, второй 3, третий 4, четвёртый 5."
+    - Увеличить переменную на один можно строкой step += 1.
+    - "Повтори три раза: step += 1, right(step), eat()"
+
+- id: read-the-sign
+  title: Табличка
+  lesson: 03-input
+  story: На табличке написано, через сколько клеток сидит баг. Каждый раз число новое.
+  task: "Встань на табличку, прочитай её командой `read()` и пройди столько шагов. Осторожно: `read()` возвращает **текст**, а шаги это число."
+  api: [right, read, int, eat]
+  worlds:
+    - map: |
+        S?...b..
+      signs: ["4"]
+    - map: |
+        S?.....b
+      signs: ["6"]
+    - map: |
+        S?b.....
+      signs: ["1"]
+  goal: {bugs: true}
+  starter: |
+    right()
+    text = read()
+  solution: |
+    right()
+    steps = int(read())
+    right(steps)
+    eat()
+  wrong:
+    - |
+      right()
+      text = read()
+      right(4)
+      eat()
+  par: 4
+  hints:
+    - Попробуй right(text) и прочитай ошибку. Python сам скажет, что не так.
+    - Текст превращается в число функцией int().
+    - "Например: steps = int(text), затем right(steps) и eat()"
+
+- id: ask-the-farmer
+  title: Спроси у фермера
+  lesson: 03-input
+  story: Табличек нет, зато фермер отвечает на вопросы.
+  task: "Спроси через `input()` два числа: сколько клеток вправо и сколько вниз. Дойди до флага."
+  api: [right, down, input, int]
+  worlds:
+    - map: |
+        S....
+        .....
+        ...H.
+      stdin: ["3", "2"]
+    - map: |
+        S....
+        ....H
+        .....
+      stdin: ["4", "1"]
+  goal: {home: true}
+  starter: |
+    a = input("Сколько вправо? ")
+  solution: |
+    a = int(input("Сколько вправо? "))
+    b = int(input("Сколько вниз? "))
+    right(a)
+    down(b)
+  wrong:
+    - |
+      right(3)
+      down(2)
+  par: 4
+  hints:
+    - Вызови input() два раза, для каждого числа отдельно.
+    - "input() всегда возвращает строку. Оберни её: int(input(...))"
+    - Сначала right(a), потом down(b).
+
+- id: glued-code
+  title: Склеенный код
+  lesson: 04-types
+  kind: fix
+  story: Код от ворот равен сумме чисел с двух табличек. Claude уверен, что 7 + 5 это 75.
+  task: Найди, почему ворота не открываются, и почини. Прочитай ошибку, в ней есть подсказка про тип.
+  api: [right, read, int, open_gate]
+  worlds:
+    - map: |
+        S?.?.G.H
+      signs: ["7", "5"]
+      gates: [12]
+    - map: |
+        S?.?.G.H
+      signs: ["10", "3"]
+      gates: [13]
+  goal: {gate: true, home: true}
+  starter: |
+    right()
+    a = read()
+    right(2)
+    b = read()
+    right()
+    open_gate(a + b)
+    right(3)
+  solution: |
+    right()
+    a = int(read())
+    right(2)
+    b = int(read())
+    right()
+    open_gate(a + b)
+    right(3)
+  wrong:
+    - |
+      right()
+      a = read()
+      right(2)
+      b = read()
+      right()
+      open_gate(int(a + b))
+      right(3)
+  par: 7
+  hints:
+    - Посмотри на переменные a и b рядом с полем. У них есть кавычки.
+    - Строки при сложении склеиваются. Чтобы складывались числа, нужен int().
+    - "Преврати в число каждую табличку: a = int(read()), b = int(read())"
+
+- id: three-crashes
+  title: Три поломки
+  lesson: 05-reading-errors
+  kind: fix
+  story: Программа от Claude падает. Исправишь одно, упадёт на другом. Так выглядит обычный день программиста.
+  task: Запускай, читай последнюю строку ошибки, чини, запускай снова. Всего здесь три поломки.
+  api: [right, down, eat, print]
+  worlds:
+    - map: |
+        S...b
+        ....#
+        .b...
+  goal: {bugs: true}
+  starter: |
+    step = 4
+    right(stepp)
+    eat()
+    left("3")
+    down(5)
+    eat()
+  solution: |
+    step = 4
+    right(step)
+    eat()
+    left(3)
+    down(2)
+    eat()
+  par: 6
+  hints:
+    - "NameError говорит: такого имени нет. Сравни его с первой строкой."
+    - "TypeError: шаги должны быть числом, а не текстом в кавычках."
+    - "WallError: до бага вниз всего две клетки, а не пять."

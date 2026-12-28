@@ -3,7 +3,7 @@ import { motion, type HTMLMotionProps } from "framer-motion";
 import { cn } from "@/lib/cn";
 import { Spinner } from "./Spinner";
 
-type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "ink";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "outline" | "ink" | "onAccent";
 type Size = "xs" | "sm" | "md" | "lg";
 
 export interface ButtonProps extends Omit<HTMLMotionProps<"button">, "children"> {
@@ -29,6 +29,7 @@ const variants: Record<Variant, string> = {
     "bg-[#2a2a2d] text-fg shadow-[0_var(--key)_0_#121213,inset_0_1px_0_rgb(255_255_255/0.1)] " +
     "hover:bg-[#343438] active:translate-y-[var(--key)] active:shadow-none",
   ink: "bg-accent-fg text-accent shadow-[0_var(--key)_0_#000] font-semibold hover:bg-[#2b2300] active:translate-y-[var(--key)] active:shadow-none",
+  onAccent: "text-accent-fg hover:bg-accent-fg/10",
   outline: "border border-line-strong text-muted hover:text-fg hover:border-subtle hover:bg-hover active:bg-raised",
   ghost: "text-muted hover:text-fg hover:bg-hover active:bg-raised",
   danger:

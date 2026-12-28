@@ -1,0 +1,334 @@
+- id: route-list
+  title: Маршрут списком
+  lesson: 01-lists
+  story: Весь путь можно сложить в один список и пройти его циклом.
+  task: "Маршрут уже почти готов. Исправь и допиши список `route`, чтобы Питон дошёл до бага. Цикл не трогай."
+  api: [go, eat, append]
+  worlds:
+    - map: |
+        S.##
+        #..#
+        ##.b
+  goal: {bugs: true}
+  starter: |
+    route = ["right", "down", "down"]
+    for step in route:
+        go(step)
+    eat()
+  solution: |
+    route = ["right", "down", "right", "down", "right"]
+    for step in route:
+        go(step)
+    eat()
+  par: 4
+  hints:
+    - Питон врезается на третьем шаге. Посмотри, что стоит в списке под индексом 2.
+    - "Дорожка идёт лесенкой: вправо, вниз, вправо, вниз, вправо."
+    - 'route = ["right", "down", "right", "down", "right"]'
+
+- id: biggest-pumpkin
+  title: Самая большая тыква
+  lesson: 01-lists
+  story: На ярмарку берут одну тыкву, самую большую.
+  task: "Пройди ряд, запиши размеры в список (`measure()` даёт размер под Питоном), потом вернись к самой большой и сорви только её."
+  api: [right, left, measure, harvest, append, max, index]
+  worlds:
+    - map: |
+        S3751
+      goal: {check: [{text: Сорвать только самую большую, code: "assert len(world.bag) == 1\nassert world.cells[2, 0]['kind'] == 'empty'"}]}
+    - map: |
+        S2469
+      goal: {check: [{text: Сорвать только самую большую, code: "assert len(world.bag) == 1\nassert world.cells[4, 0]['kind'] == 'empty'"}]}
+    - map: |
+        S8123
+      goal: {check: [{text: Сорвать только самую большую, code: "assert len(world.bag) == 1\nassert world.cells[1, 0]['kind'] == 'empty'"}]}
+  goal: {}
+  starter: |
+    sizes = []
+    for i in range(4):
+        right()
+        sizes.append(measure())
+    print(sizes)
+  solution: |
+    sizes = []
+    for i in range(4):
+        right()
+        sizes.append(measure())
+    best = sizes.index(max(sizes))
+    left(3 - best)
+    harvest()
+  wrong:
+    - |
+      sizes = []
+      for i in range(4):
+          right()
+          sizes.append(measure())
+      best = sizes.index(max(sizes))
+      left(4 - best)
+      harvest()
+  par: 7
+  hints:
+    - Список размеров уже собирается. Самый большой размер это max(sizes).
+    - "Его номер в списке: sizes.index(max(sizes)). Номера начинаются с нуля."
+    - После цикла Питон стоит на тыкве номер 3. До тыквы best нужно left(3 - best).
+
+- id: way-back
+  title: Дорога назад
+  lesson: 02-list-methods
+  story: Коридор тёмный, но Питон запоминал каждый свой шаг.
+  task: "Дойди до бага, записывая направления в список. Съешь и вернись к флагу, вынимая шаги с конца через `pop()`."
+  api: [look, go, eat, append, pop]
+  worlds:
+    - map: |
+        H.##
+        #.##
+        #..b
+      setup: "world.x, world.y = 0, 0"
+    - map: |
+        H..#
+        ##.#
+        ##.b
+      setup: "world.x, world.y = 0, 0"
+  goal: {bugs: true, home: true}
+  starter: |
+    back = {"right": "left", "down": "up"}
+    path = []
+
+    while look() != "bug":
+        if look("right") != "wall":
+            step = "right"
+        else:
+            step = "down"
+        go(step)
+
+    eat()
+  solution: |
+    back = {"right": "left", "down": "up"}
+    path = []
+
+    while look() != "bug":
+        if look("right") != "wall":
+            step = "right"
+        else:
+            step = "down"
+        go(step)
+        path.append(step)
+
+    eat()
+
+    while path:
+        go(back[path.pop()])
+  par: 12
+  hints:
+    - Сначала добавь запоминание. Сразу после go(step) нужна строка с append.
+    - "Назад идём, пока список не опустел: while path:"
+    - "pop() отдаёт последний шаг, а словарь back переворачивает его: go(back[path.pop()])"
+
+- id: mixed-pairs
+  title: Перепутанные пары
+  lesson: 03-tuples
+  kind: fix
+  story: Claude сложил маршрут парами «направление, шаги», а распаковал наоборот.
+  task: Прочитай ошибку и почини распаковку. Сам список правильный.
+  api: [go, eat]
+  worlds:
+    - map: |
+        S...#
+        ###..
+        b...#
+        #####
+  goal: {bugs: true}
+  starter: |
+    moves = [("right", 3), ("down", 1), ("down", 1), ("left", 3)]
+    for steps, direction in moves:
+        go(direction, steps)
+    eat()
+  solution: |
+    moves = [("right", 3), ("down", 1), ("down", 1), ("left", 3)]
+    for direction, steps in moves:
+        go(direction, steps)
+    eat()
+  par: 4
+  hints:
+    - Посмотри на значения steps и direction в ошибке. Они поменялись местами.
+    - Имена в for получают значения в том же порядке, в каком они стоят в паре.
+    - "for direction, steps in moves:"
+
+- id: translator
+  title: Переводчик
+  lesson: 04-dicts
+  story: Фермер пишет таблички по-русски, а Питон понимает только английские команды.
+  task: "Переведи слово с таблички словарём и сделай шаг. Незнакомые слова пропускай: просто иди вправо."
+  api: [read, go, look, get]
+  worlds:
+    - map: |
+        ??.
+        #?H
+      signs: [вправо, вниз, эй]
+    - map: |
+        ?#.
+        ??H
+      signs: [вниз, ау, направо]
+  goal: {home: true}
+  starter: |
+    words = {"вправо": "right", "вниз": "down"}
+
+    while look() != "home":
+        word = read()
+        go(words[word])
+  solution: |
+    words = {"вправо": "right", "вниз": "down"}
+
+    while look() != "home":
+        word = read()
+        go(words.get(word, "right"))
+  par: 4
+  hints:
+    - KeyError называет слово, которого нет в словаре.
+    - Метод get умеет возвращать запасное значение.
+    - 'go(words.get(word, "right"))'
+
+- id: how-many-kinds
+  title: Сколько видов
+  lesson: 05-sets
+  story: Код от ворот равен числу **разных** видов того, что есть на поле.
+  task: "`scan()` возвращает список словарей с ключом `kind`. Собери виды во множество и открой ворота его размером."
+  api: [scan, right, open_gate, set, len]
+  worlds:
+    - map: |
+        S.G.H
+        #####
+        wwbcw
+      gates: [4]
+    - map: |
+        S.G.H
+        #####
+        bb.bb
+      gates: [2]
+  goal: {gate: true, home: true}
+  starter: |
+    kinds = []
+    for thing in scan():
+        kinds.append(thing["kind"])
+    print(kinds)
+    right()
+    open_gate(len(kinds))
+    right(3)
+  solution: |
+    kinds = set()
+    for thing in scan():
+        kinds.add(thing["kind"])
+    print(kinds)
+    right()
+    open_gate(len(kinds))
+    right(3)
+  par: 7
+  hints:
+    - Напечатанный список содержит повторы. Флаг тоже считается.
+    - Множество хранит каждое значение один раз.
+    - "kinds = set() и kinds.add(...) вместо append"
+
+- id: only-big-ones
+  title: Только крупные
+  lesson: 06-comprehensions
+  story: Мелкие тыквы пусть растут. Берём размер 7 и больше.
+  task: "Напиши включение, которое оставит из `scan()` только тыквы размером от 7. Цикл сбора уже готов."
+  api: [scan, go_to, harvest]
+  setup: |
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        S.8.3
+        5...9
+        .7.2.
+      goal: {check: [{text: "Сорвать 3 крупные и ни одной мелкой", code: "assert len(world.bag) == 3 and all(c['size'] < 7 for c in world.cells.values() if 'size' in c)"}]}
+    - map: |
+        S6..7
+        b...8
+        .....
+      goal: {check: [{text: "Сорвать 2 крупные и ни одной мелкой", code: "assert len(world.bag) == 2 and all(c['size'] < 7 for c in world.cells.values() if 'size' in c)"}]}
+  goal: {}
+  starter: |
+    big = [thing for thing in scan()]
+
+    for thing in big:
+        go_to(thing["x"], thing["y"])
+        harvest()
+  solution: |
+    big = [thing for thing in scan() if thing["kind"] == "pumpkin" and thing["size"] >= 7]
+
+    for thing in big:
+        go_to(thing["x"], thing["y"])
+        harvest()
+  wrong:
+    - |
+      big = [thing for thing in scan() if thing["size"] > 7]
+
+      for thing in big:
+          go_to(thing["x"], thing["y"])
+          harvest()
+  par: 4
+  hints:
+    - Во включение добавляется фильтр с if в конце.
+    - Не у каждой вещи есть size. Сначала проверь kind.
+    - 'if thing["kind"] == "pumpkin" and thing["size"] >= 7'
+
+- id: orders
+  title: Заказы
+  lesson: 07-nested
+  story: Заказы лежат в списке словарей, внутри каждого ещё один словарь.
+  task: "Сложи пшеницу из всех заказов и собери **ровно** столько колосков. Лишнее не рвать."
+  api: [right, harvest, orders, get]
+  worlds:
+    - map: |
+        Swwwwwwww
+      setup: |
+        orders = [
+            {"name": "Аня", "items": {"wheat": 2, "carrot": 1}},
+            {"name": "Борис", "items": {"wheat": 3}},
+            {"name": "Вера", "items": {"carrot": 4}},
+        ]
+      goal: {check: [{text: "Собрать ровно 5 колосков", code: "assert world.bag.count('wheat') == 5, f'сейчас {len(world.bag)}'"}]}
+    - map: |
+        Swwwwwwww
+      setup: |
+        orders = [
+            {"name": "Глеб", "items": {}},
+            {"name": "Дина", "items": {"wheat": 4}},
+        ]
+      goal: {check: [{text: "Собрать ровно 4 колоска", code: "assert world.bag.count('wheat') == 4, f'сейчас {len(world.bag)}'"}]}
+  goal: {}
+  starter: |
+    total = 0
+    for order in orders:
+        print(order["name"], order["items"])
+
+    for i in range(total):
+        right()
+        harvest()
+  solution: |
+    total = 0
+    for order in orders:
+        total += order["items"].get("wheat", 0)
+
+    for i in range(total):
+        right()
+        harvest()
+  wrong:
+    - |
+      total = 0
+      for order in orders:
+          total += order["items"]["wheat"]
+
+      for i in range(total):
+          right()
+          harvest()
+  par: 6
+  hints:
+    - 'Количество лежит на два уровня вглубь: order["items"]["wheat"].'
+    - Не в каждом заказе есть пшеница. Используй get с нулём.
+    - 'total += order["items"].get("wheat", 0)'

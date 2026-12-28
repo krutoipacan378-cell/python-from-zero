@@ -16,6 +16,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 import { loadPyodide } from "pyodide";
+import { linesOfCode, missionFileSchema, worldSpec } from "../src/content/missionSchema";
 import { bugHuntSchema, examSchema, lessonFileSchema, type TestCase } from "../src/content/schema";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -38,6 +39,8 @@ async function main() {
   py.setStderr({ batched: (s: string) => (stdout += s + "\n") });
   py.runPython(readFileSync(join(root, "src/python/py/runtime.py"), "utf8"));
   py.runPython(readFileSync(join(root, "src/python/py/tracer.py"), "utf8"));
+  py.runPython(readFileSync(join(root, "src/python/py/farm.py"), "utf8"));
+  const runFarm = py.globals.get("run_farm");
   // No interrupt buffer in Node: a trace hook stops runaway student code after 3s.
   py.runPython(`
 import sys as _sys, time as _time
@@ -202,6 +205,82 @@ def _guarded_run_tests(code, tests_json, limit=3.0):
         errs.forEach((e) => fail(where, e));
       } else console.log(`  ${green("ok")}   ${id} ${dim(`сложность ${b.difficulty}, багов ${b.bugs.length}`)}`);
     }
+  }
+
+  // --- Missions of the game
+  const msDir = join(root, "content/missions");
+  if (existsSync(msDir)) {
+    console.log(`\nМиссии`);
+    for (const file of readdirSync(msDir).filter((f) => f.endsWith(".yaml")).sort()) {
+      const mod = file.replace(/\.yaml$/, "");
+      if (filter && !`missions/${mod}`.includes(filter)) continue;
+      const parsed = missionFileSchema.safeParse(parse(readFileSync(join(msDir, file), "utf8")));
+      if (!parsed.success) {
+        for (const i of parsed.error.issues) fail(`missions/${mod}`, `схема: ${i.path.join(".")}: ${i.message}`);
+        continue;
+      }
+      for (const m of parsed.data) {
+        const where = `missions/${mod}/${m.id}`;
+        const errs: string[] = [];
+        const play = (code: string) =>
+          m.worlds.map((_, i) => {
+            checks++;
+            return JSON.parse(runFarm(code, JSON.stringify(worldSpec(m, i))) as string);
+          });
+        if (!existsSync(join(modulesDir, mod, m.lesson))) errs.push(`нет урока ${m.lesson}`);
+        play(m.solution).forEach((r, i) => {
+          if (r.ok) return;
+          const why = r.error?.text ?? (r.tooLong ? "слишком много действий" : r.goals.filter((g: { done: boolean }) => !g.done).map((g: { text: string }) => g.text).join("; "));
+          errs.push(`эталон не проходит поле ${i + 1}: ${why}`);
+        });
+        if (play(m.starter).every((r) => r.ok)) errs.push("заготовка уже проходит миссию");
+        m.wrong.forEach((w, i) => {
+          if (play(w).every((r) => r.ok)) errs.push(`неверное решение #${i + 1} проходит`);
+        });
+        const lines = linesOfCode(m.solution);
+        if (lines > m.par) errs.push(`в эталоне ${lines} строк, а par ${m.par}`);
+        if (errs.length) {
+          console.log(`  ${red("FAIL")} ${m.id}`);
+          errs.forEach((e) => fail(where, e));
+        } else console.log(`  ${green("ok")}   ${mod}/${m.id} ${dim(`полей ${m.worlds.length}, строк ${lines} из ${m.par}`)}`);
+      }
+    }
+  }
+
+  // --- Cheat sheet and memory deck
+  if (!filter || "reference".includes(filter)) {
+    const groups = parse(readFileSync(join(root, "content/reference.yaml"), "utf8")) as { group: string; lesson: string; items: unknown[][] }[];
+    const evalRef = py.runPython(`
+import ast, contextlib, io, os, tempfile
+def _eval_ref(src):
+    os.chdir(tempfile.mkdtemp())
+    out = io.StringIO()
+    tree = ast.parse(src)
+    with contextlib.redirect_stdout(out):
+        if len(tree.body) == 1 and isinstance(tree.body[0], ast.Expr) and not src.startswith("print("):
+            return repr(eval(src, {}))
+        exec(src, {"__name__": "x"})
+    return out.getvalue().rstrip("\\n")
+_eval_ref`);
+    let n = 0;
+    for (const g of groups) {
+      if (!existsSync(join(modulesDir, g.lesson))) fail(`reference/${g.group}`, `нет урока ${g.lesson}`);
+      for (const it of g.items) {
+        checks++;
+        n++;
+        const where = `reference/${g.group}/${it[0]}`;
+        if (it.length !== 5) { fail(where, `полей ${it.length}, а нужно 5`); continue; }
+        const [, , ask, example, result] = it.map(String);
+        if (!example.includes(ask)) fail(where, `в примере нет слова ${ask}`);
+        try {
+          const got = evalRef(example);
+          if (got !== result) fail(where, `получилось ${got}, а записано ${result}`);
+        } catch (e) {
+          fail(where, String(e).split("\n").slice(-3).join(" "));
+        }
+      }
+    }
+    console.log(`\nШпаргалка: ${n} команд`);
   }
 
   // --- Exams

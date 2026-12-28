@@ -1,0 +1,213 @@
+- id: endless-steps
+  title: Бесконечный маршрут
+  lesson: 01-generators
+  story: "Патруль ходит по кругу: вправо, вниз, влево, вверх. Жирным багам нужно два укуса, значит, и два круга."
+  task: "Напиши генератор `patrol()`, который без конца выдаёт четыре направления по кругу. `islice` возьмёт из него нужное число."
+  api: [go, eat, yield, islice]
+  worlds:
+    - map: |
+        S.B
+        ...
+        B.B
+      hp: [2, 2, 2]
+  goal: {bugs: true}
+  starter: |
+    from itertools import islice
+
+    def patrol():
+        return ["right", "down", "left", "up"]
+
+    for direction in islice(patrol(), 8):
+        go(direction, 2)
+        eat()
+  solution: |
+    from itertools import islice
+
+    def patrol():
+        while True:
+            yield from ["right", "down", "left", "up"]
+
+    for direction in islice(patrol(), 8):
+        go(direction, 2)
+        eat()
+  par: 7
+  hints:
+    - Функция с return отдаёт список один раз и заканчивается.
+    - yield отдаёт одно значение и ждёт, когда попросят следующее.
+    - "while True: и внутри цикл for d in [...]: yield d"
+
+- id: stubborn-door
+  title: Упрямая дверь
+  lesson: 02-decorators
+  story: "Дверь открывается не с первого раза. `knock()` бросает `GateError`, и так несколько раз подряд."
+  task: "Допиши декоратор `retry`: он повторяет вызов до пяти раз, пока функция не перестанет падать, и возвращает её результат."
+  api: [knock, right, GateError, wraps]
+  worlds:
+    - map: |
+        S.G.H
+      gates: [open]
+      setup: |
+        tries = []
+        def knock():
+            """Постучать в ворота. Открывают с третьего раза."""
+            wait()
+            tries.append(1)
+            if len(tries) < 3:
+                raise GateError("никто не открывает")
+            return open_gate("open")
+    - map: |
+        S.G.H
+      gates: [open]
+      setup: |
+        tries = []
+        def knock():
+            """Постучать в ворота. Открывают с пятого раза."""
+            wait()
+            tries.append(1)
+            if len(tries) < 5:
+                raise GateError("никто не открывает")
+            return open_gate("open")
+  goal: {gate: true, home: true}
+  starter: |
+    from functools import wraps
+
+    def retry(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            return func(*args, **kwargs)
+        return wrapper
+
+    @retry
+    def enter():
+        return knock()
+
+    right()
+    enter()
+    right(3)
+  solution: |
+    from functools import wraps
+
+    def retry(func):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            for attempt in range(5):
+                try:
+                    return func(*args, **kwargs)
+                except GateError:
+                    if attempt == 4:
+                        raise
+        return wrapper
+
+    @retry
+    def enter():
+        return knock()
+
+    right()
+    enter()
+    right(3)
+  par: 17
+  hints:
+    - Обёртка сейчас вызывает функцию один раз. Нужен цикл.
+    - "Внутри цикла try: return func(...), а GateError ловится и цикл идёт дальше."
+    - На последней попытке ошибку лучше отпустить через raise.
+
+- id: lamp
+  title: Лампа за собой
+  lesson: 03-context-managers
+  story: Питон ходит с лампой. Если он врезался, лампа всё равно должна погаснуть.
+  task: "Сделай из `light()` менеджер контекста, который гасит лампу **всегда**, даже после ошибки."
+  api: [lamp_on, lamp_off, right, eat, contextmanager]
+  worlds:
+    - map: |
+        S..b#
+      setup: |
+        lamp = {"on": False, "used": False}
+        def lamp_on():
+            lamp["on"] = lamp["used"] = True
+            wait()
+        def lamp_off():
+            lamp["on"] = False
+            wait()
+      goal: {check: [{text: Лампа горела и погасла, code: "assert lamp['used'] and not lamp['on']"}]}
+  goal: {bugs: true}
+  starter: |
+    from contextlib import contextmanager
+
+    @contextmanager
+    def light():
+        lamp_on()
+        yield
+        lamp_off()
+
+    try:
+        with light():
+            right(3)
+            eat()
+            right(3)
+    except WallError:
+        print("врезался")
+  solution: |
+    from contextlib import contextmanager
+
+    @contextmanager
+    def light():
+        lamp_on()
+        try:
+            yield
+        finally:
+            lamp_off()
+
+    try:
+        with light():
+            right(3)
+            eat()
+            right(3)
+    except WallError:
+        print("врезался")
+  par: 15
+  hints:
+    - Ошибка из блока with вылетает прямо из строки yield, и до lamp_off() дело не доходит.
+    - То, что должно выполниться при любом исходе, пишут в finally.
+    - "try: yield, затем finally: lamp_off()"
+
+- id: compass
+  title: Компас
+  lesson: 04-types-enum
+  kind: fix
+  story: Claude перевёл направления на Enum, а команды по-прежнему ждут строки.
+  task: Прочитай ошибку и передай в `go` то, что она понимает. Сам Enum не меняй.
+  api: [go, eat, Enum]
+  worlds:
+    - map: |
+        S..#
+        ##.b
+  goal: {bugs: true}
+  starter: |
+    from enum import Enum
+
+    class Side(Enum):
+        EAST = "right"
+        SOUTH = "down"
+
+    route: list[Side] = [Side.EAST, Side.EAST, Side.SOUTH, Side.EAST]
+
+    for side in route:
+        go(side)
+    eat()
+  solution: |
+    from enum import Enum
+
+    class Side(Enum):
+        EAST = "right"
+        SOUTH = "down"
+
+    route: list[Side] = [Side.EAST, Side.EAST, Side.SOUTH, Side.EAST]
+
+    for side in route:
+        go(side.value)
+    eat()
+  par: 8
+  hints:
+    - В ошибке видно <Side.EAST>, а нужна строка 'right'.
+    - У каждого элемента Enum есть имя и значение.
+    - "go(side.value)"

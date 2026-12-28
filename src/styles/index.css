@@ -323,3 +323,66 @@ body {
 [data-pickable] .cm-line:hover {
   background-color: rgb(255 255 255 / 0.04);
 }
+
+/* ------------------------------------------------------------------ */
+/* The farm                                                            */
+/* ------------------------------------------------------------------ */
+.farm-ground {
+  background: radial-gradient(90% 80% at 50% 45%, #26272a 0%, #161618 60%, #101011 100%);
+}
+.farm-range {
+  appearance: none;
+  height: 28px;
+  background: transparent;
+  cursor: pointer;
+}
+.farm-range:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.farm-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-line-strong);
+}
+.farm-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  margin-top: -6px;
+  border-radius: 5px;
+  background: var(--color-accent);
+}
+.farm-range::-moz-range-track {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--color-line-strong);
+}
+.farm-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--color-accent);
+}
+
+.field {
+  height: 42px;
+  min-width: 0;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-size: 15px;
+  background: var(--color-raised);
+  box-shadow: inset 0 0 0 1px var(--color-line);
+  outline: none;
+}
+.field::placeholder {
+  color: var(--color-subtle);
+}
+.field:focus {
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.lesson-card > h2:first-child,
+.lesson-card > :first-child {
+  margin-top: 0;
+}

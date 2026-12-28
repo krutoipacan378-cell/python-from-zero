@@ -1,5 +1,7 @@
 import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { useGame } from "@/game/profile";
+import { skinById } from "@/game/skins";
 import type { Scene } from "./hero/snake3d";
 
 /**
@@ -18,7 +20,7 @@ export function SnakeField({ children, className }: { children: ReactNode; class
     void Promise.all([import("./hero/snake3d"), document.fonts.load('700 50px "JetBrains Mono Variable"'), document.fonts.ready])
       .then(([m]) => {
         if (!alive || !host.current || !canvas.current) return;
-        scene.current = m.mountSnake(host.current, canvas.current, labels.current.filter((x) => x !== null), still);
+        scene.current = m.mountSnake(host.current, canvas.current, labels.current.filter((x) => x !== null), still, skinById(useGame.getState().p.skin));
         canvas.current.style.opacity = "1";
       })
       .catch((e: unknown) => console.warn("3D-сцена недоступна", e));
