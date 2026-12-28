@@ -1,0 +1,129 @@
+Код читают в десять раз чаще, чем пишут. Если всё названо и расставлено одинаково, баг виден глазами. Хорошая новость: следить за этим вручную не нужно, есть программы.
+
+## PEP 8: общие правила
+
+PEP 8 это договорённость, как выглядит код на Python. Самое нужное:
+
+| Что | Как |
+|---|---|
+| Отступ | 4 пробела |
+| Переменные и функции | `total_price`, `load_users` |
+| Классы | `ShoppingCart` |
+| Константы | `MAX_RETRIES = 3` |
+| Операторы и запятые | `a = b + 1`, `f(x, y)` |
+| Между функциями | две пустые строки |
+| Импорты | наверху файла, по одному на строку |
+
+Сравни две версии одного и того же:
+
+```python run
+def f(l,x):
+    r=[]
+    for i in l:
+        if i[1]>x:r.append(i[0])
+    return r
+
+def names_older_than(people, age):
+    return [name for name, years in people if years > age]
+
+people = [("Аня", 17), ("Борис", 25)]
+print(f(people, 18), names_older_than(people, 18))
+```
+
+Работают одинаково. Но ошибку `>` вместо `>=` во второй ты заметишь сразу, а первую придётся расшифровывать. Имя `l` к тому же легко спутать с единицей.
+
+## ruff: придирчивый помощник
+
+```powershell
+pip install ruff
+ruff check .          # найти проблемы
+ruff check . --fix    # исправить простые
+ruff format .         # расставить пробелы и переносы
+```
+
+`ruff` читает код, не запуская его, и находит настоящие ошибки, а не только пробелы:
+
+```python
+import os                        # F401: импортирован и не используется
+
+def load(path, cache={}):        # B006: изменяемое значение по умолчанию
+    try:
+        data = open(path).read()
+    except:                      # E722: голый except ловит всё подряд
+        pass
+    return dta                   # F821: такого имени нет
+```
+
+Последнее особенно ценно: Python сообщит о неизвестном имени, только когда дойдёт до этой строки. Ruff скажет заранее. Часть правил включают в файле `pyproject.toml`:
+
+```toml
+[tool.ruff.lint]
+select = ["E", "F", "B"]
+```
+
+## Подсказки типов
+
+```python run
+def repeat(text: str, times: int = 2) -> str:
+    return text * times
+
+print(repeat("ку", 3))
+print(repeat(5, 3))
+```
+
+Вторая строка напечатала `15`, хотя `5` не строка. Python **не проверяет** подсказки при запуске. Их читают люди, редактор и отдельная программа `mypy`:
+
+```text
+$ mypy main.py
+main.py:5: error: Argument 1 to "repeat" has incompatible type "int"; expected "str"
+```
+
+Как записать чаще всего встречающееся:
+
+```python run
+def find_user(users: dict[int, str], user_id: int) -> str | None:
+    return users.get(user_id)
+
+def average(numbers: list[float]) -> float:
+    return sum(numbers) / len(numbers)
+
+name = find_user({1: "Аня"}, 2)
+print(name)
+```
+
+- `list[str]`, `dict[str, int]`, `tuple[int, int]`, `set[str]`;
+- `str | None`: строка или ничего;
+- `-> None`: функция ничего не возвращает.
+
+Самое полезное здесь `str | None`. Оно честно говорит: результата может не быть. Если написать `find_user(users, 2).upper()`, mypy остановит:
+
+```text
+error: Item "None" of "str | None" has no attribute "upper"
+```
+
+Это ровно тот баг, который в работе выглядит как `AttributeError: 'NoneType' object has no attribute 'upper'`.
+
+<AiBug task="bug-optional" />
+
+<Note tone="ai">
+Подсказки типов помогают и ИИ: по ним он видит, что функция может вернуть `None`, и реже ошибается. А ещё подсказка от ИИ это обещание, которое стоит проверить. Написано `-> str`, а в конце функции есть путь без `return`? Значит, врёт.
+</Note>
+
+## Когда запускать
+
+На хакатоне хватит трёх команд перед каждым «готово»:
+
+```powershell
+ruff check . --fix
+mypy .
+pytest
+```
+
+Меньше минуты, и вся глупая часть ошибок отсеяна. Останется умная, на неё и трать внимание.
+
+## Итог
+
+- Имена говорят, что внутри. `snake_case` для функций, `CamelCase` для классов.
+- `ruff check` находит неизвестные имена, лишние импорты, голый `except`.
+- Подсказки типов ничего не проверяют сами, их проверяет `mypy`.
+- `X | None` в ответе значит: сначала проверь на `None`.

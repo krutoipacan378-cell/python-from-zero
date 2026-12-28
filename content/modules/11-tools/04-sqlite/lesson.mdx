@@ -1,0 +1,130 @@
+JSON-файл хорош, пока записей сто. Потом хочется найти, отсортировать, поменять одну строку и не потерять остальные, если выключат свет. Это работа базы данных. SQLite самая простая: вся база это один файл, а библиотека уже есть в Python.
+
+## Таблица и строки
+
+```python run
+import sqlite3
+
+db = sqlite3.connect("shop.db")
+db.execute("""
+    CREATE TABLE IF NOT EXISTS orders (
+        id INTEGER PRIMARY KEY,
+        client TEXT NOT NULL,
+        total INTEGER NOT NULL
+    )
+""")
+db.execute("INSERT INTO orders (client, total) VALUES (?, ?)", ("Аня", 500))
+db.execute("INSERT INTO orders (client, total) VALUES (?, ?)", ("Борис", 120))
+db.commit()
+
+for row in db.execute("SELECT id, client, total FROM orders"):
+    print(row)
+db.close()
+```
+
+База говорит на языке SQL. Четырёх команд хватает надолго:
+
+| Команда | Что делает |
+|---|---|
+| `SELECT client, total FROM orders WHERE total > 200` | найти |
+| `INSERT INTO orders (client, total) VALUES (?, ?)` | добавить |
+| `UPDATE orders SET total = 0 WHERE id = 3` | изменить |
+| `DELETE FROM orders WHERE id = 3` | удалить |
+
+`UPDATE` и `DELETE` без `WHERE` меняют **всю таблицу**. База не переспросит.
+
+`id INTEGER PRIMARY KEY` база заполняет сама: 1, 2, 3. Каждая строка приходит кортежем, даже если колонка одна: `(500,)`.
+
+## Вопросительные знаки
+
+Значения никогда не вставляют в запрос через f-строку. Только `?` и кортеж рядом:
+
+```python run
+import sqlite3
+
+db = sqlite3.connect(":memory:")     # база в памяти, для опытов
+db.execute("CREATE TABLE users (name TEXT, secret TEXT)")
+db.executemany("INSERT INTO users VALUES (?, ?)", [("Аня", "пин 1234"), ("Борис", "пин 9876")])
+
+name = "x' OR '1'='1"                # это ввёл «пользователь»
+
+bad = db.execute(f"SELECT * FROM users WHERE name = '{name}'").fetchall()
+good = db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchall()
+print("f-строка:", bad)
+print("знак ?: ", good)
+```
+
+Кавычка во вводе закрыла строку, и остаток текста стал **командой**. Вместо одного человека злоумышленник получил всех. Это SQL-инъекция, один из самых дорогих багов в истории. Знак `?` передаёт значение отдельно от команды, и текст остаётся текстом.
+
+Кортеж из одного элемента пишется с запятой: `(name,)`. Без неё получишь `Incorrect number of bindings supplied`.
+
+<AiBug task="bug-injection" />
+
+## Сохранить или отменить
+
+Изменения живут в черновике, пока не вызван `commit()`. Забыл его, закрыл программу, всё пропало. Надёжнее `with`: он сохраняет сам, а при ошибке отменяет **всё** внутри.
+
+```python run
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.execute("CREATE TABLE accounts (name TEXT PRIMARY KEY, money INTEGER CHECK (money >= 0))")
+db.executemany("INSERT INTO accounts VALUES (?, ?)", [("Аня", 100), ("Борис", 0)])
+db.commit()
+
+def transfer(who, to, amount):
+    with db:
+        db.execute("UPDATE accounts SET money = money + ? WHERE name = ?", (amount, to))
+        db.execute("UPDATE accounts SET money = money - ? WHERE name = ?", (amount, who))
+
+try:
+    transfer("Аня", "Борис", 500)
+except sqlite3.IntegrityError as e:
+    print("отменено:", e)
+print(db.execute("SELECT * FROM accounts").fetchall())
+```
+
+Борису уже успели добавить 500, но вторая команда нарушила `CHECK`, и отменились обе. Это **транзакция**: или всё, или ничего. Без неё деньги появились бы из воздуха.
+
+`with db` не закрывает базу, для этого есть `db.close()`.
+
+## Спросить с умом
+
+```python run
+import sqlite3
+
+db = sqlite3.connect(":memory:")
+db.row_factory = sqlite3.Row          # строки, похожие на словари
+db.execute("CREATE TABLE orders (client TEXT, total INTEGER)")
+db.executemany("INSERT INTO orders VALUES (?, ?)", [("Аня", 500), ("Борис", 120), ("Аня", 70)])
+
+rows = db.execute("""
+    SELECT client, COUNT(*) AS n, SUM(total) AS money
+    FROM orders
+    GROUP BY client
+    ORDER BY money DESC
+""")
+for row in rows:
+    print(row["client"], row["n"], row["money"])
+
+print(db.execute("SELECT SUM(total) FROM orders WHERE client = ?", ("Вера",)).fetchone()[0])
+```
+
+- `GROUP BY` собирает строки в кучки, `COUNT` и `SUM` считают внутри каждой;
+- `ORDER BY ... DESC` сортирует по убыванию, `LIMIT 10` берёт первые десять;
+- `fetchone()` возвращает строку или `None`, `fetchall()` список;
+- `SUM` по пустой выборке даёт `None`, а не `0`. Лечится записью `COALESCE(SUM(total), 0)`.
+
+Сравнение с пустотой в SQL особенное: `WHERE phone = NULL` не найдёт никогда ничего. Пиши `WHERE phone IS NULL`.
+
+<Note tone="ai">
+Проверяя код с базой, ищи четыре вещи: f-строку внутри `execute`, `UPDATE` или `DELETE` без `WHERE`, отсутствие `commit`, запрос внутри цикла по тысяче строк. Находка почти гарантирована.
+</Note>
+
+## Итог
+
+- `connect`, `execute`, `commit`, `close`. База это один файл.
+- Значения только через `?`, даже если «там всегда число».
+- `with db:` сохраняет или отменяет всё целиком.
+- `SELECT`, `INSERT`, `UPDATE`, `DELETE`. У двух последних проверь `WHERE`.
+- `fetchone()` и `SUM` могут вернуть `None`.

@@ -1,0 +1,342 @@
+title: Основы async
+minutes: 180
+summary: "async и await, gather, забытый await, гонки и Lock, ошибки и таймауты."
+topics: [async]
+
+tasks:
+  - id: bug-no-await
+    kind: findbug
+    inline: true
+    title: Все администраторы
+    difficulty: 2
+    topics: [async]
+    prompt: |
+      Удалять записи может только администратор. Проверка есть, но удалить может кто угодно. Найди строку.
+    code: |
+      import asyncio
+
+
+      async def is_admin(user):
+          await asyncio.sleep(0.01)
+          return user == "root"
+
+
+      async def delete_post(posts, post_id, user):
+          if not is_admin(user):
+              raise PermissionError("нужны права администратора")
+          posts.pop(post_id)
+          return posts
+    bugLines: [10]
+    explanation: |
+      Без `await` в условии стоит объект корутины. Он всегда истинный, поэтому `not` всегда даёт `False`, и проверка пропускает всех. Нужно `if not await is_admin(user):`. Python напечатает `was never awaited`, но программа не остановится.
+    solution: |
+      import asyncio
+
+
+      async def is_admin(user):
+          await asyncio.sleep(0.01)
+          return user == "root"
+
+
+      async def delete_post(posts, post_id, user):
+          if not await is_admin(user):
+              raise PermissionError("нужны права администратора")
+          posts.pop(post_id)
+          return posts
+    hints:
+      - "Что возвращает вызов async-функции без await?"
+      - "Чему равно bool от любого объекта?"
+      - "if not await is_admin(user)"
+    tests:
+      - name: администратор
+        code: |
+          import asyncio
+          expect_eq(asyncio.run(delete_post({1: "a", 2: "b"}, 1, "root")), {2: "b"}, "root удаляет запись")
+      - name: чужой
+        code: |
+          import asyncio, warnings
+          warnings.simplefilter("ignore")
+          try:
+              asyncio.run(delete_post({1: "a"}, 1, "гость"))
+          except PermissionError:
+              pass
+          else:
+              assert False, "гость удалил запись"
+
+  - id: load-together
+    kind: code
+    title: Все сразу
+    difficulty: 2
+    topics: [async, gather]
+    prompt: |
+      `load_all(fetch, names)` должна вызвать корутину `fetch(name)` для каждого имени **одновременно** и вернуть словарь «имя: ответ». Сейчас она работает по очереди.
+    starter: |
+      import asyncio
+
+
+      async def load_all(fetch, names):
+          result = {}
+          for name in names:
+              result[name] = await fetch(name)
+          return result
+    solution: |
+      import asyncio
+
+
+      async def load_all(fetch, names):
+          answers = await asyncio.gather(*(fetch(name) for name in names))
+          return dict(zip(names, answers))
+    hints:
+      - "gather принимает корутины через запятую, список распаковывают звёздочкой."
+      - "Порядок ответов совпадает с порядком имён."
+      - "dict(zip(names, answers))"
+    tests:
+      - name: ответы на местах
+        code: |
+          import asyncio
+          async def fetch(name):
+              await asyncio.sleep(1 if name == "a" else 0.1)
+              return name * 2
+          expect_eq(asyncio.run(load_all(fetch, ["a", "b", "c"])), {"a": "aa", "b": "bb", "c": "cc"}, "ответы")
+      - name: одновременно
+        code: |
+          import asyncio
+          async def main():
+              async def fetch(name):
+                  await asyncio.sleep(1)
+                  return name
+              loop = asyncio.get_running_loop()
+              start = loop.time()
+              await load_all(fetch, list("abcde"))
+              return loop.time() - start
+          spent = asyncio.run(main())
+          assert spent < 1.5, f"пять запросов по секунде заняли {spent:.0f} с, они идут по очереди"
+      - name: пустой список
+        hidden: true
+        code: |
+          import asyncio
+          expect_eq(asyncio.run(load_all(None, [])), {}, "нет имён")
+
+  - id: predict-order
+    kind: predict
+    title: Кто напечатает первым
+    difficulty: 3
+    topics: [async]
+    code: |
+      import asyncio
+
+      async def worker(name, delay):
+          print(name, "начал")
+          await asyncio.sleep(delay)
+          print(name, "закончил")
+          return name
+
+      async def main():
+          result = await asyncio.gather(worker("А", 0.2), worker("Б", 0.1))
+          print(result)
+
+      asyncio.run(main())
+    output: |
+      А начал
+      Б начал
+      Б закончил
+      А закончил
+      ['А', 'Б']
+    explanation: |
+      Оба стартуют по порядку и сразу встают на паузу. Б спит меньше и заканчивает раньше. Но список ответов `gather` всегда в порядке вызова.
+
+  - id: some-may-fail
+    kind: code
+    title: Часть сломалась
+    difficulty: 3
+    topics: [async, errors]
+    prompt: |
+      Напиши `collect(jobs)`: `jobs` это словарь «имя: корутина». Запусти всё вместе и верни пару словарей: `(ответы, ошибки)`. В `ошибки` кладётся текст `"ValueError: сообщение"`. Одна упавшая работа не мешает остальным.
+    starter: |
+      import asyncio
+
+
+      async def collect(jobs):
+          answers = await asyncio.gather(*jobs.values())
+          return dict(zip(jobs, answers)), {}
+    solution: |
+      import asyncio
+
+
+      async def collect(jobs):
+          results = await asyncio.gather(*jobs.values(), return_exceptions=True)
+          good, bad = {}, {}
+          for name, result in zip(jobs, results):
+              if isinstance(result, Exception):
+                  bad[name] = f"{type(result).__name__}: {result}"
+              else:
+                  good[name] = result
+          return good, bad
+    hints:
+      - "У gather есть return_exceptions=True."
+      - "Ошибку узнают через isinstance(result, Exception)."
+      - "Имя типа ошибки: type(result).__name__."
+    tests:
+      - name: одна упала
+        code: |
+          import asyncio
+          async def ok(n):
+              await asyncio.sleep(0.1)
+              return n
+          async def broken():
+              raise ValueError("нет данных")
+          async def main():
+              return await collect({"a": ok(1), "b": broken(), "c": ok(3)})
+          expect_eq(asyncio.run(main()), ({"a": 1, "c": 3}, {"b": "ValueError: нет данных"}), "collect")
+      - name: все живы
+        code: |
+          import asyncio
+          async def ok(n):
+              return n
+          async def main():
+              return await collect({"a": ok(None)})
+          expect_eq(asyncio.run(main()), ({"a": None}, {}), "ответ None это не ошибка")
+
+  - id: bug-double-spend
+    kind: findbug
+    title: Последний билет
+    difficulty: 3
+    topics: [async, race]
+    prompt: |
+      Остался один билет, двое покупают одновременно, и оба получают подтверждение. Найди строку, во время которой второй покупатель успевает пройти ту же проверку.
+    code: |
+      import asyncio
+
+
+      class Tickets:
+          def __init__(self, left):
+              self.left = left
+
+          async def buy(self, pay):
+              if self.left == 0:
+                  return "билетов нет"
+              await pay()
+              self.left -= 1
+              return "куплено"
+    bugLines: [11]
+    alsoOk: [9, 12]
+    explanation: |
+      Проверка и списание разделены `await`. Пока первый платит, второй проверяет остаток, видит тот же один билет и тоже идёт платить. Либо весь кусок закрывают замком `asyncio.Lock`, либо билет бронируют **до** ожидания и возвращают, если оплата не прошла.
+    solution: |
+      import asyncio
+
+
+      class Tickets:
+          def __init__(self, left):
+              self.left = left
+              self.lock = asyncio.Lock()
+
+          async def buy(self, pay):
+              async with self.lock:
+                  if self.left == 0:
+                      return "билетов нет"
+                  await pay()
+                  self.left -= 1
+                  return "куплено"
+    hints:
+      - "Что делает второй покупатель, пока первый стоит на await?"
+      - "Проверка и изменение должны быть неразрывны."
+      - "async with self.lock вокруг всего тела."
+    tests:
+      - name: двое на один билет
+        code: |
+          import asyncio
+          async def main():
+              async def pay():
+                  await asyncio.sleep(0.1)
+              t = Tickets(1)
+              result = await asyncio.gather(t.buy(pay), t.buy(pay))
+              return sorted(result), t.left
+          expect_eq(asyncio.run(main()), (["билетов нет", "куплено"], 0), "два покупателя, один билет")
+      - name: один покупатель
+        code: |
+          import asyncio
+          async def main():
+              async def pay():
+                  await asyncio.sleep(0.1)
+              return await Tickets(1).buy(pay)
+          expect_eq(asyncio.run(main()), "куплено", "один покупатель")
+
+  - id: limit-parallel
+    kind: code
+    title: Не больше трёх
+    difficulty: 4
+    topics: [async, semaphore]
+    prompt: |
+      Сервер банит тех, кто шлёт сто запросов разом. Напиши `load_limited(fetch, items, limit)`: одновременно работает не больше `limit` корутин `fetch(item)`, ответы списком в порядке `items`.
+
+      Поможет `asyncio.Semaphore(limit)`. Это замок, в который помещается несколько человек: `async with semaphore:`.
+    starter: |
+      import asyncio
+
+
+      async def load_limited(fetch, items, limit):
+          return await asyncio.gather(*(fetch(item) for item in items))
+    solution: |
+      import asyncio
+
+
+      async def load_limited(fetch, items, limit):
+          semaphore = asyncio.Semaphore(limit)
+
+          async def one(item):
+              async with semaphore:
+                  return await fetch(item)
+
+          return await asyncio.gather(*(one(item) for item in items))
+    hints:
+      - "Напиши внутри маленькую корутину one(item)."
+      - "В ней: async with semaphore, затем return await fetch(item)."
+      - "gather запускает все one сразу, а семафор пускает по limit штук."
+    tests:
+      - name: ограничение и порядок
+        code: |
+          import asyncio
+          async def main():
+              now = most = 0
+              async def fetch(n):
+                  nonlocal now, most
+                  now += 1
+                  most = max(most, now)
+                  await asyncio.sleep(0.1)
+                  now -= 1
+                  return n * 10
+              result = await load_limited(fetch, range(8), 3)
+              return result, most
+          result, most = asyncio.run(main())
+          expect_eq(result, [n * 10 for n in range(8)], "ответы по порядку")
+          expect_eq(most, 3, "сколько работало одновременно")
+    wrong:
+      - |
+        import asyncio
+
+
+        async def load_limited(fetch, items, limit):
+            return [await fetch(item) for item in items]
+
+quiz:
+  - q: "Что вернёт вызов `get_price()`, если это async-функция без await?"
+    options: ["Цену", "None", "Объект корутины", "Ошибку"]
+    answer: 2
+    explain: "Код внутри ещё даже не начал работать."
+  - q: "Три запроса по секунде через gather. Сколько ждать?"
+    options: ["Около 1 с", "3 с", "0 с", "Зависит от порядка"]
+    answer: 0
+    explain: "Они ждут одновременно, поэтому время равно самому медленному."
+  - q: "Где может случиться гонка?"
+    options: ["В любой строке", "Только в gather", "В print", "Там, где между чтением и записью стоит await"]
+    answer: 3
+    explain: "На await управление уходит к другим корутинам."
+  - q: "Что не так с `time.sleep(3)` внутри async def?"
+    options: ["SyntaxError", "Останавливает все корутины сразу", "Спит в три раза дольше", "Ничего"]
+    answer: 1
+    explain: "Нужен await asyncio.sleep(3)."
+  - q: "Скрипт считает статистику по файлу. Поможет ли async?"
+    options: ["Да, станет быстрее", "Да, если добавить gather", "Нет, он ничего не ждёт", "Только на Windows"]
+    answer: 2
+    explain: "async выгоден, когда программа ждёт сеть или другие внешние вещи."

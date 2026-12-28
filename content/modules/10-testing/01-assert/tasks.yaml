@@ -1,0 +1,401 @@
+title: Проверка вместо веры
+minutes: 140
+summary: "assert и сообщения, из чего состоит тест, проверка ошибок, тесты, которые ничего не проверяют."
+topics: [assert, tests]
+
+tasks:
+  - id: bug-test-copies-code
+    kind: findbug
+    inline: true
+    title: Тест, который всегда зелёный
+    difficulty: 2
+    topics: [assert, tests]
+    prompt: |
+      Попросили проверить `total_price`: сумма заказа, от 1000 включительно доставка бесплатная, иначе плюс 200. Все проверки проходят, а клиент с заказом ровно на 1000 заплатил за доставку. Найди строку, из-за которой тест не поймал баг.
+    code: |
+      def total_price(items):
+          total = sum(items)
+          delivery = 0 if total > 1000 else 200
+          return total + delivery
+
+
+      def check():
+          assert total_price([500]) == 700
+          items = [400, 600]
+          expected = sum(items) + (0 if sum(items) > 1000 else 200)
+          assert total_price(items) == expected
+    bugLines: [10]
+    alsoOk: [3, 11]
+    explanation: |
+      Ожидаемое значение посчитали той же формулой, что и в функции, вместе с её ошибкой `>` вместо `>=`. Тест сравнивает код сам с собой. Ответ нужно взять из задания: заказ на 1000 стоит 1000. Тогда тест упадёт и покажет настоящий баг в строке 3.
+    solution: |
+      def total_price(items):
+          total = sum(items)
+          delivery = 0 if total >= 1000 else 200
+          return total + delivery
+
+
+      def check():
+          assert total_price([500]) == 700
+          assert total_price([400, 600]) == 1000
+    hints:
+      - "Чему по заданию равна цена заказа [400, 600]?"
+      - "Сравни строку, где считается expected, со строкой delivery."
+      - "Замени формулу числом 1000, потом почини саму функцию."
+    tests:
+      - name: ровно 1000
+        code: |
+          expect_eq(total_price([400, 600]), 1000, "заказ на 1000")
+          expect_eq(total_price([400, 599]), 1199, "заказ на 999")
+      - name: check() ловит старый баг
+        code: |
+          check()
+          def broken(items):
+              total = sum(items)
+              return total + (0 if total > 1000 else 200)
+          assert catches(check, total_price=broken), "check() пропустила функцию с багом на границе"
+
+  - id: first-check
+    kind: code
+    title: Первый тест
+    difficulty: 1
+    topics: [assert]
+    prompt: |
+      Функция `is_leap(year)` уже написана. Високосный год делится на 4, но не на 100, либо делится на 400.
+
+      Напиши `check()` с проверками через `assert`: обычный год, год вроде 2024, год 1900 и год 2000. Мы подставим вместо `is_leap` сломанные версии, и `check` должна их поймать.
+    starter: |
+      def is_leap(year):
+          return year % 4 == 0 and year % 100 != 0 or year % 400 == 0
+
+
+      def check():
+          assert is_leap(2024) == True
+    solution: |
+      def is_leap(year):
+          return year % 4 == 0 and year % 100 != 0 or year % 400 == 0
+
+
+      def check():
+          assert is_leap(2024)
+          assert not is_leap(2023)
+          assert not is_leap(1900), "1900 делится на 100, но не на 400"
+          assert is_leap(2000), "2000 делится на 400"
+    hints:
+      - "По одной проверке на каждое правило из условия."
+      - "Для «не високосный» пиши assert not is_leap(...)."
+      - "Годы: 2024 и 2000 високосные, 2023 и 1900 нет."
+    tests:
+      - name: верная функция проходит
+        code: |
+          bad = catches(check, is_leap=lambda y: y % 4 == 0 and y % 100 != 0 or y % 400 == 0)
+          assert not bad, "check() ругается на правильную функцию"
+      - name: ловит «просто делится на 4»
+        code: |
+          assert catches(check, is_leap=lambda y: y % 4 == 0), "check() не заметила, что 1900 посчитали високосным"
+      - name: ловит забытое правило 400
+        code: |
+          assert catches(check, is_leap=lambda y: y % 4 == 0 and y % 100 != 0), "check() не заметила ошибку с 2000 годом"
+      - name: ловит «всегда да»
+        hidden: true
+        code: |
+          assert catches(check, is_leap=lambda y: True), "check() не заметила функцию, которая всегда отвечает True"
+    wrong:
+      - |
+        def is_leap(year):
+            return year % 4 == 0 and year % 100 != 0 or year % 400 == 0
+
+
+        def check():
+            assert (is_leap(1900), "не високосный")
+            assert is_leap(2000)
+            assert is_leap(2024)
+
+  - id: predict-assert-stop
+    kind: predict
+    title: Где остановится
+    difficulty: 1
+    topics: [assert]
+    code: |
+      def half(n):
+          return n // 2
+
+      print("начали")
+      assert half(10) == 5
+      print("десять проверили")
+      assert half(7) == 3.5, "семь пополам"
+      print("семь проверили")
+    raises: true
+    output: |
+      начали
+      десять проверили
+    explanation: |
+      `7 // 2` это `3`, а не `3.5`. Второй `assert` бросает `AssertionError`, и до последнего `print` дело не доходит.
+
+  - id: raises-helper
+    kind: code
+    title: Должно упасть
+    difficulty: 3
+    topics: [assert, exceptions]
+    prompt: |
+      Проверять ошибки через `try` каждый раз долго. Напиши `raises(error, func, *args)`: она вызывает `func(*args)` и возвращает `True`, если вылетела ошибка типа `error`. Если ошибки не было, верни `False`. Ошибку **другого** типа не глотай, пусть летит дальше.
+    starter: |
+      def raises(error, func, *args):
+          pass
+    solution: |
+      def raises(error, func, *args):
+          try:
+              func(*args)
+          except error:
+              return True
+          return False
+    hints:
+      - "После except можно написать переменную, в которой лежит класс ошибки."
+      - "Вызов функции: func(*args)."
+      - "try: func(*args), except error: return True, после блока return False."
+    tests:
+      - name: ошибка нужного типа
+        code: |
+          expect_eq(raises(ValueError, int, "abc"), True, "int('abc')")
+          expect_eq(raises(ZeroDivisionError, divmod, 1, 0), True, "divmod(1, 0)")
+      - name: ошибки не было
+        code: |
+          expect_eq(raises(ValueError, int, "5"), False, "int('5')")
+      - name: чужую ошибку не глотаем
+        code: |
+          try:
+              raises(ValueError, len, 5)
+          except TypeError:
+              pass
+          else:
+              assert False, "len(5) бросает TypeError, а raises(ValueError, ...) её спрятала"
+    wrong:
+      - |
+        def raises(error, func, *args):
+            try:
+                func(*args)
+            except Exception:
+                return True
+            return False
+
+  - id: catch-the-clamp
+    kind: code
+    title: Поймай четыре поломки
+    difficulty: 3
+    topics: [assert, edge-cases]
+    prompt: |
+      `clamp(value, low, high)` держит число в границах: меньше `low` превращает в `low`, больше `high` в `high`.
+
+      Напиши `check()`. Мы по очереди подставим четыре сломанные версии: забыта нижняя граница, забыта верхняя, границы перепутаны, числа внутри границ портятся. Каждая должна быть поймана.
+    starter: |
+      def clamp(value, low, high):
+          return max(low, min(value, high))
+
+
+      def check():
+          assert clamp(5, 0, 10) == 5
+    solution: |
+      def clamp(value, low, high):
+          return max(low, min(value, high))
+
+
+      def check():
+          assert clamp(5, 0, 10) == 5
+          assert clamp(-3, 0, 10) == 0
+          assert clamp(99, 0, 10) == 10
+          assert clamp(0, 0, 10) == 0
+          assert clamp(10, 0, 10) == 10
+    hints:
+      - "Нужны значения ниже, внутри и выше границ."
+      - "Проверь и сами границы: 0 и 10."
+      - "assert clamp(-3, 0, 10) == 0 и assert clamp(99, 0, 10) == 10."
+    tests:
+      - name: верная функция проходит
+        code: |
+          assert not catches(check, clamp=lambda v, a, b: max(a, min(v, b))), "check() ругается на правильную функцию"
+      - name: забыта граница
+        code: |
+          assert catches(check, clamp=lambda v, a, b: min(v, b)), "не замечено: слишком маленькие числа проходят"
+          assert catches(check, clamp=lambda v, a, b: max(v, a)), "не замечено: слишком большие числа проходят"
+      - name: перепутаны границы
+        code: |
+          assert catches(check, clamp=lambda v, a, b: b if v < a else a if v > b else v), "не замечено: границы перепутаны"
+      - name: испорчена середина
+        hidden: true
+        code: |
+          assert catches(check, clamp=lambda v, a, b: a if v < b else b), "не замечено: число внутри границ изменилось"
+    wrong:
+      - |
+        def clamp(value, low, high):
+            return max(low, min(value, high))
+
+
+        def check():
+            assert clamp(5, 0, 10) == 5
+            assert clamp(99, 0, 10) == 10
+
+  - id: bug-assert-tuple
+    kind: findbug
+    title: Непробиваемый assert
+    difficulty: 2
+    topics: [assert]
+    prompt: |
+      Самопроверка модуля оплаты всегда проходит, даже если сломать `with_tax`. Налог 20%, результат округляется до копеек. Найди строку, из-за которой проверка бесполезна.
+    code: |
+      def with_tax(price):
+          return round(price * 1.2, 2)
+
+
+      def check():
+          got = with_tax(100)
+          assert (got == 120, f"ждали 120, получили {got}")
+    bugLines: [7]
+    explanation: |
+      Скобки превратили условие и сообщение в кортеж из двух элементов. Непустой кортеж всегда истинный, поэтому `assert` не падает никогда. Скобки нужно убрать.
+    solution: |
+      def with_tax(price):
+          return round(price * 1.2, 2)
+
+
+      def check():
+          got = with_tax(100)
+          assert got == 120, f"ждали 120, получили {got}"
+    hints:
+      - "Чему равно bool((False, 'текст'))?"
+      - "Скобки вокруг двух значений через запятую создают кортеж."
+      - "assert got == 120, f\"...\" без внешних скобок."
+    tests:
+      - name: check() умеет падать
+        code: |
+          assert not catches(check, with_tax=lambda p: round(p * 1.2, 2)), "check() ругается на правильную функцию"
+          assert catches(check, with_tax=lambda p: p), "check() не заметила функцию без налога"
+
+  - id: bug-no-fail
+    kind: findbug
+    title: Отказ, которого никто не ждал
+    difficulty: 3
+    topics: [assert, exceptions]
+    prompt: |
+      Claude написал тест: снять со счёта больше, чем есть, нельзя, должна быть `ValueError`. Проверку из `withdraw` случайно удалили, а тест остался зелёным. Найди строку, после которой не хватает проверки.
+    code: |
+      def withdraw(balance, amount):
+          if amount > balance:
+              raise ValueError("не хватает денег")
+          return balance - amount
+
+
+      def check():
+          assert withdraw(100, 40) == 60
+          try:
+              withdraw(100, 500)
+          except ValueError:
+              pass
+    bugLines: [10]
+    alsoOk: [9, 11, 12]
+    explanation: |
+      Если `withdraw(100, 500)` не бросит ошибку, выполнение пойдёт дальше, и тест закончится успешно. После вызова нужна строка, до которой выполнение доходить не должно: `assert False, "..."`, лучше всего в блоке `else`.
+    solution: |
+      def withdraw(balance, amount):
+          if amount > balance:
+              raise ValueError("не хватает денег")
+          return balance - amount
+
+
+      def check():
+          assert withdraw(100, 40) == 60
+          try:
+              withdraw(100, 500)
+          except ValueError:
+              pass
+          else:
+              assert False, "withdraw(100, 500) должна бросить ValueError"
+    hints:
+      - "Пройди тест по шагам, представив, что ошибки не было."
+      - "У try есть блок else: он работает, когда ошибки не случилось."
+      - "else: assert False, \"должна быть ValueError\""
+    tests:
+      - name: верная функция проходит
+        code: |
+          check()
+      - name: ловит пропавшую проверку
+        code: |
+          assert catches(check, withdraw=lambda b, a: b - a), "проверку удалили, а check() этого не заметила"
+
+  - id: fix-by-tests
+    kind: code
+    title: Почини по тестам
+    difficulty: 3
+    topics: [assert, debugging]
+    prompt: |
+      Тесты в `check()` верные, а `slug` написал Claude, и она их не проходит. Почини `slug`, не меняя `check`.
+
+      Правила: строчные буквы, слова через один дефис, пробелы по краям и повторные пробелы не дают лишних дефисов, пустое название превращается в `"untitled"`.
+    starter: |
+      def slug(title):
+          return title.replace(" ", "-").lower()
+
+
+      def check():
+          assert slug("Мой первый пост") == "мой-первый-пост"
+          assert slug("  Привет  ") == "привет", "пробелы по краям"
+          assert slug("a   b") == "a-b", "повторные пробелы"
+          assert slug("   ") == "untitled", "только пробелы"
+          assert slug("") == "untitled", "пустая строка"
+
+
+      check()
+    solution: |
+      def slug(title):
+          words = title.lower().split()
+          return "-".join(words) or "untitled"
+
+
+      def check():
+          assert slug("Мой первый пост") == "мой-первый-пост"
+          assert slug("  Привет  ") == "привет", "пробелы по краям"
+          assert slug("a   b") == "a-b", "повторные пробелы"
+          assert slug("   ") == "untitled", "только пробелы"
+          assert slug("") == "untitled", "пустая строка"
+
+
+      check()
+    hints:
+      - "split() без аргументов сам съедает любые пробелы."
+      - "Слова склеивает \"-\".join(words)."
+      - "Пустая строка ложная: \"-\".join(words) or \"untitled\"."
+    tests:
+      - name: правила из задания
+        code: |
+          expect_eq(slug("Мой первый пост"), "мой-первый-пост", "обычное название")
+          expect_eq(slug("  a   b "), "a-b", "лишние пробелы")
+          expect_eq(slug(""), "untitled", "пустая строка")
+      - name: табуляция и перевод строки
+        hidden: true
+        code: |
+          expect_eq(slug("a\tb\nc"), "a-b-c", "другие пробельные символы")
+    wrong:
+      - |
+        def slug(title):
+            return title.strip().replace("  ", " ").replace(" ", "-").lower() or "untitled"
+
+quiz:
+  - q: "Что делает assert, если условие верно?"
+    options: ["Печатает True", "Ничего, программа идёт дальше", "Возвращает True", "Останавливает программу"]
+    answer: 1
+    explain: "assert заметен только тогда, когда проверка не прошла."
+  - q: "Откуда брать ожидаемое значение в тесте?"
+    options: ["Из вывода функции", "Скопировать формулу из функции", "Из задания, посчитав самому", "Любое, лишь бы прошло"]
+    answer: 2
+    explain: "Иначе тест сравнит код с ним самим и повторит его ошибку."
+  - q: "Почему пароль нельзя проверять через assert?"
+    options: ["assert медленный", "assert не работает со строками", "assert печатает пароль", "С ключом -O все assert исчезают"]
+    answer: 3
+    explain: "Проверка, которую можно выключить ключом запуска, не защищает."
+  - q: "Когда упадёт `assert (total == 5, \"неверно\")`?"
+    options: ["Никогда", "Когда total не равен 5", "Всегда", "Когда total это None"]
+    answer: 0
+    explain: "Это непустой кортеж, он всегда истинный."
+  - q: "Тест на ошибку: try, вызов, except ValueError: pass. Чего не хватает?"
+    options: ["print в конце", "Проверки на случай, когда ошибки не было", "finally", "Второго except"]
+    answer: 1
+    explain: "Без этого тест пройдёт, даже если функция молча приняла мусор."

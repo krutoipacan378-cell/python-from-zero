@@ -1,0 +1,387 @@
+title: Крайние случаи
+minutes: 150
+summary: "Чек-лист опасных данных, случайные проверки, подделки вместо сети и времени, сначала тест, потом починка."
+topics: [edge-cases, tests]
+
+tasks:
+  - id: bug-zero-is-false
+    kind: findbug
+    inline: true
+    title: Ноль градусов
+    difficulty: 2
+    topics: [edge-cases, none]
+    prompt: |
+      Функция показывает температуру. Если датчик не ответил, приходит `None`. Зимой пользователи пожаловались: при нуле градусов написано «нет данных». Найди строку.
+    code: |
+      def label(city, temps):
+          temp = temps.get(city)
+          if not temp:
+              return f"{city}: нет данных"
+          sign = "+" if temp > 0 else ""
+          return f"{city}: {sign}{temp}"
+    bugLines: [3]
+    explanation: |
+      `not temp` истинно и для `None`, и для `0`. Ноль это нормальное значение. Если нужно отличить «ничего нет», пиши `is None`.
+    solution: |
+      def label(city, temps):
+          temp = temps.get(city)
+          if temp is None:
+              return f"{city}: нет данных"
+          sign = "+" if temp > 0 else ""
+          return f"{city}: {sign}{temp}"
+    hints:
+      - "Чему равно bool(0)?"
+      - "Какие значения считаются ложными? None, 0, пустая строка, пустой список."
+      - "if temp is None"
+    tests:
+      - name: ноль
+        code: |
+          expect_eq(label("Тула", {"Тула": 0}), "Тула: 0", "ноль градусов")
+      - name: остальное
+        code: |
+          expect_eq(label("Тула", {"Тула": 5}), "Тула: +5", "плюс пять")
+          expect_eq(label("Тула", {"Тула": None}), "Тула: нет данных", "датчик молчит")
+          expect_eq(label("Омск", {}), "Омск: нет данных", "города нет")
+
+  - id: median-all-cases
+    kind: code
+    title: Медиана без сюрпризов
+    difficulty: 2
+    topics: [edge-cases, lists]
+    prompt: |
+      Медиана это середина отсортированного списка. Если элементов чётное число, это среднее двух средних. Напиши `median(numbers)`. Для пустого списка верни `None`. Переданный список менять нельзя.
+    starter: |
+      def median(numbers):
+          numbers.sort()
+          return numbers[len(numbers) // 2]
+    solution: |
+      def median(numbers):
+          if not numbers:
+              return None
+          data = sorted(numbers)
+          middle = len(data) // 2
+          if len(data) % 2:
+              return data[middle]
+          return (data[middle - 1] + data[middle]) / 2
+    hints:
+      - "Пройди по чек-листу: пусто, один элемент, чётное число элементов."
+      - "sorted создаёт новый список, а sort портит чужой."
+      - "Для чётной длины: (data[middle - 1] + data[middle]) / 2."
+    tests:
+      - name: нечётное число
+        code: |
+          expect_eq(median([3, 1, 2]), 2, "median([3, 1, 2])")
+          expect_eq(median([7]), 7, "один элемент")
+      - name: чётное число
+        code: |
+          expect_eq(median([4, 1, 3, 2]), 2.5, "median([4, 1, 3, 2])")
+      - name: пустой список
+        code: |
+          expect_eq(median([]), None, "median([])")
+      - name: список не изменился
+        hidden: true
+        code: |
+          data = [3, 1, 2]
+          median(data)
+          expect_eq(data, [3, 1, 2], "список после вызова")
+    wrong:
+      - |
+        def median(numbers):
+            if not numbers:
+                return None
+            numbers.sort()
+            m = len(numbers) // 2
+            return numbers[m] if len(numbers) % 2 else (numbers[m - 1] + numbers[m]) / 2
+
+  - id: hunt-the-input
+    kind: code
+    title: Сломай функцию
+    difficulty: 3
+    topics: [edge-cases]
+    prompt: |
+      Ниже три функции от Claude. Каждая работает на обычных данных и ломается или врёт на особых. Найди такой вход.
+
+      Заполни словарь `BREAKERS`: ключ это имя функции, значение это **список аргументов** для вызова. Правила: `initials("Анна Ким")` это `"АК"`; `share(part, whole)` это процент, при `whole == 0` ожидается `0`; `is_sorted` отвечает, идёт ли список по неубыванию.
+    starter: |
+      def initials(name):
+          return "".join(word[0] for word in name.split(" "))
+
+
+      def share(part, whole):
+          return round(part / whole * 100)
+
+
+      def is_sorted(items):
+          return items == sorted(set(items))
+
+
+      BREAKERS = {
+          "initials": ["Анна Ким"],
+          "share": [1, 2],
+          "is_sorted": [[1, 2, 3]],
+      }
+    solution: |
+      def initials(name):
+          return "".join(word[0] for word in name.split(" "))
+
+
+      def share(part, whole):
+          return round(part / whole * 100)
+
+
+      def is_sorted(items):
+          return items == sorted(set(items))
+
+
+      BREAKERS = {
+          "initials": ["Анна  Ким"],
+          "share": [0, 0],
+          "is_sorted": [[1, 1, 2]],
+      }
+    hints:
+      - "initials: чему равно \"a  b\".split(\" \") с двумя пробелами?"
+      - "share: на что нельзя делить?"
+      - "is_sorted: что делает set с повторами?"
+    tests:
+      - name: initials
+        code: |
+          def right(name):
+              return "".join(w[0] for w in name.split())
+          args = BREAKERS["initials"]
+          try:
+              same = initials(*args) == right(*args)
+          except IndexError:
+              same = False
+          assert not same, f"на {args} функция ответила правильно, ищи дальше"
+      - name: share
+        code: |
+          args = BREAKERS["share"]
+          try:
+              share(*args)
+          except ZeroDivisionError:
+              pass
+          else:
+              assert False, f"на {args} функция отработала, ищи дальше"
+      - name: is_sorted
+        code: |
+          items = list(BREAKERS["is_sorted"][0])
+          assert is_sorted(items) != all(a <= b for a, b in zip(items, items[1:])), f"на {items} функция ответила правильно, ищи дальше"
+
+  - id: predict-boundaries
+    kind: predict
+    title: Кто попал в окно
+    difficulty: 2
+    topics: [edge-cases, range]
+    code: |
+      def in_window(hour, start, end):
+          return start <= hour < end
+
+      for hour in (8, 9, 17, 18):
+          print(hour, in_window(hour, 9, 18))
+      print(in_window(23, 22, 6))
+    output: |
+      8 False
+      9 True
+      17 True
+      18 False
+      False
+    explanation: |
+      Левая граница входит, правая нет. А окно через полночь (с 22 до 6) не работает вовсе: число не может быть одновременно не меньше 22 и меньше 6. Это частый баг в ночных скидках и тарифах.
+
+  - id: night-window
+    kind: code
+    title: Окно через полночь
+    difficulty: 3
+    topics: [edge-cases, conditions]
+    prompt: |
+      Почини функцию из прошлого задания. `in_window(hour, start, end)`: `start` входит, `end` не входит. Если `start > end`, окно переходит через полночь: с 22 до 6 значит 22, 23, 0, 1, ... 5. Если `start == end`, окно круглосуточное.
+    starter: |
+      def in_window(hour, start, end):
+          return start <= hour < end
+    solution: |
+      def in_window(hour, start, end):
+          if start == end:
+              return True
+          if start < end:
+              return start <= hour < end
+          return hour >= start or hour < end
+    hints:
+      - "Разбери три случая отдельно: start == end, start < end, start > end."
+      - "Ночное окно состоит из двух кусков: вечер и утро."
+      - "return hour >= start or hour < end"
+    tests:
+      - name: дневное окно
+        code: |
+          expect_eq([in_window(h, 9, 18) for h in (8, 9, 17, 18)], [False, True, True, False], "с 9 до 18")
+      - name: ночное окно
+        code: |
+          expect_eq([in_window(h, 22, 6) for h in (21, 22, 23, 0, 5, 6)], [False, True, True, True, True, False], "с 22 до 6")
+      - name: круглые сутки
+        code: |
+          expect_eq(all(in_window(h, 7, 7) for h in range(24)), True, "с 7 до 7")
+    wrong:
+      - |
+        def in_window(hour, start, end):
+            if start < end:
+                return start <= hour < end
+            return hour >= start and hour < end
+
+  - id: inject-clock
+    kind: code
+    title: Подмени часы
+    difficulty: 3
+    topics: [tests, functions]
+    prompt: |
+      `Session` живёт `ttl` секунд после последнего действия. Сейчас проверить её можно, только если реально ждать. Переделай: конструктор принимает `clock`, функцию без аргументов, которая возвращает текущее время в секундах. По умолчанию `time.time`.
+
+      Методы: `touch()` запоминает время действия, `alive()` отвечает, прошло ли **меньше** `ttl` секунд. Создание сессии тоже считается действием.
+    starter: |
+      import time
+
+
+      class Session:
+          def __init__(self, ttl):
+              self.ttl = ttl
+              self.last = time.time()
+
+          def touch(self):
+              self.last = time.time()
+
+          def alive(self):
+              return time.time() - self.last < self.ttl
+    solution: |
+      import time
+
+
+      class Session:
+          def __init__(self, ttl, clock=time.time):
+              self.ttl = ttl
+              self.clock = clock
+              self.last = clock()
+
+          def touch(self):
+              self.last = self.clock()
+
+          def alive(self):
+              return self.clock() - self.last < self.ttl
+    hints:
+      - "Функцию можно сохранить в атрибут: self.clock = clock."
+      - "clock=time.time без скобок: передаём саму функцию."
+      - "Везде, где было time.time(), теперь self.clock()."
+    tests:
+      - name: часы из теста
+        code: |
+          now = [100]
+          s = Session(30, clock=lambda: now[0])
+          expect_eq(s.alive(), True, "сразу после создания")
+          now[0] = 129
+          expect_eq(s.alive(), True, "через 29 секунд")
+          now[0] = 130
+          expect_eq(s.alive(), False, "ровно через 30 секунд")
+      - name: действие продлевает
+        code: |
+          now = [0]
+          s = Session(10, clock=lambda: now[0])
+          now[0] = 9
+          s.touch()
+          now[0] = 18
+          expect_eq(s.alive(), True, "через 9 секунд после touch")
+      - name: обычные часы
+        hidden: true
+        code: |
+          expect_eq(Session(60).alive(), True, "Session(60) без clock")
+    wrong:
+      - |
+        import time
+
+
+        class Session:
+            def __init__(self, ttl, clock=time.time):
+                self.ttl = ttl
+                self.now = clock()
+                self.last = self.now
+
+            def touch(self):
+                self.last = self.now
+
+            def alive(self):
+                return self.now - self.last < self.ttl
+
+  - id: fuzz-finder
+    kind: code
+    title: Случайный охотник
+    difficulty: 4
+    topics: [tests, random]
+    prompt: |
+      Напиши `find_difference(fast, slow, tries=500)`. Она придумывает случайные списки чисел от 0 до 5 длиной от 0 до 6, вызывает обе функции на **копиях** списка и возвращает первый список, на котором ответы разошлись. Если разницы нет, верни `None`.
+    starter: |
+      import random
+
+
+      def find_difference(fast, slow, tries=500):
+          pass
+    solution: |
+      import random
+
+
+      def find_difference(fast, slow, tries=500):
+          for _ in range(tries):
+              data = [random.randint(0, 5) for _ in range(random.randint(0, 6))]
+              if fast(list(data)) != slow(list(data)):
+                  return data
+          return None
+    hints:
+      - "Длина тоже случайная: random.randint(0, 6)."
+      - "list(data) делает копию, чтобы функция не испортила исходный список."
+      - "if fast(list(data)) != slow(list(data)): return data"
+    tests:
+      - name: находит разницу
+        code: |
+          bad = find_difference(lambda a: sorted(set(a)), sorted)
+          assert bad is not None, "разница между sorted(set(a)) и sorted(a) не найдена"
+          assert len(bad) != len(set(bad)), f"на {bad} обе функции отвечают одинаково"
+      - name: одинаковые функции
+        code: |
+          expect_eq(find_difference(sorted, sorted), None, "одинаковые функции")
+      - name: пробует пустой список
+        code: |
+          expect_eq(find_difference(lambda a: a == [], lambda a: False), [], "функция ломается только на пустом")
+      - name: функция портит свой список
+        hidden: true
+        code: |
+          def spoil(a):
+              a.append(99)
+              return len(a)
+          expect_eq(find_difference(spoil, lambda a: len(a) + 1), None, "порча копии не мешает")
+    wrong:
+      - |
+        import random
+
+
+        def find_difference(fast, slow, tries=500):
+            for _ in range(tries):
+                data = [random.randint(0, 5) for _ in range(6)]
+                if fast(data) != slow(data):
+                    return data
+
+quiz:
+  - q: "Какой набор проверит функцию «максимум в списке» лучше?"
+    options: ["[1, 2, 3], [4, 5, 6], [7, 8, 9]", "[1, 2, 3], [], [-5, -2], [7]", "Сто случайных списков из 3 чисел", "[1, 2, 3] сто раз"]
+    answer: 1
+    explain: "Пустой, отрицательные и один элемент это разные случаи, а не один и тот же трижды."
+  - q: "Функция берёт время через datetime.now(). Как её проверить?"
+    options: ["Ждать нужного часа", "Не проверять", "Передавать время параметром", "Поменять часы на компьютере"]
+    answer: 2
+    explain: "Тогда тест подставит любой момент."
+  - q: "Зачем random.seed(1) в случайной проверке?"
+    options: ["Чтобы баг повторялся при новом запуске", "Чтобы числа были больше", "Для скорости", "Иначе random не работает"]
+    answer: 0
+    explain: "Баг, который нельзя повторить, очень трудно чинить."
+  - q: "Нашёл баг. Что делать первым?"
+    options: ["Переписать функцию", "Попросить ИИ исправить", "Добавить try/except", "Написать тест, который из-за него падает"]
+    answer: 3
+    explain: "Так ты докажешь, что понял причину, и заметишь, если баг вернётся."
+  - q: "Когда `if not count:` это ошибка?"
+    options: ["Всегда", "Когда 0 это нормальное значение, а искали None", "Когда count это список", "Никогда"]
+    answer: 1
+    explain: "Для проверки на «ничего нет» пиши is None."

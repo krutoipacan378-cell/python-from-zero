@@ -1,0 +1,65 @@
+title: Зелёные тесты, пустая касса
+difficulty: 2
+after: 10-testing
+task: |
+  Напиши `charge(balance, amount)`: снять деньги и вернуть остаток. Сумма должна быть больше нуля, баланс не может стать отрицательным, иначе `ValueError`. Добавь функцию `check()` с проверками.
+code: |
+  def charge(balance, amount):
+      if amount < 0:
+          raise ValueError("сумма должна быть больше нуля")
+      if amount > balance:
+          raise ValueError("не хватает денег")
+      return balance - amount
+
+
+  def check():
+      assert charge(100, 30) == 70
+      for bad in (0, -5, 500):
+          try:
+              charge(100, bad)
+          except ValueError:
+              pass
+      return "ok"
+bugs:
+  - lines: [2]
+    category: edge-case
+    also: [off-by-one]
+    explanation: |
+      Ноль не больше нуля, а проверка `amount < 0` его пропускает. Нужно `amount <= 0`.
+  - lines: [13, 12, 14, 15]
+    category: logic
+    also: [silent-except]
+    explanation: |
+      Если `charge` не бросит ошибку, тест этого не заметит и вернёт "ok". Именно поэтому баг с нулём остался невидимым. После вызова нужен `else: raise AssertionError(...)`.
+fixed: |
+  def charge(balance, amount):
+      if amount <= 0:
+          raise ValueError("сумма должна быть больше нуля")
+      if amount > balance:
+          raise ValueError("не хватает денег")
+      return balance - amount
+
+
+  def check():
+      assert charge(100, 30) == 70
+      for bad in (0, -5, 500):
+          try:
+              charge(100, bad)
+          except ValueError:
+              pass
+          else:
+              raise AssertionError(f"charge(100, {bad}) должна бросить ValueError")
+      return "ok"
+tests:
+  - name: ноль отклонён
+    code: |
+      try:
+          charge(100, 0)
+      except ValueError:
+          pass
+      else:
+          assert False, "charge(100, 0) принята"
+  - name: check ловит поломку
+    code: |
+      expect_eq(check(), "ok", "check()")
+      assert catches(check, charge=lambda b, a: b - a), "check() не заметила функцию без проверок"

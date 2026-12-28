@@ -1,0 +1,346 @@
+title: Рефакторинг
+minutes: 150
+summary: "Менять устройство, не меняя поведения: отпечаток ответов, ранний выход, повторы, счёт отдельно от печати."
+topics: [refactoring, tests]
+
+tasks:
+  - id: bug-clean-but-different
+    kind: findbug
+    inline: true
+    title: Чище, но по-другому
+    difficulty: 3
+    topics: [refactoring, none]
+    prompt: |
+      Claude «почистил» функцию. Раньше было так:
+
+      ```python
+      def find_price(prices, name, default=None):
+          if name in prices:
+              return prices[name]
+          return default
+      ```
+
+      Бесплатный товар стоит `0`, и раньше функция возвращала `0`. Теперь отдаёт цену по умолчанию. Найди строку, которая изменила поведение.
+    code: |
+      def find_price(prices, name, default=None):
+          """Цена товара или default, если товара нет."""
+          return prices.get(name) or default
+    bugLines: [3]
+    explanation: |
+      `or` заменяет любое ложное значение, а не только `None`. Для товара с ценой `0` результат стал `default`. Точная короткая замена: `prices.get(name, default)`.
+    solution: |
+      def find_price(prices, name, default=None):
+          """Цена товара или default, если товара нет."""
+          return prices.get(name, default)
+    hints:
+      - "Чему равно 0 or 100?"
+      - "У get есть второй параметр."
+      - "prices.get(name, default)"
+    tests:
+      - name: обычный товар
+        code: |
+          expect_eq(find_price({"чай": 50}, "чай", 100), 50, "чай")
+          expect_eq(find_price({}, "чай", 100), 100, "товара нет")
+      - name: бесплатный товар
+        code: |
+          expect_eq(find_price({"вода": 0}, "вода", 100), 0, "вода за 0")
+
+  - id: flatten-ladder
+    kind: code
+    title: Разбери лесенку
+    difficulty: 2
+    topics: [refactoring, conditions]
+    prompt: |
+      Перепиши `access` с ранними `return`. Ответы должны остаться прежними, а вложенных `if` быть не должно: каждый `if` стоит на первом уровне функции.
+    starter: |
+      def access(user):
+          if user is not None:
+              if not user["banned"]:
+                  if user["age"] >= 18:
+                      if user["paid"]:
+                          return "полный"
+                      else:
+                          return "пробный"
+                  else:
+                      return "детский"
+              else:
+                  return "закрыт"
+          else:
+              return "вход"
+    solution: |
+      def access(user):
+          if user is None:
+              return "вход"
+          if user["banned"]:
+              return "закрыт"
+          if user["age"] < 18:
+              return "детский"
+          if user["paid"]:
+              return "полный"
+          return "пробный"
+    hints:
+      - "Начни с самого внешнего else: нет пользователя, сразу return."
+      - "Переверни условие: вместо if not banned с огромным телом пиши if banned: return."
+      - "Обратное к age >= 18 это age < 18."
+    tests:
+      - name: ответы не изменились
+        code: |
+          def u(age, banned, paid):
+              return {"age": age, "banned": banned, "paid": paid}
+          expect_eq(access(None), "вход", "нет пользователя")
+          expect_eq(access(u(20, True, True)), "закрыт", "заблокирован")
+          expect_eq(access(u(17, False, True)), "детский", "17 лет")
+          expect_eq(access(u(18, False, True)), "полный", "18 лет, оплачено")
+          expect_eq(access(u(30, False, False)), "пробный", "не оплачено")
+      - name: лесенки нет
+        code: |
+          import ast
+          for node in ast.walk(ast.parse(SOURCE)):
+              if isinstance(node, ast.If):
+                  inner = [n for n in ast.walk(node) if isinstance(n, ast.If) and n is not node and n not in node.orelse]
+                  deep = [n for part in node.body for n in ast.walk(part) if isinstance(n, ast.If)]
+                  assert not deep, f"в строке {node.lineno} внутри if стоит ещё один if"
+    wrong:
+      - |
+        def access(user):
+            if user is None:
+                return "вход"
+            if user["banned"]:
+                return "закрыт"
+            if user["age"] <= 18:
+                return "детский"
+            if user["paid"]:
+                return "полный"
+            return "пробный"
+
+  - id: split-count-and-print
+    kind: code
+    title: Раздели счёт и печать
+    difficulty: 3
+    topics: [refactoring, functions]
+    prompt: |
+      `report` считает и печатает вперемешку. Раздели:
+
+      - `stats(words)` возвращает словарь `{"count": ..., "longest": ..., "average": ...}` и ничего не печатает. `average` это средняя длина, округлённая до 1 знака. Для пустого списка `count` и `average` равны 0, `longest` это `None`;
+      - `report(words)` берёт данные из `stats` и печатает те же три строки, что и раньше. Для пустого списка печатает `нет слов`.
+    starter: |
+      def report(words):
+          print("слов:", len(words))
+          longest = words[0]
+          for w in words:
+              if len(w) > len(longest):
+                  longest = w
+          print("самое длинное:", longest)
+          t = 0
+          for w in words:
+              t = t + len(w)
+          print("средняя длина:", round(t / len(words), 1))
+    solution: |
+      def stats(words):
+          if not words:
+              return {"count": 0, "longest": None, "average": 0}
+          total = sum(len(word) for word in words)
+          return {
+              "count": len(words),
+              "longest": max(words, key=len),
+              "average": round(total / len(words), 1),
+          }
+
+
+      def report(words):
+          data = stats(words)
+          if data["count"] == 0:
+              print("нет слов")
+              return
+          print("слов:", data["count"])
+          print("самое длинное:", data["longest"])
+          print("средняя длина:", data["average"])
+    hints:
+      - "Сначала stats: всё, что считает, без единого print."
+      - "max(words, key=len) возвращает первое из самых длинных, как и цикл."
+      - "В report: data = stats(words), затем три print."
+    tests:
+      - name: stats
+        code: |
+          expect_eq(stats(["кот", "собака", "ёж"]), {"count": 3, "longest": "собака", "average": 3.7}, "stats")
+          expect_eq(printed(), "", "stats ничего не печатает")
+      - name: report печатает то же
+        code: |
+          report(["кот", "собака", "ёж"])
+          expect_eq(printed(), "слов: 3\nсамое длинное: собака\nсредняя длина: 3.7\n", "вывод report")
+      - name: пусто
+        code: |
+          expect_eq(stats([]), {"count": 0, "longest": None, "average": 0}, "stats([])")
+          report([])
+          expect_eq(printed(), "нет слов\n", "report([])")
+      - name: первое из длинных
+        hidden: true
+        code: |
+          expect_eq(stats(["кот", "пёс"])["longest"], "кот", "при равной длине")
+    wrong:
+      - |
+        def stats(words):
+            if not words:
+                return {"count": 0, "longest": None, "average": 0}
+            print("слов:", len(words))
+            return {"count": len(words), "longest": max(words, key=len), "average": round(sum(map(len, words)) / len(words), 1)}
+
+
+        def report(words):
+            d = stats(words)
+            if not words:
+                print("нет слов")
+                return
+            print("самое длинное:", d["longest"])
+            print("средняя длина:", d["average"])
+
+  - id: remove-copies
+    kind: code
+    title: Три копии одного кода
+    difficulty: 2
+    topics: [refactoring, functions]
+    prompt: |
+      Одна и та же проверка скопирована трижды, и в одной копии уже завёлся баг: для города забыли `strip`. Напиши `clean(form, key, title)`, которая достаёт значение, убирает пробелы и бросает `ValueError(f"{title}: заполните поле")`, если пусто или ключа нет. Используй её в `register`.
+    starter: |
+      def register(form):
+          name = form.get("name", "").strip()
+          if not name:
+              raise ValueError("Имя: заполните поле")
+          email = form.get("email", "").strip()
+          if not email:
+              raise ValueError("Почта: заполните поле")
+          city = form.get("city", "")
+          if not city:
+              raise ValueError("Город: заполните поле")
+          return {"name": name, "email": email, "city": city}
+    solution: |
+      def clean(form, key, title):
+          value = form.get(key, "").strip()
+          if not value:
+              raise ValueError(f"{title}: заполните поле")
+          return value
+
+
+      def register(form):
+          return {
+              "name": clean(form, "name", "Имя"),
+              "email": clean(form, "email", "Почта"),
+              "city": clean(form, "city", "Город"),
+          }
+    hints:
+      - "Чем отличаются три куска? Ключом и названием. Это параметры."
+      - "clean должна вернуть значение без пробелов."
+      - "\"city\": clean(form, \"city\", \"Город\")"
+    tests:
+      - name: всё заполнено
+        code: |
+          expect_eq(register({"name": " Аня ", "email": "a@b.c", "city": "Тула "}), {"name": "Аня", "email": "a@b.c", "city": "Тула"}, "register")
+      - name: пробелы вместо города
+        code: |
+          try:
+              register({"name": "Аня", "email": "a@b.c", "city": "   "})
+          except ValueError as e:
+              expect_eq(str(e), "Город: заполните поле", "сообщение")
+          else:
+              assert False, "город из пробелов принят"
+      - name: повторов нет
+        code: |
+          expect_eq(SOURCE.count("заполните поле"), 1, "сколько раз в коде написано «заполните поле»")
+      - name: первая ошибка про имя
+        hidden: true
+        code: |
+          try:
+              register({})
+          except ValueError as e:
+              expect_eq(str(e), "Имя: заполните поле", "сообщение для пустой формы")
+
+  - id: predict-same-or-not
+    kind: predict
+    title: Одинаковы ли версии
+    difficulty: 3
+    topics: [refactoring, truthiness]
+    code: |
+      def old(items):
+          if len(items) > 0:
+              return items[0]
+          else:
+              return None
+
+      def new(items):
+          return items and items[0]
+
+      print(old([5, 6]), new([5, 6]))
+      print(old([0]), new([0]))
+      print(old([]), new([]))
+    output: |
+      5 5
+      0 0
+      None []
+    explanation: |
+      Для пустого списка `items and items[0]` возвращает сам пустой список, а не `None`. Код стал короче, а поведение изменилось: проверка `is None` у вызывающего больше не сработает.
+
+  - id: bug-extract-forgot
+    kind: findbug
+    title: Вынес и забыл
+    difficulty: 3
+    topics: [refactoring, functions]
+    prompt: |
+      Расчёт скидки вынесли в отдельную функцию. После этого скидка пропала у всех. Найди строку.
+    code: |
+      def apply_discount(total, percent):
+          total = total - total * percent / 100
+          return total
+
+
+      def checkout(prices, is_member):
+          total = sum(prices)
+          if is_member:
+              apply_discount(total, 10)
+          return round(total, 2)
+    bugLines: [9]
+    explanation: |
+      Функция вернула новое число, но его никуда не записали. Числа внутри функции не меняют переменную снаружи: нужно `total = apply_discount(total, 10)`.
+    solution: |
+      def apply_discount(total, percent):
+          total = total - total * percent / 100
+          return total
+
+
+      def checkout(prices, is_member):
+          total = sum(prices)
+          if is_member:
+              total = apply_discount(total, 10)
+          return round(total, 2)
+    hints:
+      - "Куда попадает то, что вернула apply_discount?"
+      - "total внутри функции и total снаружи это разные переменные."
+      - "total = apply_discount(total, 10)"
+    tests:
+      - name: член клуба
+        code: |
+          expect_eq(checkout([100, 100], True), 180, "со скидкой")
+      - name: без скидки
+        code: |
+          expect_eq(checkout([100, 100], False), 200, "без скидки")
+
+quiz:
+  - q: "Что из этого рефакторинг?"
+    options: ["Исправить неверную формулу", "Добавить новую кнопку", "Вынести повтор в функцию, ответы те же", "Ускорить, изменив порядок результатов"]
+    answer: 2
+    explain: "Устройство изменилось, поведение нет."
+  - q: "Тестов нет, а менять код надо. С чего начать?"
+    options: ["Записать текущие ответы на разных данных", "Менять аккуратно", "Переписать с нуля", "Удалить комментарии"]
+    answer: 0
+    explain: "С этим отпечатком и сравнишь новую версию."
+  - q: "`x or default` вместо проверки на None меняет поведение, когда x это..."
+    options: ["5", "\"да\"", "[1]", "0"]
+    answer: 3
+    explain: "Ноль, пустая строка и пустой список тоже ложные."
+  - q: "После пяти правок тесты покраснели. Чего не хватило?"
+    options: ["Комментариев", "Запуска тестов после каждой правки", "Типов", "Новых тестов"]
+    answer: 1
+    explain: "Тогда виновата была бы последняя правка, а не одна из пяти."
+  - q: "Почему функцию, которая считает и печатает, стоит разделить?"
+    options: ["print медленный", "Так требует Python", "Результат нельзя проверить и использовать дальше", "Станет меньше строк"]
+    answer: 2
+    explain: "Возвращённое значение можно сравнить в тесте, напечатанное с экрана уже не достать."

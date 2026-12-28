@@ -32,7 +32,8 @@ const red = (s: string) => `\x1b[31m${s}\x1b[0m`;
 const dim = (s: string) => `\x1b[2m${s}\x1b[0m`;
 
 async function main() {
-  const py = await loadPyodide();
+  const py = await loadPyodide({ packageCacheDir: join(root, "public/pyodide"), lockFileURL: join(root, "public/pyodide/pyodide-lock.json") });
+  await py.loadPackage(["pytest", "sqlite3"], { messageCallback: () => {} });
   py.registerJsModule("_bridge", { readline: () => null });
   let stdout = "";
   py.setStdout({ batched: (s: string) => (stdout += s + "\n") });
@@ -40,11 +41,13 @@ async function main() {
   py.runPython(readFileSync(join(root, "src/python/py/runtime.py"), "utf8"));
   py.runPython(readFileSync(join(root, "src/python/py/tracer.py"), "utf8"));
   py.runPython(readFileSync(join(root, "src/python/py/farm.py"), "utf8"));
+  py.runPython(readFileSync(join(root, "src/python/py/tools.py"), "utf8"));
+  py.globals.get("_install_requests")(readFileSync(join(root, "src/python/py/requests_stub.py"), "utf8"));
   const runFarm = py.globals.get("run_farm");
-  // No interrupt buffer in Node: a trace hook stops runaway student code after 3s.
+  // No interrupt buffer in Node: a trace hook stops runaway student code after 8s.
   py.runPython(`
 import sys as _sys, time as _time
-def _guarded_run_tests(code, tests_json, limit=3.0):
+def _guarded_run_tests(code, tests_json, limit=8.0):
     deadline = _time.time() + limit
     def _tr(frame, event, arg):
         if frame.f_code.co_filename not in ("<solution>", "<test>"):

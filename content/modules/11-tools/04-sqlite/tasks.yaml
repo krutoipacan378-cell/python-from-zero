@@ -1,0 +1,329 @@
+title: SQLite
+minutes: 180
+summary: "Таблицы и четыре команды SQL, знаки вопроса против инъекций, транзакции, GROUP BY."
+topics: [sqlite, sql]
+
+tasks:
+  - id: bug-injection
+    kind: findbug
+    inline: true
+    title: Кавычка в имени
+    difficulty: 2
+    topics: [sqlite, sql-injection]
+    prompt: |
+      Поиск падает на клиенте `О'Коннор`, а на хитром вводе отдаёт чужие данные. Найди строку.
+    code: |
+      import sqlite3
+
+
+      def find_client(db, name):
+          query = f"SELECT id, name FROM clients WHERE name = '{name}'"
+          return db.execute(query).fetchall()
+    bugLines: [5]
+    alsoOk: [6]
+    explanation: |
+      Значение вставили прямо в текст команды. Кавычка в имени ломает запрос, а специально составленный ввод меняет его смысл. Нужен `?` и отдельный кортеж со значением.
+    solution: |
+      import sqlite3
+
+
+      def find_client(db, name):
+          query = "SELECT id, name FROM clients WHERE name = ?"
+          return db.execute(query, (name,)).fetchall()
+    hints:
+      - "Что станет с запросом, если в имени есть кавычка?"
+      - "Вместо значения в запросе ставят знак ?."
+      - "db.execute(query, (name,)), запятая обязательна."
+    tests:
+      - name: обычное имя и кавычка
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT)")
+          db.executemany("INSERT INTO clients (name) VALUES (?)", [("Аня",), ("О'Коннор",)])
+          expect_eq(find_client(db, "Аня"), [(1, "Аня")], "Аня")
+          expect_eq(find_client(db, "О'Коннор"), [(2, "О'Коннор")], "О'Коннор")
+      - name: атака не проходит
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE clients (id INTEGER PRIMARY KEY, name TEXT)")
+          db.execute("INSERT INTO clients (name) VALUES ('Аня')")
+          expect_eq(find_client(db, "x' OR '1'='1"), [], "ввод злоумышленника")
+
+  - id: notes-table
+    kind: code
+    title: Заметки в базе
+    difficulty: 2
+    topics: [sqlite]
+    prompt: |
+      Функция `setup(db)` создаёт таблицу `notes` с колонками `id` (сам растёт) и `text`. Если таблица уже есть, ошибки быть не должно.
+
+      Напиши ещё две: `add(db, text)` добавляет заметку, сохраняет и возвращает её `id` (это `cursor.lastrowid`), `find(db, word)` возвращает список текстов, где встречается слово, по порядку `id`. Для поиска подойдёт `LIKE` со значением `f"%{word}%"`.
+    starter: |
+      def setup(db):
+          db.execute("CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
+
+
+      def add(db, text):
+          pass
+
+
+      def find(db, word):
+          pass
+    solution: |
+      def setup(db):
+          db.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
+
+
+      def add(db, text):
+          with db:
+              cursor = db.execute("INSERT INTO notes (text) VALUES (?)", (text,))
+          return cursor.lastrowid
+
+
+      def find(db, word):
+          rows = db.execute("SELECT text FROM notes WHERE text LIKE ? ORDER BY id", (f"%{word}%",))
+          return [text for (text,) in rows]
+    hints:
+      - "CREATE TABLE IF NOT EXISTS не ругается при повторном запуске."
+      - "Проценты для LIKE кладут в значение, а не в запрос."
+      - "Каждая строка это кортеж из одного элемента: [row[0] for row in rows]."
+    tests:
+      - name: добавить и найти
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          setup(db)
+          expect_eq([add(db, t) for t in ("купить хлеб", "позвонить", "хлеб кончился")], [1, 2, 3], "номера заметок")
+          expect_eq(find(db, "хлеб"), ["купить хлеб", "хлеб кончился"], "поиск")
+          expect_eq(find(db, "нет такого"), [], "ничего не нашлось")
+      - name: повторный setup
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          setup(db)
+          setup(db)
+      - name: сохранилось на диск
+        code: |
+          import sqlite3
+          db = sqlite3.connect("notes.db")
+          setup(db)
+          add(db, "важно")
+          db.close()
+          expect_eq(find(sqlite3.connect("notes.db"), "важно"), ["важно"], "после закрытия и открытия")
+    wrong:
+      - |
+        def setup(db):
+            db.execute("CREATE TABLE IF NOT EXISTS notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL)")
+
+
+        def add(db, text):
+            return db.execute("INSERT INTO notes (text) VALUES (?)", (text,)).lastrowid
+
+
+        def find(db, word):
+            return [r[0] for r in db.execute("SELECT text FROM notes WHERE text LIKE ? ORDER BY id", (f"%{word}%",))]
+
+  - id: predict-commit
+    kind: predict
+    title: Без commit
+    difficulty: 2
+    topics: [sqlite]
+    code: |
+      import sqlite3
+
+      db = sqlite3.connect("a.db")
+      db.execute("CREATE TABLE t (n INTEGER)")
+      db.execute("INSERT INTO t VALUES (1)")
+      db.commit()
+      db.execute("INSERT INTO t VALUES (2)")
+      print(db.execute("SELECT COUNT(*) FROM t").fetchone())
+      db.close()
+
+      db = sqlite3.connect("a.db")
+      print(db.execute("SELECT COUNT(*) FROM t").fetchone())
+    output: |
+      (2,)
+      (1,)
+    explanation: |
+      Своё подключение видит и несохранённую строку, поэтому баг легко не заметить. После закрытия без `commit` вторая вставка пропала. И обрати внимание: одно число всё равно пришло кортежем.
+
+  - id: report-by-client
+    kind: code
+    title: Кто сколько купил
+    difficulty: 3
+    topics: [sqlite, sql]
+    prompt: |
+      Есть таблица `orders (client TEXT, total INTEGER, paid INTEGER)`, `paid` это 0 или 1. Напиши `best_clients(db, limit)`: список кортежей `(client, сумма)` только по оплаченным заказам, от большей суммы к меньшей, при равных по имени, не больше `limit` строк. Считать и сортировать должна база.
+
+      И `total_paid(db)`: сумма всех оплаченных, для пустой таблицы `0`.
+    starter: |
+      def best_clients(db, limit):
+          pass
+
+
+      def total_paid(db):
+          pass
+    solution: |
+      def best_clients(db, limit):
+          return db.execute(
+              """
+              SELECT client, SUM(total) AS money
+              FROM orders
+              WHERE paid = 1
+              GROUP BY client
+              ORDER BY money DESC, client
+              LIMIT ?
+              """,
+              (limit,),
+          ).fetchall()
+
+
+      def total_paid(db):
+          return db.execute("SELECT COALESCE(SUM(total), 0) FROM orders WHERE paid = 1").fetchone()[0]
+    hints:
+      - "Порядок частей: SELECT, FROM, WHERE, GROUP BY, ORDER BY, LIMIT."
+      - "ORDER BY money DESC, client решает вопрос с равными суммами."
+      - "COALESCE(SUM(total), 0) превращает None в 0."
+    tests:
+      - name: лучшие клиенты
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE orders (client TEXT, total INTEGER, paid INTEGER)")
+          db.executemany("INSERT INTO orders VALUES (?, ?, ?)", [("Вера", 300, 1), ("Аня", 100, 1), ("Аня", 200, 1), ("Борис", 900, 0), ("Гена", 50, 1)])
+          expect_eq(best_clients(db, 2), [("Аня", 300), ("Вера", 300)], "два лучших")
+          expect_eq(best_clients(db, 10), [("Аня", 300), ("Вера", 300), ("Гена", 50)], "все")
+          expect_eq(total_paid(db), 650, "сумма оплаченных")
+      - name: пусто
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE orders (client TEXT, total INTEGER, paid INTEGER)")
+          expect_eq((best_clients(db, 5), total_paid(db)), ([], 0), "пустая таблица")
+    wrong:
+      - |
+        def best_clients(db, limit):
+            return db.execute("SELECT client, SUM(total) m FROM orders GROUP BY client ORDER BY m DESC, client LIMIT ?", (limit,)).fetchall()
+
+
+        def total_paid(db):
+            return db.execute("SELECT SUM(total) FROM orders WHERE paid = 1").fetchone()[0]
+
+  - id: bug-half-transfer
+    kind: findbug
+    title: Деньги из воздуха
+    difficulty: 3
+    topics: [sqlite, transactions]
+    prompt: |
+      Перевод между счетами. Если получателя нет, функция бросает `ValueError`, но деньги у отправителя уже пропали. Найди строку, после которой половина перевода сохраняется навсегда.
+    code: |
+      def transfer(db, sender, receiver, amount):
+          db.execute("UPDATE accounts SET money = money - ? WHERE name = ?", (amount, sender))
+          db.commit()
+          changed = db.execute("UPDATE accounts SET money = money + ? WHERE name = ?", (amount, receiver))
+          if changed.rowcount == 0:
+              raise ValueError(f"нет счёта {receiver}")
+          db.commit()
+    bugLines: [3]
+    explanation: |
+      Первый `commit` сохранил списание отдельно от зачисления. Две части перевода должны быть одной транзакцией: либо обе, либо ни одной. Удобнее всего `with db:`, при ошибке он отменяет всё.
+    solution: |
+      def transfer(db, sender, receiver, amount):
+          with db:
+              db.execute("UPDATE accounts SET money = money - ? WHERE name = ?", (amount, sender))
+              changed = db.execute("UPDATE accounts SET money = money + ? WHERE name = ?", (amount, receiver))
+              if changed.rowcount == 0:
+                  raise ValueError(f"нет счёта {receiver}")
+    hints:
+      - "Что уже записано на диск в момент, когда вылетает ошибка?"
+      - "commit нужен один, в самом конце."
+      - "Оберни обе команды в with db."
+    tests:
+      - name: обычный перевод
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE accounts (name TEXT, money INTEGER)")
+          db.executemany("INSERT INTO accounts VALUES (?, ?)", [("А", 100), ("Б", 0)])
+          db.commit()
+          transfer(db, "А", "Б", 30)
+          expect_eq(db.execute("SELECT * FROM accounts").fetchall(), [("А", 70), ("Б", 30)], "счета")
+      - name: нет получателя
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE accounts (name TEXT, money INTEGER)")
+          db.execute("INSERT INTO accounts VALUES ('А', 100)")
+          db.commit()
+          try:
+              transfer(db, "А", "Нет", 30)
+          except ValueError:
+              pass
+          else:
+              assert False, "нужна ValueError"
+          db.rollback()
+          expect_eq(db.execute("SELECT money FROM accounts").fetchone(), (100,), "деньги отправителя")
+
+  - id: bug-delete-all
+    kind: findbug
+    title: Почистил базу
+    difficulty: 2
+    topics: [sqlite, sql]
+    prompt: |
+      Функция должна удалить **старые прочитанные** письма: прочитанные и с днём меньше `day`. После запуска пропали и новые прочитанные, и старые непрочитанные. Найди строку.
+    code: |
+      def clean_inbox(db, day):
+          with db:
+              cursor = db.execute(
+                  "DELETE FROM mail WHERE is_read = 1 OR day < ?",
+                  (day,),
+              )
+          return cursor.rowcount
+    bugLines: [4]
+    explanation: |
+      `OR` удаляет письмо, если верно хоть одно условие. Нужно `AND`: и прочитано, и старое. Перед любым `DELETE` запусти `SELECT` с тем же `WHERE` и посмотри, что попадёт под нож.
+    solution: |
+      def clean_inbox(db, day):
+          with db:
+              cursor = db.execute(
+                  "DELETE FROM mail WHERE is_read = 1 AND day < ?",
+                  (day,),
+              )
+          return cursor.rowcount
+    hints:
+      - "Какие письма подходят под условие с OR?"
+      - "Оба условия должны выполняться вместе."
+      - "Замени OR на AND."
+    tests:
+      - name: удаляет только нужное
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE mail (id INTEGER PRIMARY KEY, day INTEGER, is_read INTEGER)")
+          db.executemany("INSERT INTO mail (day, is_read) VALUES (?, ?)", [(1, 1), (1, 0), (9, 1), (9, 0)])
+          expect_eq(clean_inbox(db, 5), 1, "сколько удалено")
+          expect_eq(db.execute("SELECT id FROM mail").fetchall(), [(2,), (3,), (4,)], "что осталось")
+
+quiz:
+  - q: "Почему в execute нельзя вставлять значения через f-строку?"
+    options: ["Это медленно", "Текст пользователя может стать командой", "SQLite не понимает f-строки", "Кавычки займут место"]
+    answer: 1
+    explain: "Это SQL-инъекция. Значения передают через ?."
+  - q: "Что сделает `DELETE FROM users`?"
+    options: ["Удалит таблицу", "Ошибку: нет WHERE", "Удалит всех пользователей", "Удалит первого"]
+    answer: 2
+    explain: "Без WHERE команда касается каждой строки."
+  - q: "`db.execute(\"SELECT total FROM orders\").fetchone()` для пустой таблицы вернёт..."
+    options: ["None", "0", "()", "ошибку"]
+    answer: 0
+    explain: "Поэтому сразу писать [0] после fetchone опасно."
+  - q: "Внутри `with db:` вторая команда упала. Что с первой?"
+    options: ["Сохранилась", "Выполнится ещё раз", "Зависит от порядка", "Отменилась"]
+    answer: 3
+    explain: "Транзакция: всё или ничего."
+  - q: "Как найти клиентов без телефона?"
+    options: ["WHERE phone = NULL", "WHERE phone IS NULL", "WHERE phone = None", "WHERE NOT phone"]
+    answer: 1
+    explain: "Сравнение через = с NULL никогда не бывает верным."

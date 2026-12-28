@@ -1,0 +1,292 @@
+title: Git
+minutes: 170
+summary: "Коммиты и индекс, чтение diff, откат, ветки и конфликты, .gitignore и утёкшие ключи."
+topics: [git]
+
+tasks:
+  - id: bug-merge-left
+    kind: findbug
+    inline: true
+    title: Слили обе версии
+    difficulty: 2
+    topics: [git, logic]
+    prompt: |
+      В одной ветке скидку сделали 10%, в другой 15%. Решили оставить 15%. Метки конфликта убрали, программа запускается, но скидка выходит больше обещанной. Найди лишнюю строку.
+    code: |
+      def final_price(price, is_member):
+          """Членам клуба скидка 15%."""
+          if is_member:
+              price = price * 0.90
+              price = price * 0.85
+          return round(price, 2)
+    bugLines: [4]
+    alsoOk: [5]
+    explanation: |
+      При слиянии оставили строки из обеих веток. Каждая по отдельности верна, вместе они дают скидку 23,5%. После конфликта читай весь кусок целиком, а не только удаляй метки.
+    solution: |
+      def final_price(price, is_member):
+          """Членам клуба скидка 15%."""
+          if is_member:
+              price = price * 0.85
+          return round(price, 2)
+    hints:
+      - "Сколько раз цена умножается?"
+      - "Какая из двух строк лишняя, если скидка 15%?"
+      - "Удали строку с 0.90."
+    tests:
+      - name: член клуба
+        code: |
+          expect_eq(final_price(100, True), 85.0, "цена 100 со скидкой 15%")
+      - name: обычный
+        code: |
+          expect_eq(final_price(100, False), 100, "без скидки")
+
+  - id: resolve-conflict
+    kind: code
+    title: Разреши конфликт
+    difficulty: 2
+    topics: [git]
+    prompt: |
+      Git остановился на конфликте. В ветке `HEAD` добавили проверку пустого имени, в ветке `trim` убрали пробелы по краям. Нужны **обе** правки: сначала убрать пробелы, потом проверить. Собери файл и убери метки.
+    starter: |
+      def greet(name):
+      <<<<<<< HEAD
+          if not name:
+              return "Привет, гость!"
+          return f"Привет, {name}!"
+      =======
+          name = name.strip()
+          return f"Привет, {name}!"
+      >>>>>>> trim
+    solution: |
+      def greet(name):
+          name = name.strip()
+          if not name:
+              return "Привет, гость!"
+          return f"Привет, {name}!"
+    hints:
+      - "Удали строки, которые начинаются с <<<<<<<, ======= и >>>>>>>."
+      - "Возьми name.strip() снизу и проверку сверху."
+      - "Строка из одних пробелов после strip станет пустой, поэтому strip идёт первым."
+    tests:
+      - name: обычное имя
+        code: |
+          expect_eq(greet("Аня"), "Привет, Аня!", "Аня")
+          expect_eq(greet("  Аня "), "Привет, Аня!", "имя с пробелами")
+      - name: пусто
+        code: |
+          expect_eq(greet(""), "Привет, гость!", "пустая строка")
+          expect_eq(greet("   "), "Привет, гость!", "одни пробелы")
+    wrong:
+      - |
+        def greet(name):
+            if not name:
+                return "Привет, гость!"
+            name = name.strip()
+            return f"Привет, {name}!"
+
+  - id: read-status
+    kind: code
+    title: Прочитай статус
+    difficulty: 2
+    topics: [git, strings]
+    prompt: |
+      `git status --short` печатает строки вида `XY имя`: первый символ это индекс, второй рабочая папка, затем пробел и имя файла. `M` изменён, `A` добавлен, `D` удалён, `??` git этого файла не знает.
+
+      Напиши `sort_status(text)`: словарь с тремя списками. `"staged"`: первый символ буква. `"changed"`: второй символ буква. `"new"`: строки с `??`. Файл может попасть и в `staged`, и в `changed`.
+    starter: |
+      def sort_status(text):
+          result = {"staged": [], "changed": [], "new": []}
+          return result
+    solution: |
+      def sort_status(text):
+          result = {"staged": [], "changed": [], "new": []}
+          for line in text.splitlines():
+              if not line:
+                  continue
+              index, work, name = line[0], line[1], line[3:]
+              if index == "?":
+                  result["new"].append(name)
+                  continue
+              if index != " ":
+                  result["staged"].append(name)
+              if work != " ":
+                  result["changed"].append(name)
+          return result
+    hints:
+      - "Не делай strip: пробел в начале строки здесь имеет смысл."
+      - "line[0], line[1] и line[3:] дают всё, что нужно."
+      - "Сначала проверь ??, потом две независимые проверки на пробел."
+    tests:
+      - name: разные файлы
+        code: |
+          text = "M  main.py\n M util.py\nMM both.py\n?? notes.txt\nA  new.py\n"
+          expect_eq(sort_status(text), {"staged": ["main.py", "both.py", "new.py"], "changed": ["util.py", "both.py"], "new": ["notes.txt"]}, "sort_status")
+      - name: чисто
+        code: |
+          expect_eq(sort_status(""), {"staged": [], "changed": [], "new": []}, "нет изменений")
+      - name: имя с пробелом
+        hidden: true
+        code: |
+          expect_eq(sort_status(" M мой файл.txt")["changed"], ["мой файл.txt"], "имя с пробелом")
+    wrong:
+      - |
+        def sort_status(text):
+            result = {"staged": [], "changed": [], "new": []}
+            for line in text.splitlines():
+                code, name = line.split(maxsplit=1)
+                key = "new" if code == "??" else "staged"
+                result[key].append(name)
+            return result
+
+  - id: apply-diff
+    kind: code
+    title: Примени diff
+    difficulty: 3
+    topics: [git, lists]
+    prompt: |
+      Напиши `apply(lines, diff)`. `lines` это список строк файла, `diff` список строк, где первый символ это пробел (строка на месте), `-` (строку удалить) или `+` (вставить). Diff описывает **весь** файл сверху вниз.
+
+      Верни новый список. Если строка с пробелом или минусом не совпала с файлом, или файл описан не до конца, брось `ValueError`: патч сделан для другой версии.
+    starter: |
+      def apply(lines, diff):
+          pass
+    solution: |
+      def apply(lines, diff):
+          result = []
+          i = 0
+          for row in diff:
+              mark, text = row[0], row[1:]
+              if mark == "+":
+                  result.append(text)
+                  continue
+              if i >= len(lines) or lines[i] != text:
+                  raise ValueError(f"строка {i + 1} не совпала: {text!r}")
+              if mark == " ":
+                  result.append(text)
+              i += 1
+          if i != len(lines):
+              raise ValueError("патч описывает не весь файл")
+          return result
+    hints:
+      - "Веди номер i текущей строки старого файла."
+      - "Плюс не двигает i. Пробел и минус двигают, но сначала сверяют строку."
+      - "В конце проверь, что i дошёл до len(lines)."
+    tests:
+      - name: замена строки
+        code: |
+          expect_eq(apply(["a", "b", "c"], [" a", "-b", "+B", " c"]), ["a", "B", "c"], "b стала B")
+      - name: вставка и удаление
+        code: |
+          expect_eq(apply(["a"], ["+0", " a", "+b"]), ["0", "a", "b"], "две вставки")
+          expect_eq(apply(["a", "b"], ["-a", "-b"]), [], "всё удалили")
+      - name: чужой патч
+        code: |
+          for diff in (["-x"], [" a", " b"], []):
+              try:
+                  apply(["a"], diff)
+              except ValueError:
+                  continue
+              assert False, f"патч {diff} для файла ['a'] должен дать ValueError"
+    wrong:
+      - |
+        def apply(lines, diff):
+            return [row[1:] for row in diff if row[0] != "-"]
+
+  - id: predict-index
+    kind: predict
+    title: Что вошло в коммит
+    difficulty: 3
+    topics: [git, dicts]
+    prompt: "Программа повторяет команды: правка, add, ещё одна правка, commit. Что в коммите?"
+    code: |
+      work = {"main.py": "v1"}
+      index = {}
+
+      work["main.py"] = "v2"
+      index["main.py"] = work["main.py"]   # git add main.py
+      work["main.py"] = "v3"
+      commit = dict(index)                 # git commit
+
+      print(commit["main.py"], work["main.py"])
+      print("есть несохранённое:", work != commit)
+    output: |
+      v2 v3
+      есть несохранённое: True
+    explanation: |
+      `git add` запоминает файл таким, каким он был в этот момент. Правка после `add` в коммит не попала. Поправил файл ещё раз, значит нужен новый `git add`.
+
+  - id: ignore-rules
+    kind: code
+    title: Свой .gitignore
+    difficulty: 3
+    topics: [git, strings]
+    prompt: |
+      Напиши `ignored(path, rules)`. Правила бывают трёх видов:
+      - `*.log`: любой файл с таким концом, в любой папке;
+      - `build/`: всё внутри папки с таким именем, на любом уровне;
+      - `.env`: файл или папка с точно таким именем, на любом уровне.
+
+      Путь записан через `/`. Пустые строки и строки с `#` пропускай.
+    starter: |
+      def ignored(path, rules):
+          for rule in rules:
+              if rule in path:
+                  return True
+          return False
+    solution: |
+      def ignored(path, rules):
+          parts = path.split("/")
+          for rule in rules:
+              rule = rule.strip()
+              if not rule or rule.startswith("#"):
+                  continue
+              if rule.startswith("*"):
+                  if parts[-1].endswith(rule[1:]):
+                      return True
+              elif rule.endswith("/"):
+                  if rule[:-1] in parts[:-1]:
+                      return True
+              elif rule in parts:
+                  return True
+          return False
+    hints:
+      - "Разбей путь на части: path.split(\"/\")."
+      - "Правило папки смотрит на все части, кроме последней: parts[:-1]."
+      - "Поиск подстроки ошибается: .env есть внутри .env.example."
+    tests:
+      - name: звёздочка
+        code: |
+          expect_eq([ignored(p, ["*.log"]) for p in ("a.log", "logs/b.log", "log.txt")], [True, True, False], "*.log")
+      - name: папка
+        code: |
+          expect_eq([ignored(p, ["build/"]) for p in ("build/a.js", "app/build/x", "build", "rebuild/a")], [True, True, False, False], "build/")
+      - name: точное имя
+        code: |
+          expect_eq([ignored(p, [".env"]) for p in (".env", "app/.env", ".env.example")], [True, True, False], ".env")
+      - name: комментарии
+        hidden: true
+        code: |
+          expect_eq(ignored("main.py", ["", "# main.py"]), False, "пустая строка и комментарий")
+
+quiz:
+  - q: "Ты поправил файл, сделал add, поправил ещё раз и сделал commit. Что в коммите?"
+    options: ["Обе правки", "Только первая правка", "Только вторая", "Ничего"]
+    answer: 1
+    explain: "В коммит идёт то, что лежало в индексе на момент add."
+  - q: "Что сделать перед тем, как дать ИИ большую задачу?"
+    options: ["git push --force", "Удалить .git", "Коммит", "git reset --hard"]
+    answer: 2
+    explain: "Тогда git diff покажет ровно его правки, и откат займёт секунду."
+  - q: "Строка в diff начинается с минуса. Это значит..."
+    options: ["Строку удалили", "В строке ошибка", "Строку добавили", "Строка не изменилась"]
+    answer: 0
+    explain: "Минус было, плюс стало."
+  - q: "Ключ от API попал в коммит и на GitHub. Что главное?"
+    options: ["Удалить строку новым коммитом", "Сделать проект закрытым", "Переименовать файл", "Отозвать ключ и выпустить новый"]
+    answer: 3
+    explain: "История и копии остаются, поэтому старый ключ должен перестать работать."
+  - q: "`git push` ответил rejected. Что делать?"
+    options: ["push --force", "git pull, разобраться, снова push", "Удалить ветку", "Склонировать заново и всё потерять"]
+    answer: 1
+    explain: "На сервере есть коммиты, которых нет у тебя."

@@ -1,0 +1,319 @@
+title: Командная строка
+minutes: 150
+summary: "Основные команды, аргументы и argparse, venv и pip, переменные среды, код возврата."
+topics: [terminal, argparse, venv]
+
+tasks:
+  - id: bug-argv-string
+    kind: findbug
+    inline: true
+    title: Лимит, который не сравнить
+    difficulty: 1
+    topics: [terminal, types]
+    prompt: |
+      Скрипт показывает первые строки: `python head.py 3`. В терминале он падает с `TypeError`. Мы вызываем `main` со списком, как в `sys.argv`. Найди строку.
+    code: |
+      def head(lines, limit):
+          return lines[:limit]
+
+
+      def main(argv, lines):
+          limit = argv[1] if len(argv) > 1 else 10
+          return head(lines, limit)
+    bugLines: [6]
+    alsoOk: [2, 7]
+    explanation: |
+      Аргументы командной строки это всегда строки, `"3"` нельзя подставить в срез. Без аргумента берётся число `10`, поэтому простой запуск работал и баг не заметили. Нужно `int(argv[1])`.
+    solution: |
+      def head(lines, limit):
+          return lines[:limit]
+
+
+      def main(argv, lines):
+          limit = int(argv[1]) if len(argv) > 1 else 10
+          return head(lines, limit)
+    hints:
+      - "Какой тип у argv[1]?"
+      - "Срез требует целых чисел."
+      - "int(argv[1])"
+    tests:
+      - name: с аргументом
+        code: |
+          expect_eq(main(["head.py", "2"], ["a", "b", "c"]), ["a", "b"], "python head.py 2")
+      - name: без аргумента
+        code: |
+          expect_eq(main(["head.py"], ["a", "b", "c"]), ["a", "b", "c"], "python head.py")
+
+  - id: build-parser
+    kind: code
+    title: Свой argparse
+    difficulty: 2
+    topics: [argparse]
+    prompt: |
+      Программа переименовывает файлы. Напиши `read_args(argv)`, которая разбирает **список** аргументов через `argparse`:
+      - `folder`: обязательный;
+      - `--prefix`: строка, по умолчанию `""`;
+      - `--start`: целое число, по умолчанию `1`;
+      - `--dry-run`: выключатель, по умолчанию выключен.
+
+      Верни то, что вернул `parse_args`.
+    starter: |
+      import argparse
+
+
+      def read_args(argv):
+          parser = argparse.ArgumentParser()
+          return parser.parse_args(argv)
+    solution: |
+      import argparse
+
+
+      def read_args(argv):
+          parser = argparse.ArgumentParser(description="Переименовать файлы по порядку")
+          parser.add_argument("folder")
+          parser.add_argument("--prefix", default="")
+          parser.add_argument("--start", type=int, default=1)
+          parser.add_argument("--dry-run", action="store_true")
+          return parser.parse_args(argv)
+    hints:
+      - "Обязательный аргумент пишут без чёрточек."
+      - "Число: type=int. Выключатель: action=\"store_true\"."
+      - "--dry-run станет атрибутом dry_run, это делает сам argparse."
+    tests:
+      - name: только папка
+        code: |
+          a = read_args(["photos"])
+          expect_eq((a.folder, a.prefix, a.start, a.dry_run), ("photos", "", 1, False), "значения по умолчанию")
+      - name: всё сразу
+        code: |
+          a = read_args(["photos", "--prefix", "море", "--start", "10", "--dry-run"])
+          expect_eq((a.folder, a.prefix, a.start, a.dry_run), ("photos", "море", 10, True), "все аргументы")
+      - name: старт не число
+        hidden: true
+        code: |
+          import contextlib, io
+          try:
+              with contextlib.redirect_stderr(io.StringIO()):
+                  read_args(["photos", "--start", "abc"])
+          except SystemExit:
+              pass
+          else:
+              assert False, "--start abc должен быть отклонён"
+    wrong:
+      - |
+        import argparse
+
+
+        def read_args(argv):
+            parser = argparse.ArgumentParser()
+            parser.add_argument("folder")
+            parser.add_argument("--prefix", default="")
+            parser.add_argument("--start", default=1)
+            parser.add_argument("--dry-run", action="store_true")
+            return parser.parse_args(argv)
+
+  - id: walk-the-shell
+    kind: code
+    title: Где я окажусь
+    difficulty: 3
+    topics: [terminal, stack]
+    prompt: |
+      Напиши `where(start, commands)`: в какой папке окажется терминал. `start` это путь вроде `/home/anya`, команды это список строк `cd ...`.
+
+      `cd имя` заходит внутрь, `cd ..` поднимается выше, `cd /путь` переходит сразу туда, `cd a/b/..` это несколько шагов подряд. `cd .` ничего не меняет. Выше корня `/` подняться нельзя.
+    starter: |
+      def where(start, commands):
+          pass
+    solution: |
+      def where(start, commands):
+          parts = [p for p in start.split("/") if p]
+          for command in commands:
+              path = command.removeprefix("cd ").strip()
+              if path.startswith("/"):
+                  parts = []
+              for step in path.split("/"):
+                  if step in ("", "."):
+                      continue
+                  if step == "..":
+                      if parts:
+                          parts.pop()
+                  else:
+                      parts.append(step)
+          return "/" + "/".join(parts)
+    hints:
+      - "Держи путь списком папок. Это стек: зайти значит append, выйти значит pop."
+      - "Если путь начинается с /, список сначала очищается."
+      - "Каждый путь разбивай по \"/\" и обрабатывай по кусочку: \"..\", \".\", имя."
+    tests:
+      - name: туда и обратно
+        code: |
+          expect_eq(where("/home/anya", ["cd shop", "cd data"]), "/home/anya/shop/data", "два раза внутрь")
+          expect_eq(where("/home/anya", ["cd .."]), "/home", "наверх")
+      - name: сложные пути
+        code: |
+          expect_eq(where("/home/anya", ["cd shop/../docs", "cd ."]), "/home/anya/docs", "shop/../docs")
+          expect_eq(where("/home/anya", ["cd /var/log"]), "/var/log", "от корня")
+      - name: корень
+        code: |
+          expect_eq(where("/a", ["cd ..", "cd ..", "cd .."]), "/", "выше корня нельзя")
+    wrong:
+      - |
+        def where(start, commands):
+            path = start
+            for c in commands:
+                step = c[3:]
+                if step == "..":
+                    path = path.rsplit("/", 1)[0]
+                elif step.startswith("/"):
+                    path = step
+                else:
+                    path += "/" + step
+            return path
+
+  - id: predict-main-guard
+    kind: predict
+    title: Кто запустил файл
+    difficulty: 2
+    topics: [terminal, modules]
+    code: |
+      def main():
+          print("работаю")
+
+      print("файл прочитан, имя:", __name__)
+
+      if __name__ == "__main__":
+          main()
+      print("конец")
+    output: |
+      файл прочитан, имя: __main__
+      работаю
+      конец
+    explanation: |
+      Запущенный файл получает имя `__main__`. Если сделать `import main` из другого файла, строка `print("файл прочитан...")` всё равно выполнится, но имя будет `main`, и функция не запустится.
+
+  - id: need-key
+    kind: code
+    title: Ключ из окружения
+    difficulty: 2
+    topics: [terminal, secrets]
+    prompt: |
+      Напиши `get_key(env)`: `env` это словарь, похожий на `os.environ`. Верни значение `API_KEY` без пробелов по краям. Если ключа нет или он пустой, останови программу: `raise SystemExit("Не задан API_KEY")`.
+
+      И напиши `mask(key)` для логов: последние 4 символа видны, остальные заменены на `*`. Ключ из 4 символов и короче прячется целиком.
+    starter: |
+      def get_key(env):
+          return env["API_KEY"]
+
+
+      def mask(key):
+          return key
+    solution: |
+      def get_key(env):
+          key = env.get("API_KEY", "").strip()
+          if not key:
+              raise SystemExit("Не задан API_KEY")
+          return key
+
+
+      def mask(key):
+          if len(key) <= 4:
+              return "*" * len(key)
+          return "*" * (len(key) - 4) + key[-4:]
+    hints:
+      - "env.get(\"API_KEY\", \"\") не упадёт, если ключа нет."
+      - "Звёздочек столько, сколько спрятанных символов: \"*\" * (len(key) - 4)."
+      - "Короткий ключ: return \"*\" * len(key)."
+    tests:
+      - name: ключ есть
+        code: |
+          expect_eq(get_key({"API_KEY": " abc123 "}), "abc123", "get_key")
+      - name: ключа нет
+        code: |
+          for env in ({}, {"API_KEY": "   "}):
+              try:
+                  get_key(env)
+              except SystemExit as e:
+                  expect_eq(str(e), "Не задан API_KEY", "текст ошибки")
+              else:
+                  assert False, f"get_key({env}) должна остановить программу"
+      - name: маска
+        code: |
+          expect_eq(mask("secret-9876"), "*******9876", "mask")
+          expect_eq(mask("1234"), "****", "короткий ключ")
+    wrong:
+      - |
+        def get_key(env):
+            key = env.get("API_KEY", "").strip()
+            if not key:
+                raise SystemExit("Не задан API_KEY")
+            return key
+
+
+        def mask(key):
+            return "*" * (len(key) - 4) + key[-4:]
+
+  - id: parse-requirements
+    kind: code
+    title: Список покупок
+    difficulty: 3
+    topics: [venv, strings]
+    prompt: |
+      Напиши `missing(requirements, installed)`. `requirements` это текст файла `requirements.txt`, `installed` это словарь «библиотека: версия». Верни отсортированный список библиотек, которых **нет** или версия **другая**.
+
+      Строка вида `requests==2.31.0` требует точную версию, строка `requests` подойдёт любая. Пустые строки и комментарии (`#` в начале или после пробела) пропускай. Регистр имён не важен, в ответе строчные.
+    starter: |
+      def missing(requirements, installed):
+          pass
+    solution: |
+      def missing(requirements, installed):
+          have = {name.lower(): version for name, version in installed.items()}
+          result = []
+          for line in requirements.splitlines():
+              line = line.split("#")[0].strip()
+              if not line:
+                  continue
+              name, _, version = line.partition("==")
+              name = name.strip().lower()
+              version = version.strip()
+              if name not in have or (version and have[name] != version):
+                  result.append(name)
+          return sorted(result)
+    hints:
+      - "line.split(\"#\")[0].strip() убирает комментарий и пробелы."
+      - "partition(\"==\") всегда возвращает три части, даже если == нет."
+      - "Плохо, если имени нет в словаре или версия указана и не совпадает."
+    tests:
+      - name: разные строки
+        code: |
+          text = "requests==2.31.0\npytest\n# для красоты\nrich==13.0  # цвета\n\n"
+          expect_eq(missing(text, {"requests": "2.31.0", "pytest": "8.1.1", "rich": "12.0"}), ["rich"], "старая версия rich")
+          expect_eq(missing(text, {}), ["pytest", "requests", "rich"], "ничего не стоит")
+      - name: регистр
+        code: |
+          expect_eq(missing("Flask==3.0", {"flask": "3.0"}), [], "Flask и flask")
+      - name: пустой файл
+        hidden: true
+        code: |
+          expect_eq(missing("", {"a": "1"}), [], "пустой файл")
+
+quiz:
+  - q: "Что делает `cd ..`?"
+    options: ["Удаляет папку", "Поднимается на папку выше", "Показывает файлы", "Возвращает прошлую команду"]
+    answer: 1
+    explain: "Две точки означают родительскую папку."
+  - q: "`python main.py 5`. Чему равно sys.argv[1]?"
+    options: ["5", "main.py", "\"5\"", "\"python\""]
+    answer: 2
+    explain: "Все аргументы приходят строками, а под номером 0 стоит имя файла."
+  - q: "ModuleNotFoundError после `pip install`. Что проверить первым?"
+    options: ["Включено ли то же окружение .venv", "Интернет", "Версию Windows", "Переустановить Python"]
+    answer: 0
+    explain: "Часто библиотеку ставят в одно окружение, а запускают из другого."
+  - q: "Где хранить ключ от API?"
+    options: ["В начале main.py", "В README", "В имени файла", "В переменной среды"]
+    answer: 3
+    explain: "Код попадёт в git, а окружение нет."
+  - q: "ИИ предложил `pip install reqeusts-pro`. Что делать?"
+    options: ["Поставить", "Проверить имя и страницу на pypi.org", "Поставить с правами администратора", "Скачать файл с форума"]
+    answer: 1
+    explain: "Похожие и выдуманные имена это известный способ подсунуть вредный код."

@@ -471,7 +471,8 @@ def run_farm(code, spec_json):
     sys.stdout, builtins.input = writer, farm_input
     error, too_long, interrupted = None, False, False
     try:
-        exec(compile(code, _FARM_FILE, "exec"), ns)
+        with _Tools(code, _FARM_FILE, ns, virtual=True):  # noqa: F821 - defined in tools.py
+            exec(compile(code, _FARM_FILE, "exec"), ns)
     except KeyboardInterrupt:
         interrupted = True
     except SystemExit:

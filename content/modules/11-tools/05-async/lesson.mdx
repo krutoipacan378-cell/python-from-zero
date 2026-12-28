@@ -1,0 +1,161 @@
+Сварить пасту: поставить воду, ждать десять минут, потом резать сыр. Никто так не делает, сыр режут, **пока** вода греется. Программа, которая шлёт десять запросов по очереди, стоит у плиты и смотрит на кастрюлю. `asyncio` учит её заниматься делом, пока она ждёт.
+
+## async и await
+
+```python run
+import asyncio
+
+async def boil():
+    print("поставил воду")
+    await asyncio.sleep(1)
+    print("вода закипела")
+    return "кипяток"
+
+async def main():
+    result = await boil()
+    print("получил:", result)
+
+asyncio.run(main())
+```
+
+- `async def` создаёт **корутину**: функцию, которая умеет вставать на паузу;
+- `await` значит «жди результата, а другие пусть пока работают»;
+- `asyncio.run(main())` запускает всё это. Он нужен один раз, на самом верху.
+
+`await` можно писать только внутри `async def`, иначе `SyntaxError`.
+
+## Вместе, а не по очереди
+
+```python run
+import asyncio
+import time
+
+async def fetch(name, seconds):
+    await asyncio.sleep(seconds)      # вместо настоящего запроса
+    return name.upper()
+
+async def main():
+    start = time.perf_counter()
+    a = await fetch("погода", 0.4)
+    b = await fetch("курс", 0.4)
+    print(a, b, "по очереди:", round(time.perf_counter() - start, 1))
+
+    start = time.perf_counter()
+    both = await asyncio.gather(fetch("погода", 0.4), fetch("курс", 0.4))
+    print(both, "вместе:", round(time.perf_counter() - start, 1))
+
+asyncio.run(main())
+```
+
+`gather` запускает всё сразу и ждёт самого медленного. Ответы приходят списком **в том порядке, в котором просили**, а не в каком закончились.
+
+Два `await` подряд это по-прежнему очередь. Само слово `async` ничего не ускоряет.
+
+## Забытый await
+
+Самый частый баг. Вызов корутины **не запускает** её, а только создаёт объект:
+
+```python run
+import asyncio
+
+async def get_price():
+    return 100
+
+async def main():
+    price = get_price()            # забыли await
+    print(type(price).__name__)
+    print(await price + 5)         # вот теперь число
+
+asyncio.run(main())
+```
+
+Признаки: в тексте мелькает `<coroutine object ...>`, предупреждение `was never awaited`, ошибка `unsupported operand type(s) for +: 'coroutine' and 'int'`. Коварный случай: `if is_admin(user):`. Объект корутины всегда истинный, и администратором становится каждый.
+
+<AiBug task="bug-no-await" />
+
+## Гонка
+
+Между двумя `await` может поработать кто-то другой. Прочитал, подождал, записал: за время ожидания данные поменялись.
+
+```python run
+import asyncio
+
+balance = 100
+
+async def withdraw(amount):
+    global balance
+    seen = balance                 # прочитал
+    await asyncio.sleep(0.01)      # сходил в банк
+    balance = seen - amount        # записал по старым данным
+
+async def main():
+    await asyncio.gather(withdraw(30), withdraw(50))
+    print("осталось", balance, "а должно быть 20")
+
+asyncio.run(main())
+```
+
+Оба увидели 100, победил последний. Лекарство: замок. Пока один внутри, второй ждёт у двери.
+
+```python run
+import asyncio
+
+balance = 100
+lock = asyncio.Lock()
+
+async def withdraw(amount):
+    global balance
+    async with lock:
+        seen = balance
+        await asyncio.sleep(0.01)
+        balance = seen - amount
+
+async def main():
+    await asyncio.gather(withdraw(30), withdraw(50))
+    print("осталось", balance)
+
+asyncio.run(main())
+```
+
+## Не блокируй
+
+`time.sleep(5)` или `requests.get(...)` внутри `async def` останавливают **всех**, а не только себя. Внутри async нужны свои инструменты: `asyncio.sleep`, библиотека `httpx` или `aiohttp` вместо `requests`. Обычную медленную функцию отправляют в сторону: `await asyncio.to_thread(func, arg)`.
+
+## Когда что-то ломается
+
+```python run
+import asyncio
+
+async def job(n):
+    await asyncio.sleep(0.01 * n)
+    if n == 2:
+        raise ValueError("сломалась вторая")
+    return n
+
+async def main():
+    results = await asyncio.gather(job(1), job(2), job(3), return_exceptions=True)
+    for r in results:
+        print("ошибка:" if isinstance(r, Exception) else "готово:", r)
+
+    try:
+        async with asyncio.timeout(0.05):
+            await asyncio.sleep(10)
+    except TimeoutError:
+        print("не дождались")
+
+asyncio.run(main())
+```
+
+Без `return_exceptions=True` первая ошибка вылетит из `gather`, и остальные ответы ты не увидишь. С ним ошибки лежат в списке рядом с ответами, и **проверить их обязан ты сам**.
+
+<Note tone="ai">
+Нужен ли async вообще? Он помогает, когда программа много **ждёт**: сеть, боты, сайты. Для расчётов не поможет. ИИ добавляет его ради солидности, и простой скрипт становится сложнее в три раза. Не ждёшь ничего внешнего, проси обычные функции.
+</Note>
+
+## Итог
+
+- `async def` создаёт корутину, `await` ждёт её, `asyncio.run` запускает всё.
+- Вместе работают через `gather`, а два `await` подряд это очередь.
+- Забытый `await` даёт объект вместо ответа, и он всегда истинный.
+- Прочитал, `await`, записал: место для гонки. Нужен `asyncio.Lock`.
+- Внутри async не бывает `time.sleep` и `requests`.

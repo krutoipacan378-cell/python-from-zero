@@ -1,0 +1,267 @@
+- id: orders-from-terminal
+  title: Приказ из терминала
+  lesson: 01-terminal
+  story: "Питона запустили командой `python main.py right 4 down 2 ...`. Приказы лежат в `sys.argv`."
+  task: "Выполни все приказы: после имени файла идут пары «направление, число шагов»."
+  api: [sys.argv, go, int]
+  worlds:
+    - map: |
+        S....
+        ####.
+        ####H
+      setup: |
+        import sys
+        sys.argv = ["main.py", "right", "4", "down", "2"]
+    - map: |
+        S.#H
+        #.#.
+        #...
+      setup: |
+        import sys
+        sys.argv = ["main.py", "right", "1", "down", "2", "right", "2", "up", "2"]
+  goal: {home: true}
+  starter: |
+    import sys
+
+    direction = sys.argv[0]
+    steps = sys.argv[1]
+    go(direction, steps)
+  solution: |
+    import sys
+
+    args = sys.argv[1:]
+    for i in range(0, len(args), 2):
+        go(args[i], int(args[i + 1]))
+  wrong:
+    - |
+      import sys
+
+      go(sys.argv[1], int(sys.argv[2]))
+      go(sys.argv[3], int(sys.argv[4]))
+  par: 4
+  hints:
+    - Под номером 0 лежит имя файла, приказы начинаются с 1.
+    - "Пары перебирают с шагом 2: range(0, len(args), 2)."
+    - "go(args[i], int(args[i + 1])), потому что число пришло строкой."
+
+- id: merge-the-path
+  title: Два пути в одном файле
+  lesson: 02-git
+  kind: fix
+  story: "Двое правили маршрут, и git не смог выбрать. В файле остались обе версии и метки."
+  task: "Разреши конфликт. Из `HEAD` нужен проход вправо на **четыре**, из ветки `bugs` нужен `eat()` после каждого шага. Меток в файле быть не должно."
+  api: [right, down, eat]
+  worlds:
+    - map: |
+        S.b.b
+        ....b
+        ####H
+  goal: {bugs: true, home: true}
+  starter: |
+    <<<<<<< HEAD
+    for step in range(4):
+        right()
+    =======
+    for step in range(3):
+        right()
+        eat()
+    >>>>>>> bugs
+    down()
+    eat()
+    down()
+  solution: |
+    for step in range(4):
+        right()
+        eat()
+    down()
+    eat()
+    down()
+  par: 6
+  hints:
+    - Метки это строки с <<<<<<<, ======= и >>>>>>>. Их удаляют целиком.
+    - Нужен один цикл, а не два подряд.
+    - "range(4) сверху, а eat() внутри цикла снизу."
+
+- id: bugs-by-pages
+  title: Баги по страницам
+  lesson: 03-http
+  story: "Список багов отдаёт сервер, по две штуки на страницу. Иногда он устаёт и отвечает кодом 503."
+  task: "`api(page)` возвращает ответ, как `requests.get`. Собери все страницы: в `json()` лежат `items` с `x`, `y` и номер следующей страницы `next`. Если код 503, повтори запрос. Потом съешь всех."
+  api: [api, go_to, eat]
+  setup: &api |
+    from requests import Response as _Response
+    _state = {"calls": 0}
+    _bugs = [{"x": x, "y": y} for (x, y), c in sorted(world.cells.items()) if c["kind"] == "bug"]
+    def api(page):
+        """Страница списка багов. Ответ как у requests.get."""
+        world.tick_quiet()
+        _state["calls"] += 1
+        if _state["calls"] == 2:
+            return _Response(503, {"error": "устал, повтори"}, f"/bugs?page={page}")
+        part = _bugs[(page - 1) * 2:page * 2]
+        return _Response(200, {"items": part, "next": page + 1 if page * 2 < len(_bugs) else None}, f"/bugs?page={page}")
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+  worlds:
+    - map: |
+        S.b..
+        b...b
+        ..b.b
+      setup: *api
+    - map: |
+        S...b
+        .b...
+        ...b.
+      setup: *api
+  goal: {bugs: true}
+  starter: |
+    response = api(1)
+    for bug in response.json()["items"]:
+        go_to(bug["x"], bug["y"])
+        eat()
+  solution: |
+    page = 1
+    while page:
+        response = api(page)
+        if response.status_code == 503:
+            continue
+        data = response.json()
+        for bug in data["items"]:
+            go_to(bug["x"], bug["y"])
+            eat()
+        page = data["next"]
+  par: 10
+  hints:
+    - "Цикл while page: на последней странице next равен None, и цикл закончится."
+    - "При коде 503 просто continue: номер страницы не изменился, запрос повторится."
+    - "В конце шага: page = data[\"next\"]."
+
+- id: ask-the-database
+  title: Спроси базу
+  lesson: 04-sqlite
+  story: "Поле слепое: `look` и `scan` сегодня заперты. Зато есть база `db`, а в ней таблица `crops`: `x`, `y`, `kind`, `ripe`."
+  task: "Собери всё спелое (`ripe = 1`) и не трогай остальное. Питон видит только базу, гнилое портит репутацию."
+  api: [db.execute, go_to, harvest]
+  setup: &db |
+    import sqlite3
+    db = sqlite3.connect(":memory:")
+    db.execute("CREATE TABLE crops (x INTEGER, y INTEGER, kind TEXT, ripe INTEGER)")
+    db.executemany(
+        "INSERT INTO crops VALUES (?, ?, ?, ?)",
+        [(x, y, c["kind"], int(c["kind"] in ("wheat", "carrot", "pumpkin"))) for (x, y), c in world.cells.items() if c["kind"] in ("wheat", "carrot", "pumpkin", "rotten")],
+    )
+    db.commit()
+    def go_to(x, y):
+        """Дойти до клетки (x, y)."""
+        px, py = pos()
+        go("right" if x > px else "left", abs(x - px))
+        go("down" if y > py else "up", abs(y - py))
+    def look(direction=None):
+        raise FarmError("сегодня туман, look не работает. Спроси базу")
+    def scan():
+        raise FarmError("сегодня туман, scan не работает. Спроси базу")
+  worlds:
+    - map: |
+        Swr.
+        .rcw
+        p..r
+      setup: *db
+    - map: |
+        Srrw
+        r.r.
+        .crr
+      setup: *db
+  goal: {crops: true, clean: true}
+  starter: |
+    rows = db.execute("SELECT x, y FROM crops").fetchall()
+    for x, y in rows:
+        go_to(x, y)
+        harvest()
+  solution: |
+    rows = db.execute("SELECT x, y FROM crops WHERE ripe = 1").fetchall()
+    for x, y in rows:
+        go_to(x, y)
+        harvest()
+  par: 4
+  hints:
+    - Программа собирает всё подряд, вместе с гнилым.
+    - Условие в SQL пишут после WHERE.
+    - "SELECT x, y FROM crops WHERE ripe = 1"
+
+- id: ask-them-all
+  title: Спроси всех сразу
+  lesson: 05-async
+  kind: fix
+  story: "У ворот четыре сторожа, каждый помнит одну часть кода и думает ровно секунду. Через две секунды ворота закроются до утра."
+  task: "Сложи ответы всех сторожей из `guards` и открой ворота. `ask(name)` это корутина. По очереди не успеть, спроси всех разом через `asyncio.gather`."
+  api: [guards, ask, asyncio.gather, open_gate, right]
+  setup: &guards |
+    import asyncio as _asyncio
+    guards = ["Аня", "Борис", "Вера", "Гена"]
+    _numbers = {"Аня": 10, "Борис": 20, "Вера": 5, "Гена": 7}
+    async def ask(name):
+        """Часть кода от сторожа. Думает секунду."""
+        loop = _asyncio.get_running_loop()
+        ask.start = min(ask.start, loop.time())
+        await _asyncio.sleep(1)
+        ask.end = max(ask.end, loop.time())
+        return _numbers[name]
+    ask.start, ask.end = 10**9, 0
+  worlds:
+    - map: |
+        SG.H
+      gates: [42]
+      setup: *guards
+    - map: |
+        SG.H
+      gates: [111]
+      setup: |
+        import asyncio as _asyncio
+        guards = ["Ива", "Дуб", "Клён"]
+        _numbers = {"Ива": 100, "Дуб": 1, "Клён": 10}
+        async def ask(name):
+            """Часть кода от сторожа. Думает секунду."""
+            loop = _asyncio.get_running_loop()
+            ask.start = min(ask.start, loop.time())
+            await _asyncio.sleep(1)
+            ask.end = max(ask.end, loop.time())
+            return _numbers[name]
+        ask.start, ask.end = 10**9, 0
+  goal:
+    gate: true
+    home: true
+    check:
+      - text: Спросить всех быстрее чем за 2 секунды
+        code: "assert ask.end - ask.start < 2, f'ушло {ask.end - ask.start:.0f} с'"
+  starter: |
+    import asyncio
+
+
+    async def main():
+        total = 0
+        for name in guards:
+            total += await ask(name)
+        return total
+
+
+    open_gate(asyncio.run(main()))
+    right(3)
+  solution: |
+    import asyncio
+
+
+    async def main():
+        parts = await asyncio.gather(*(ask(name) for name in guards))
+        return sum(parts)
+
+
+    open_gate(asyncio.run(main()))
+    right(3)
+  par: 6
+  hints:
+    - await внутри цикла ждёт каждого по отдельности.
+    - "gather принимает много корутин: asyncio.gather(*(ask(name) for name in guards))."
+    - Ответы придут списком, осталось взять sum.

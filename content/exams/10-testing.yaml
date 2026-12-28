@@ -1,0 +1,179 @@
+title: Тесты и качество кода
+minutes: 60
+pass: 70
+theory:
+  - q: "Какой тест поймает замену `>=` на `>` в условии `age >= 18`?"
+    options: ["age = 30", "age = 17", "age = 18", "age = 0"]
+    answer: 2
+    explain: "Разница видна только ровно на границе."
+  - q: "Что не так с тестом?"
+    code: |
+      def test_total():
+          items = [1, 2]
+          assert total(items) == total(items)
+    options: ["Он сравнивает функцию с ней самой", "Мало данных", "Нет сообщения", "Имя слишком длинное"]
+    answer: 0
+    explain: "Такой тест пройдёт при любой ошибке."
+  - q: "Выполнится ли последняя строка?"
+    code: |
+      with pytest.raises(ValueError):
+          int("abc")
+          assert 1 == 2
+    options: ["Да, тест упадёт", "Нет, тест пройдёт", "Да, но ошибку не покажут", "Будет SyntaxError"]
+    answer: 1
+    explain: "int('abc') уже бросил ошибку, до assert дело не дошло."
+  - q: "`-> User | None` в чужом коде это сигнал..."
+    options: ["функция сломана", "ошибка в подсказке", "можно не проверять", "результат надо проверить на None"]
+    answer: 3
+    explain: "Автор честно предупредил, что пользователя может не быть."
+  - q: "Ruff сообщил F821 Undefined name. Что будет при запуске?"
+    options: ["NameError, но только когда выполнится эта строка", "Ничего", "SyntaxError сразу", "ImportError"]
+    answer: 0
+    explain: "Поэтому такая ошибка может прятаться неделями в редкой ветке."
+  - q: "Как проверить функцию, которая ходит в интернет?"
+    options: ["Только вручную", "Дать ей подделку вместо запроса", "Запустить тест сто раз", "Обернуть в try/except"]
+    answer: 1
+    explain: "Подделка позволяет устроить и пустой ответ, и ошибку сервера."
+  - q: "ИИ сделал рефакторинг: код вдвое короче, тестов нет. Что делать?"
+    options: ["Принять", "Отклонить", "Спросить ИИ, уверен ли он", "Сравнить ответы старой и новой версии на крайних случаях"]
+    answer: 3
+    explain: "Короткая запись часто меняет ответ для нуля, пустого списка или None."
+  - q: "Тест иногда зелёный, иногда красный. Вероятная причина?"
+    options: ["Слабый компьютер", "Он зависит от времени, случайности или порядка запуска", "Слишком много assert", "Старый Python"]
+    answer: 1
+    explain: "Зафиксируй время и seed, готовь свежие данные для каждого теста."
+code:
+  - id: catch-average
+    title: Поймай сломанное среднее
+    difficulty: 2
+    prompt: |
+      `average(numbers)` возвращает среднее, а для пустого списка `0`. Напиши `check()` с `assert`. Мы подставим три сломанные версии: падает на пустом списке, округляет ответ до целого, теряет последний элемент.
+    starter: |
+      def average(numbers):
+          if not numbers:
+              return 0
+          return sum(numbers) / len(numbers)
+
+
+      def check():
+          pass
+    solution: |
+      def average(numbers):
+          if not numbers:
+              return 0
+          return sum(numbers) / len(numbers)
+
+
+      def check():
+          assert average([]) == 0
+          assert average([1, 2]) == 1.5
+          assert average([2, 4, 9]) == 5
+    hints: ["По одной проверке на каждую поломку.", "Дробный ответ даёт, например, [1, 2].", "assert average([]) == 0"]
+    tests:
+      - name: верная функция проходит
+        code: |
+          assert not catches(check, average=lambda a: sum(a) / len(a) if a else 0), "check() ругается на правильную функцию"
+      - name: пустой список
+        code: |
+          assert catches(check, average=lambda a: sum(a) / len(a)), "падение на пустом списке не поймано"
+      - name: округление
+        code: |
+          assert catches(check, average=lambda a: round(sum(a) / len(a)) if a else 0), "округление не поймано"
+      - name: последний элемент
+        code: |
+          assert catches(check, average=lambda a: sum(a[:-1]) / len(a) if a else 0), "потеря последнего элемента не поймана"
+  - id: safe-ratio-table
+    title: Процент выполнения
+    difficulty: 2
+    prompt: |
+      Напиши `progress(done, total)`: целый процент от 0 до 100, округление вниз. `total == 0` значит 100. Если `done` больше `total`, всё равно 100. Отрицательные числа: `ValueError`.
+    starter: |
+      def progress(done, total):
+          return round(done / total * 100)
+    solution: |
+      def progress(done, total):
+          if done < 0 or total < 0:
+              raise ValueError("числа не могут быть отрицательными")
+          if done >= total:
+              return 100
+          return done * 100 // total
+    hints: ["Сначала отсей плохие данные, потом особые случаи.", "Если done >= total, ответ 100, и деления на ноль уже не будет.", "done * 100 // total округляет вниз без дробных."]
+    tests:
+      - name: обычные
+        code: |
+          expect_eq(progress(1, 3), 33, "1 из 3")
+          expect_eq(progress(199, 200), 99, "199 из 200 это ещё не 100")
+      - name: края
+        code: |
+          expect_eq((progress(0, 5), progress(0, 0), progress(7, 5)), (0, 100, 100), "0 из 5, 0 из 0, 7 из 5")
+      - name: отрицательные
+        code: |
+          for args in ((-1, 5), (1, -5)):
+              try:
+                  progress(*args)
+              except ValueError:
+                  continue
+              assert False, f"progress{args} должна бросить ValueError"
+  - id: refactor-menu
+    title: Убери повторы
+    difficulty: 3
+    prompt: |
+      Функция `cost` работает верно, но разрослась. Перепиши её со словарём цен: одно место для каждой цены, не больше 12 строк кода. Ответы те же, для незнакомого напитка `ValueError`.
+    starter: |
+      def cost(drink, size, milk):
+          if drink == "кофе":
+              if size == "L":
+                  if milk:
+                      return 150 + 50 + 30
+                  else:
+                      return 150 + 50
+              else:
+                  if milk:
+                      return 150 + 30
+                  else:
+                      return 150
+          elif drink == "чай":
+              if size == "L":
+                  if milk:
+                      return 100 + 50 + 30
+                  else:
+                      return 100 + 50
+              else:
+                  if milk:
+                      return 100 + 30
+                  else:
+                      return 100
+          else:
+              raise ValueError(f"нет напитка: {drink}")
+    solution: |
+      PRICES = {"кофе": 150, "чай": 100}
+
+
+      def cost(drink, size, milk):
+          if drink not in PRICES:
+              raise ValueError(f"нет напитка: {drink}")
+          total = PRICES[drink]
+          if size == "L":
+              total += 50
+          if milk:
+              total += 30
+          return total
+    hints: ["Большой размер и молоко это независимые добавки.", "PRICES = {\"кофе\": 150, \"чай\": 100}", "total = PRICES[drink], потом две проверки с +=."]
+    tests:
+      - name: ответы те же
+        code: |
+          got = [cost(d, s, m) for d in ("кофе", "чай") for s in ("M", "L") for m in (False, True)]
+          expect_eq(got, [150, 180, 200, 230, 100, 130, 150, 180], "все варианты")
+      - name: незнакомый напиток
+        code: |
+          try:
+              cost("сок", "L", False)
+          except ValueError:
+              pass
+          else:
+              assert False, "для сока нужна ValueError"
+      - name: стало короче
+        code: |
+          n = len([l for l in SOURCE.splitlines() if l.strip()])
+          assert n <= 12, f"строк кода {n}, нужно не больше 12"
+bughunt: [bh-test-too-wide, bh-average-empty]

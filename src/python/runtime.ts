@@ -127,6 +127,10 @@ class PythonRuntime {
         usePython.setState({ status: "input" });
         job.handlers.onInput?.(m.prompt);
         break;
+      case "tools":
+        if (m.loading) this.pauseTimer(job);
+        else this.startTimer(job);
+        break;
       case "run-done":
         this.finish({ ...m.result, timedOut: job.timedOut || undefined });
         break;

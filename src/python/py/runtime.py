@@ -94,6 +94,8 @@ def _fresh_workdir(files=None):
     if _WORK not in sys.path:
         sys.path.insert(0, _WORK)
     importlib.invalidate_caches()
+    if "requests" in sys.modules:
+        sys.modules["requests"]._reset()
     for name, content in (files or {}).items():
         path = os.path.join(_WORK, name)
         os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -122,7 +124,9 @@ def run_main(code, files_json="{}"):
     old_input = builtins.input
     builtins.input = _interactive_input
     try:
-        exec(compile(code, filename, "exec"), ns)
+        with _Tools(code, filename, ns, virtual=False):
+            exec(compile(code, filename, "exec"), ns)
+            _run_pytest(code, ns)
         result = {"ok": True}
     except KeyboardInterrupt:
         result = {"ok": False, "interrupted": True}
@@ -195,7 +199,8 @@ def _exec_solution(code, stdin):
     sys.stdout, builtins.input = buf, fake_input
     err = None
     try:
-        exec(compile(code, filename, "exec"), ns)
+        with _Tools(code, filename, ns, virtual=True):
+            exec(compile(code, filename, "exec"), ns)
     except KeyboardInterrupt:
         raise
     except SystemExit:
@@ -260,11 +265,14 @@ def _run_one(code, test):
             OUTPUT=out,
             SOURCE=code,
             printed=lambda: test_buf.getvalue(),
+            catches=catches,
+            pytest_report=pytest_report,
         )
         old_out, old_input = sys.stdout, builtins.input
         sys.stdout, builtins.input = test_buf, _no_input
         try:
-            exec(compile(test_src, "<test>", "exec"), test_ns)
+            with _Tools(test_src, "<test>", test_ns, virtual=True):
+                exec(compile(test_src, "<test>", "exec"), test_ns)
         except _Mismatch as m:
             return {
                 "passed": False,

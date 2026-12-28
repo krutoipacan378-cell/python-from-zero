@@ -131,6 +131,8 @@ export type FromWorker =
   | { type: "test-done"; id: number; report: TestReport }
   | { type: "trace-done"; id: number; result: TraceResult }
   | { type: "farm-done"; id: number; result: FarmResult }
+  /** Extra packages are being fetched: the time limit waits. */
+  | { type: "tools"; id: number; loading: boolean }
   | { type: "fatal"; id: number; message: string };
 
 /** ctrl[0] states for the stdin handshake. */

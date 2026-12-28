@@ -1,0 +1,151 @@
+title: Реальные инструменты
+minutes: 75
+pass: 70
+theory:
+  - q: "`python tool.py 7`. Что даст `sys.argv[1] * 2`?"
+    options: ["`14`", "`'77'`", "TypeError", "`'7'`"]
+    answer: 1
+    explain: "Аргументы приходят строками, а строка, умноженная на 2, повторяется."
+  - q: "ИИ закончил работу. Какая команда покажет, что он изменил?"
+    options: ["`git log`", "`git status --help`", "`git diff`", "`git push`"]
+    answer: 2
+    explain: "diff показывает правки построчно."
+  - q: "Что вернёт база?"
+    code: |
+      db.execute("SELECT SUM(total) FROM orders").fetchone()   # таблица пуста
+    options: ["`(None,)`", "`0`", "`None`", "`[]`"]
+    answer: 0
+    explain: "Строка есть, а в ней пустая сумма."
+  - q: "Какой запрос безопасен?"
+    options: ["`execute(f\"... WHERE id = {id}\")`", "`execute(\"... WHERE id = \" + id)`", "`execute(\"... WHERE id = '%s'\" % id)`", "`execute(\"... WHERE id = ?\", (id,))`"]
+    answer: 3
+    explain: "Только здесь значение идёт отдельно от команды."
+  - q: "Сервер ответил 429. Что это значит?"
+    options: ["Страница не найдена", "Слишком много запросов, подожди", "Неверный пароль", "Сервер выключен"]
+    answer: 1
+    explain: "Сделай паузу, часто её длина указана в Retry-After."
+  - q: "Почему условие всегда верно?"
+    code: |
+      if check_token(token):   # async def check_token
+          open_door()
+    options: ["Токен правильный", "check_token вернула True", "Забыт await, а корутина истинна", "if не работает в async"]
+    answer: 2
+    explain: "Проверка даже не запускалась."
+  - q: "Файл `.env` с ключом уже в истории на GitHub. Что обязательно?"
+    options: ["Отозвать ключ", "Добавить .env в .gitignore и забыть", "Удалить файл новым коммитом", "Переименовать проект"]
+    answer: 0
+    explain: "Из старых коммитов ключ всё ещё виден, поэтому он должен перестать работать."
+code:
+  - id: exam-cli
+    title: Команда из терминала
+    difficulty: 2
+    prompt: |
+      Напиши `run(argv)` для списка вида `["sum", "3", "4.5"]`. Первое слово команда: `sum` или `max`, дальше числа, могут быть дробными. Верни результат. Нет команды, неизвестная команда, нет чисел или не число: `raise SystemExit` с любым непустым текстом.
+    starter: |
+      def run(argv):
+          pass
+    solution: |
+      COMMANDS = {"sum": sum, "max": max}
+
+
+      def run(argv):
+          if len(argv) < 2 or argv[0] not in COMMANDS:
+              raise SystemExit("использование: sum|max числа...")
+          try:
+              numbers = [float(x) for x in argv[1:]]
+          except ValueError as e:
+              raise SystemExit(f"не число: {e}")
+          return COMMANDS[argv[0]](numbers)
+    hints: ["Сначала проверь длину списка и имя команды.", "float(x) в try, а ValueError превращай в SystemExit.", "Функции sum и max можно хранить в словаре."]
+    tests:
+      - name: команды
+        code: |
+          expect_eq(run(["sum", "3", "4.5"]), 7.5, "sum 3 4.5")
+          expect_eq(run(["max", "-3", "-7"]), -3, "max -3 -7")
+      - name: плохой ввод
+        code: |
+          for argv in ([], ["sum"], ["min", "1"], ["sum", "1", "abc"]):
+              try:
+                  run(argv)
+              except SystemExit as e:
+                  assert e.code, f"для {argv} нужен текст ошибки"
+              else:
+                  assert False, f"run({argv}) должна остановить программу"
+  - id: exam-todo-db
+    title: Задачи в базе
+    difficulty: 3
+    prompt: |
+      Таблица `tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0)` уже создана. Напиши:
+      - `complete(db, task_id)`: отметить выполненной и сохранить. `True`, если такая задача есть, иначе `False` (число изменённых строк лежит в `cursor.rowcount`);
+      - `progress(db)`: пара `(сделано, всего)`. Для пустой таблицы `(0, 0)`.
+    starter: |
+      def complete(db, task_id):
+          pass
+
+
+      def progress(db):
+          pass
+    solution: |
+      def complete(db, task_id):
+          with db:
+              cursor = db.execute("UPDATE tasks SET done = 1 WHERE id = ?", (task_id,))
+          return cursor.rowcount > 0
+
+
+      def progress(db):
+          return db.execute("SELECT COALESCE(SUM(done), 0), COUNT(*) FROM tasks").fetchone()
+    hints: ["UPDATE с WHERE id = ?.", "with db сохраняет изменения.", "SUM по пустой таблице даёт None, поможет COALESCE."]
+    tests:
+      - name: отметить
+        code: |
+          import sqlite3
+          db = sqlite3.connect("t.db")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0)")
+          db.executemany("INSERT INTO tasks (title) VALUES (?)", [("a",), ("b",), ("c",)])
+          db.commit()
+          expect_eq((complete(db, 2), complete(db, 9)), (True, False), "complete(2), complete(9)")
+          expect_eq(tuple(progress(db)), (1, 3), "progress")
+          db.close()
+          expect_eq(tuple(progress(sqlite3.connect("t.db"))), (1, 3), "после закрытия базы")
+      - name: пусто
+        code: |
+          import sqlite3
+          db = sqlite3.connect(":memory:")
+          db.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0)")
+          expect_eq(tuple(progress(db)), (0, 0), "нет задач")
+  - id: exam-fastest
+    title: Кто ответит
+    difficulty: 3
+    prompt: |
+      Напиши корутину `gather_ok(fetch, urls)`: запускает `fetch(url)` для всех адресов одновременно и возвращает список успешных ответов в порядке `urls`. Те, что упали с ошибкой, пропускаются.
+    starter: |
+      import asyncio
+
+
+      async def gather_ok(fetch, urls):
+          pass
+    solution: |
+      import asyncio
+
+
+      async def gather_ok(fetch, urls):
+          results = await asyncio.gather(*(fetch(url) for url in urls), return_exceptions=True)
+          return [r for r in results if not isinstance(r, Exception)]
+    hints: ["gather со звёздочкой и return_exceptions=True.", "Ошибки окажутся в списке рядом с ответами.", "Отфильтруй через isinstance(r, Exception)."]
+    tests:
+      - name: один упал
+        code: |
+          import asyncio
+          async def main():
+              async def fetch(u):
+                  await asyncio.sleep(1)
+                  if u == "b":
+                      raise OSError("нет сети")
+                  return u * 2
+              loop = asyncio.get_running_loop()
+              start = loop.time()
+              return await gather_ok(fetch, ["a", "b", "c"]), loop.time() - start
+          result, spent = asyncio.run(main())
+          expect_eq(result, ["aa", "cc"], "ответы")
+          assert spent < 1.5, "запросы идут по очереди"
+bughunt: [bh-login-injection, bh-await-forgotten]

@@ -3,6 +3,8 @@ import type { PyodideInterface } from "pyodide";
 import runtimeSource from "./py/runtime.py?raw";
 import tracerSource from "./py/tracer.py?raw";
 import farmSource from "./py/farm.py?raw";
+import toolsSource from "./py/tools.py?raw";
+import requestsSource from "./py/requests_stub.py?raw";
 import {
   STDIN_CANCELLED,
   STDIN_WAITING,
@@ -81,10 +83,23 @@ async function init(msg: Extract<ToWorker, { type: "init" }>) {
     py.runPython(runtimeSource);
     py.runPython(tracerSource);
     py.runPython(farmSource);
+    py.runPython(toolsSource);
+    py.globals.get("_install_requests")(requestsSource);
     post({ type: "ready", version: py.version });
   } catch (e) {
     post({ type: "init-error", message: e instanceof Error ? e.message : String(e) });
   }
+}
+
+/** pytest and sqlite3 are separate files: load them when a program first mentions them. */
+const loaded = new Set<string>();
+async function loadExtras(id: number, text: string) {
+  const names = ["pytest", "sqlite3"].filter((name) => !loaded.has(name) && text.includes(name));
+  if (!names.length) return;
+  post({ type: "tools", id, loading: true });
+  await py!.loadPackage(names, { messageCallback: () => {}, errorCallback: () => {} });
+  names.forEach((name) => loaded.add(name));
+  post({ type: "tools", id, loading: false });
 }
 
 function call(fn: string, ...args: unknown[]): string {
@@ -104,6 +119,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
   currentId = msg.id;
   lastFlush = performance.now();
   try {
+    const more = msg.type === "farm" ? msg.world : JSON.stringify(msg.type === "test" ? msg.tests : (msg.files ?? {}));
+    await loadExtras(msg.id, msg.code + more);
     if (msg.type === "run") {
       const res = JSON.parse(call("run_main", msg.code, JSON.stringify(msg.files ?? {})));
       flush();

@@ -158,7 +158,8 @@ def trace_code(code, stdin_json, max_steps=1000, files_json="{}"):
     error = None
     _sys.settrace(tracer)
     try:
-        exec(compiled, ns)
+        with _Tools(code, _TRACE_FILE, ns, virtual=True):  # noqa: F821 - defined in tools.py
+            exec(compiled, ns)
     except _StepLimit:
         state["limited"] = True
     except KeyboardInterrupt:

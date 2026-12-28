@@ -1,0 +1,50 @@
+title: Вход без пароля
+difficulty: 2
+after: 11-tools
+task: |
+  Функция `login(db, name, password)`: вернуть `id` пользователя из таблицы `users (id, name, password)`, если имя и пароль совпали, иначе `None`.
+code: |
+  def login(db, name, password):
+      query = (
+          "SELECT id FROM users "
+          f"WHERE name = '{name}' AND password = '{password}'"
+      )
+      row = db.execute(query).fetchone()
+      return row[0]
+bugs:
+  - lines: [4, 6]
+    category: sql-injection
+    explanation: |
+      Ввод попадает в текст команды. С именем `root' --` остаток запроса превращается в комментарий, и пароль никто не проверяет. Нужны знаки `?` и отдельный кортеж значений.
+  - lines: [7]
+    category: none
+    also: [edge-case]
+    explanation: |
+      Если никто не найден, `fetchone()` вернёт `None`, и `None[0]` уронит программу вместо ответа `None`.
+fixed: |
+  def login(db, name, password):
+      query = "SELECT id FROM users WHERE name = ? AND password = ?"
+      row = db.execute(query, (name, password)).fetchone()
+      return row[0] if row else None
+tests:
+  - name: верный пароль
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, password TEXT)")
+      db.execute("INSERT INTO users (name, password) VALUES ('root', 'qwerty')")
+      expect_eq(login(db, "root", "qwerty"), 1, "верный пароль")
+  - name: неверный пароль
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, password TEXT)")
+      db.execute("INSERT INTO users (name, password) VALUES ('root', 'qwerty')")
+      expect_eq(login(db, "root", "123"), None, "неверный пароль")
+  - name: вход с комментарием
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, password TEXT)")
+      db.execute("INSERT INTO users (name, password) VALUES ('root', 'qwerty')")
+      expect_eq(login(db, "root' --", "что угодно"), None, "имя root' --")

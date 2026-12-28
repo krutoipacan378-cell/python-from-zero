@@ -1,0 +1,324 @@
+title: Стиль и типы
+minutes: 120
+summary: "PEP 8, ruff, подсказки типов и mypy: как машина находит ошибки до запуска."
+topics: [style, types, ruff, mypy]
+
+tasks:
+  - id: bug-optional
+    kind: findbug
+    inline: true
+    title: Обещание в подсказке
+    difficulty: 2
+    topics: [types, none]
+    prompt: |
+      Подсказка обещает строку, и вызывающий код ей поверил. Для неизвестного пользователя программа падает с `AttributeError`. По заданию неизвестного нужно поприветствовать словом `ГОСТЬ`. Найди строку, где не учли `None`.
+    code: |
+      def find_name(users: dict[int, str], user_id: int) -> str:
+          return users.get(user_id)
+
+
+      def greeting(users: dict[int, str], user_id: int) -> str:
+          name = find_name(users, user_id)
+          return "Привет, " + name.upper()
+    bugLines: [7]
+    alsoOk: [1, 2, 6]
+    explanation: |
+      `dict.get` возвращает `None`, если ключа нет, значит честная подсказка у `find_name` это `str | None`. С ней mypy сразу показал бы на строку 7. Перед `.upper()` нужна проверка.
+    solution: |
+      def find_name(users: dict[int, str], user_id: int) -> str | None:
+          return users.get(user_id)
+
+
+      def greeting(users: dict[int, str], user_id: int) -> str:
+          name = find_name(users, user_id)
+          if name is None:
+              return "Привет, ГОСТЬ"
+          return "Привет, " + name.upper()
+    hints:
+      - "Что возвращает get, когда ключа нет?"
+      - "У какого значения нет метода upper?"
+      - "if name is None: return \"Привет, ГОСТЬ\""
+    tests:
+      - name: известный
+        code: |
+          expect_eq(greeting({1: "Аня"}, 1), "Привет, АНЯ", "пользователь 1")
+      - name: неизвестный
+        code: |
+          expect_eq(greeting({1: "Аня"}, 2), "Привет, ГОСТЬ", "пользователь 2")
+
+  - id: rename-everything
+    kind: code
+    title: Расшифруй и назови
+    difficulty: 2
+    topics: [style, naming]
+    prompt: |
+      Функция работает, но прочитать её нельзя. Перепиши под именем `total_by_category(orders)`: параметр и переменные с понятными именами, без имён из одной буквы, `defaultdict` или `get` на твой вкус. Старая `f` должна исчезнуть. Ответ тот же: словарь «категория: сумма».
+    starter: |
+      def f(l):
+          d={}
+          for i in l:
+              if i["c"] not in d:d[i["c"]]=0
+              d[i["c"]]+=i["p"]*i["n"]
+          return d
+    solution: |
+      def total_by_category(orders):
+          totals = {}
+          for order in orders:
+              category = order["c"]
+              totals[category] = totals.get(category, 0) + order["p"] * order["n"]
+          return totals
+    hints:
+      - "l это заказы, i один заказ, d суммы по категориям."
+      - "Ключи словаря (\"c\", \"p\", \"n\") менять нельзя, это чужие данные."
+      - "totals[category] = totals.get(category, 0) + цена * количество"
+    tests:
+      - name: считает так же
+        code: |
+          data = [{"c": "еда", "p": 100, "n": 2}, {"c": "книги", "p": 500, "n": 1}, {"c": "еда", "p": 50, "n": 1}]
+          expect_eq(total_by_category(data), {"еда": 250, "книги": 500}, "суммы")
+          expect_eq(total_by_category([]), {}, "нет заказов")
+      - name: имена
+        code: |
+          import ast
+          names = {n.id for n in ast.walk(ast.parse(SOURCE)) if isinstance(n, ast.Name)}
+          names |= {a.arg for a in ast.walk(ast.parse(SOURCE)) if isinstance(a, ast.arg)}
+          short = sorted(n for n in names if len(n) == 1)
+          assert not short, f"остались имена из одной буквы: {', '.join(short)}"
+      - name: старая функция убрана
+        hidden: true
+        code: |
+          assert "def f(" not in SOURCE, "функция f осталась в файле"
+
+  - id: predict-hints-ignored
+    kind: predict
+    title: Подсказка или закон
+    difficulty: 1
+    topics: [types]
+    code: |
+      def add(a: int, b: int) -> int:
+          return a + b
+
+      print(add(2, 3))
+      print(add("2", "3"))
+      print(add([1], [2]))
+    output: |
+      5
+      23
+      [1, 2]
+    explanation: |
+      Подсказки типов при запуске ничего не запрещают. Их проверяет mypy, а не Python.
+
+  - id: annotate
+    kind: code
+    title: Честные подсказки
+    difficulty: 2
+    topics: [types]
+    prompt: |
+      Добавь подсказки типов ко всем параметрам и результатам. Сами функции не меняй.
+
+      - `parse_price` получает строку, возвращает число с точкой или `None`;
+      - `cheapest` получает словарь «название: цена» и возвращает название или `None`;
+      - `log` получает строку и ничего не возвращает.
+    starter: |
+      def parse_price(text):
+          try:
+              return float(text)
+          except ValueError:
+              return None
+
+
+      def cheapest(prices):
+          if not prices:
+              return None
+          return min(prices, key=prices.get)
+
+
+      def log(message):
+          print("[лог]", message)
+    solution: |
+      def parse_price(text: str) -> float | None:
+          try:
+              return float(text)
+          except ValueError:
+              return None
+
+
+      def cheapest(prices: dict[str, float]) -> str | None:
+          if not prices:
+              return None
+          return min(prices, key=prices.get)
+
+
+      def log(message: str) -> None:
+          print("[лог]", message)
+    hints:
+      - "Параметр: text: str. Результат: -> тип перед двоеточием."
+      - "«Число или ничего» записывается float | None."
+      - "dict[str, float] для словаря, -> None для log."
+    tests:
+      - name: parse_price
+        code: |
+          import typing
+          h = typing.get_type_hints(parse_price)
+          expect_eq(h.get("text"), str, "тип text")
+          expect_eq(h.get("return"), float | None, "результат parse_price")
+      - name: cheapest
+        code: |
+          import typing
+          h = typing.get_type_hints(cheapest)
+          expect_eq(h.get("prices") in (dict[str, float], dict[str, int], dict[str, int | float], dict[str, float | int]), True, "prices это dict[str, float]")
+          expect_eq(h.get("return"), str | None, "результат cheapest")
+      - name: log
+        code: |
+          import typing
+          h = typing.get_type_hints(log)
+          expect_eq("return" in h and h["return"] is type(None), True, "у log результат -> None")
+          expect_eq(h.get("message"), str, "тип message")
+      - name: функции работают
+        hidden: true
+        code: |
+          expect_eq((parse_price("2.5"), parse_price("x"), cheapest({"a": 3, "b": 1})), (2.5, None, "b"), "результаты")
+
+  - id: fix-by-ruff
+    kind: code
+    title: Почини по замечаниям ruff
+    difficulty: 3
+    topics: [ruff, debugging]
+    files:
+      a.txt: "привет"
+    prompt: |
+      Ruff написал:
+
+      ```
+      main.py:1:8   F401 `os` imported but unused
+      main.py:4:21  B006 Do not use mutable data structures for argument defaults
+      main.py:9:5   E722 Do not use bare `except`
+      main.py:10:16 F821 Undefined name `Null`
+      ```
+
+      Исправь всё. `load(path)` возвращает текст файла и запоминает его в `cache`. Если файла нет, `None`. Если `cache` не передали, у каждого вызова свой пустой словарь. Другие ошибки не глотай.
+    starter: |
+      import os
+
+
+      def load(path, cache={}):
+          if path in cache:
+              return cache[path]
+          try:
+              text = open(path, encoding="utf-8").read()
+          except:
+              return Null
+          cache[path] = text
+          return text
+    solution: |
+      def load(path, cache=None):
+          if cache is None:
+              cache = {}
+          if path in cache:
+              return cache[path]
+          try:
+              with open(path, encoding="utf-8") as f:
+                  text = f.read()
+          except FileNotFoundError:
+              return None
+          cache[path] = text
+          return text
+    hints:
+      - "cache=None, а внутри if cache is None: cache = {}."
+      - "Нужная ошибка называется FileNotFoundError."
+      - "Null из другого языка. В Python это None."
+    tests:
+      - name: читает и запоминает
+        code: |
+          mine = {}
+          expect_eq(load("a.txt", mine), "привет", "содержимое a.txt")
+          expect_eq(mine, {"a.txt": "привет"}, "cache после чтения")
+      - name: нет файла
+        code: |
+          expect_eq(load("нет.txt"), None, "файла нет")
+      - name: свой словарь у каждого вызова
+        code: |
+          load("a.txt")
+          with open("a.txt", "w", encoding="utf-8") as f:
+              f.write("новое")
+          expect_eq(load("a.txt"), "новое", "второй вызов без cache")
+      - name: чужие ошибки видны
+        hidden: true
+        code: |
+          try:
+              load(["список"])
+          except TypeError:
+              pass
+          else:
+              assert False, "load(['список']) должна упасть с TypeError"
+      - name: лишний импорт убран
+        hidden: true
+        code: |
+          assert "import os" not in SOURCE, "import os не нужен"
+    wrong:
+      - |
+        def load(path, cache={}):
+            if path in cache:
+                return cache[path]
+            try:
+                text = open(path, encoding="utf-8").read()
+            except FileNotFoundError:
+                return None
+            cache[path] = text
+            return text
+
+  - id: bug-missing-return-path
+    kind: findbug
+    title: Путь без ответа
+    difficulty: 2
+    topics: [types, conditions]
+    prompt: |
+      mypy пишет: `error: Missing return statement`. Функция должна возвращать размер скидки: 20 для оптовых от 100 штук, 10 от 10 штук, иначе 0. Найди условие, из-за которого часть чисел остаётся без ответа.
+    code: |
+      def discount(count: int) -> int:
+          if count >= 100:
+              return 20
+          elif count >= 10:
+              return 10
+          elif count > 0 and count < 9:
+              return 0
+    bugLines: [6]
+    explanation: |
+      Для 9 и для 0 не подходит ни одна ветка, функция доходит до конца и возвращает `None`. Последняя ветка должна быть `else` или простой `return 0`: тогда дыр не остаётся.
+    solution: |
+      def discount(count: int) -> int:
+          if count >= 100:
+              return 20
+          if count >= 10:
+              return 10
+          return 0
+    hints:
+      - "Подставь числа рядом с границами: 8, 9, 10."
+      - "Что вернёт функция, если ни одна ветка не подошла?"
+      - "Замени последний elif на обычный return 0 в конце."
+    tests:
+      - name: девять штук
+        code: |
+          expect_eq([discount(n) for n in (0, 8, 9, 10, 99, 100)], [0, 0, 0, 10, 10, 20], "скидки")
+
+quiz:
+  - q: "Как по PEP 8 назвать функцию, которая загружает пользователей?"
+    options: ["LoadUsers", "loadUsers", "load_users", "LOAD_USERS"]
+    answer: 2
+    explain: "snake_case для функций и переменных, CamelCase для классов."
+  - q: "Функция с подсказкой `x: int` получила строку. Что сделает Python?"
+    options: ["Выполнит как обычно", "TypeError", "Превратит в число", "Напечатает предупреждение"]
+    answer: 0
+    explain: "Подсказки проверяет mypy, а не интерпретатор."
+  - q: "Что значит `-> str | None`?"
+    options: ["Функция возвращает кортеж", "Функция ничего не возвращает", "Подсказка с ошибкой", "Вернётся строка или None, проверь"]
+    answer: 3
+    explain: "Перед вызовом методов строки нужна проверка на None."
+  - q: "Чем ruff полезнее обычного запуска?"
+    options: ["Он быстрее выполняет код", "Находит ошибки в строках, до которых запуск не дошёл", "Чинит логику", "Заменяет тесты"]
+    answer: 1
+    explain: "Он читает весь файл, а запуск проходит только одну дорогу."
+  - q: "Зачем ruff ругается на голый except?"
+    options: ["Он ловит всё, даже опечатки в твоём коде", "Он медленный", "Так нельзя по синтаксису", "Он печатает лишнее"]
+    answer: 0
+    explain: "Вместо понятного NameError ты получишь тишину."

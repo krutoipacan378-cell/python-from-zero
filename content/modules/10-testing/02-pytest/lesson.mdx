@@ -1,0 +1,140 @@
+Вызывать каждую проверку руками скучно, а первая упавшая останавливает остальные. `pytest` делает это за тебя: сам находит тесты, запускает все и показывает, что именно не совпало. Это стандарт, его попросит почти любой проект.
+
+## Первый запуск
+
+```python run
+import pytest
+
+def total(prices):
+    result = 0
+    for price in prices[1:]:
+        result += price
+    return result
+
+def test_empty():
+    assert total([]) == 0
+
+def test_several():
+    assert total([10, 20, 30]) == 60
+```
+
+Кнопка «Запустить» здесь работает как команда `pytest -q main.py`. Вызывать функции не нужно: pytest сам берёт всё, что называется `test_...`.
+
+Отчёт читают снизу вверх:
+
+- `1 failed, 1 passed`: сколько упало;
+- `FAILED main.py::test_several - assert 50 == 60`: какой тест и что сравнивали, слева то, что получилось;
+- выше строка со знаком `>`: где именно упало, а строки с `E` показывают значения.
+
+Получилось 50 вместо 60, пропало первое число. Баг почти найден, хотя код мы ещё не открывали.
+
+<Note>
+На своём компьютере: `pip install pytest`, тесты лежат в файлах `test_*.py`, запуск командой `pytest`. Один тест: `pytest -k several`. Остановиться на первом упавшем: `pytest -x`.
+</Note>
+
+## Много случаев, один тест
+
+```python run
+import pytest
+
+def grade(score):
+    if score >= 90:
+        return "отлично"
+    if score >= 60:
+        return "зачёт"
+    return "пересдача"
+
+@pytest.mark.parametrize("score, expected", [
+    (100, "отлично"),
+    (90, "отлично"),
+    (89, "зачёт"),
+    (60, "зачёт"),
+    (59, "пересдача"),
+    (0, "пересдача"),
+])
+def test_grade(score, expected):
+    assert grade(score) == expected
+```
+
+`parametrize` запускает тест по разу на каждую строку таблицы. Новый случай это одна строка. Обрати внимание, какие числа выбраны: они стоят по обе стороны каждой границы.
+
+## Ошибка, которая должна случиться
+
+```python run
+import pytest
+
+def withdraw(balance, amount):
+    if amount > balance:
+        raise ValueError(f"не хватает {amount - balance}")
+    return balance - amount
+
+def test_too_much():
+    with pytest.raises(ValueError, match="не хватает 30"):
+        withdraw(70, 100)
+```
+
+Если внутри `with` ошибки не случилось, тест падает сам. Внутри держи **одну** строку: всё, что стоит после упавшего вызова, не выполнится, и проверка там бесполезна.
+
+<AiBug task="bug-raises-too-wide" />
+
+## Дробные числа
+
+```python run
+import pytest
+
+def test_sum():
+    assert 0.1 + 0.2 == pytest.approx(0.3)
+    assert [0.1 + 0.2, 1.1 * 3] == pytest.approx([0.3, 3.3])
+```
+
+## Заготовки: fixture
+
+Когда нескольким тестам нужны одинаковые данные, их готовит функция с `@pytest.fixture`. Тест просит её по имени параметра:
+
+```python run
+import pytest
+
+@pytest.fixture
+def cart():
+    return {"яблоко": 3, "хлеб": 1}
+
+def test_add(cart):
+    cart["сыр"] = 1
+    assert len(cart) == 3
+
+def test_untouched(cart):
+    assert len(cart) == 2
+```
+
+Второй тест прошёл, хотя первый добавил сыр. Fixture готовит **свежие** данные для каждого теста. Общая переменная наверху файла так не умеет: один тест испортит её другому.
+
+Есть и готовые fixture. `tmp_path` даёт пустую временную папку, `monkeypatch` на время теста подменяет функцию или настройку, `capsys` ловит то, что напечатал `print`:
+
+```python run
+import pytest
+
+def save_note(folder, text):
+    path = folder / "note.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+def test_save_note(tmp_path):
+    path = save_note(tmp_path, "привет")
+    assert path.read_text(encoding="utf-8") == "привет"
+
+def test_prints_hello(capsys):
+    print("привет")
+    assert capsys.readouterr().out == "привет\n"
+```
+
+<Note tone="ai">
+Попросил ИИ написать тесты? Проверь набор на прочность: сломай функцию нарочно, например поменяй `>=` на `>`, и запусти. Если всё осталось зелёным, тесты ничего не стоят. В заданиях ниже мы делаем именно это.
+</Note>
+
+## Итог
+
+- Файл `test_*.py`, функция `test_...`, внутри обычный `assert`.
+- Отчёт читай снизу: какой тест, что получилось и что ждали.
+- `parametrize` для таблицы случаев, `pytest.raises` для ошибок, `approx` для дробных.
+- Fixture даёт каждому тесту свежие данные. `tmp_path` для файлов, `capsys` для вывода.
+- Хороший тест падает, если код сломать.

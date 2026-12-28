@@ -1,0 +1,146 @@
+Погода, курс валют, ответ нейросети: всё это лежит на чужих серверах. Программа шлёт **запрос**, сервер возвращает **ответ**. API это список вопросов, на которые сервер согласен отвечать, как меню в кафе.
+
+<Note>
+Python здесь работает внутри браузера и в интернет не ходит. Поэтому `requests` в этом уроке учебный: команды и ошибки настоящие, а отвечает маленький сервер `https://farm.test`, спрятанный внутри сайта. Дома поставь библиотеку командой `pip install requests`, поменяй адрес, и тот же код заработает.
+</Note>
+
+## Первый запрос
+
+```python run
+import requests
+
+response = requests.get("https://farm.test/api/bugs/2", timeout=5)
+print(response.status_code)
+print(response.text)
+
+bug = response.json()
+print(bug["title"], bug["fixed"])
+```
+
+- `status_code`: число, чем всё кончилось;
+- `text`: ответ строкой;
+- `json()`: тот же ответ, превращённый в словари и списки.
+
+## Статус важнее содержимого
+
+| Код | Смысл | Кто виноват |
+|---|---|---|
+| 200, 201 | хорошо, создано | никто |
+| 400 | запрос неправильный | ты |
+| 401, 403 | нет ключа или прав | ты |
+| 404 | такого нет | ты или адрес |
+| 429 | слишком часто | ты, подожди |
+| 500, 503 | сервер сломался | сервер, можно повторить |
+
+`requests.get` **не бросает ошибку**, если пришло 404. Он спокойно вернёт ответ, и программа сломается дальше, в непонятном месте:
+
+```python run error
+import requests
+
+response = requests.get("https://farm.test/api/bugs/99", timeout=5)
+print(response.json()["title"])
+```
+
+`KeyError: 'title'`, а настоящая причина в том, что бага нет. Одна строка делает ошибку честной:
+
+```python run
+import requests
+
+response = requests.get("https://farm.test/api/bugs/99", timeout=5)
+try:
+    response.raise_for_status()
+except requests.HTTPError as e:
+    print("сервер отказал:", e)
+```
+
+`raise_for_status()` молчит при успехе и бросает `HTTPError` при любом коде от 400.
+
+## timeout обязателен
+
+Без `timeout` программа может ждать ответа вечно, и выглядит это как зависание. Пиши его в каждый запрос:
+
+```python run
+import requests
+
+try:
+    requests.get("https://farm.test/api/slow", timeout=3)
+except requests.Timeout:
+    print("не дождались за 3 секунды")
+```
+
+<AiBug task="bug-no-status-check" />
+
+## Параметры, данные, ключ
+
+```python run
+import requests
+
+found = requests.get("https://farm.test/api/bugs", params={"level": 2}, timeout=5)
+print(found.url)
+print([bug["title"] for bug in found.json()["items"]])
+
+new = requests.post("https://farm.test/api/bugs", json={"title": "Забыт return"}, timeout=5)
+print(new.status_code, new.json()["id"])
+
+headers = {"Authorization": "Bearer practice-token"}
+secret = requests.get("https://farm.test/api/secret", headers=headers, timeout=5)
+print(secret.json())
+```
+
+- `params`: то, что в адресе после `?`. Не склеивай адрес сам, `requests` правильно закодирует пробелы и `&`;
+- `json=`: отправить данные методом POST;
+- `headers`: сюда кладут ключ. Настоящий бери из `os.environ`.
+
+GET спрашивает, POST создаёт или меняет. Повторить GET безопасно, а повторный POST может создать второй заказ.
+
+## Много страниц
+
+Большие списки отдают порциями. Забыл про это, и программа молча обработает только первую:
+
+```python run
+import requests
+
+titles = []
+page = 1
+while page:
+    data = requests.get("https://farm.test/api/bugs", params={"page": page}, timeout=5).json()
+    titles += [bug["title"] for bug in data["items"]]
+    page = data["next"]
+print(len(titles), "багов")
+```
+
+Как именно устроены страницы, написано в документации API. Где-то это `next`, где-то `offset`.
+
+## Повторить, но с умом
+
+Ошибка 500 или 429 часто проходит сама. Повторяй несколько раз и с растущей паузой, а не бесконечно:
+
+```python run
+import time
+import requests
+
+def get_with_retry(url, tries=4):
+    for attempt in range(tries):
+        response = requests.get(url, timeout=5)
+        if response.status_code < 500 and response.status_code != 429:
+            break
+        print("попытка", attempt + 1, "код", response.status_code)
+        time.sleep(0.1 * 2 ** attempt)
+    response.raise_for_status()
+    return response.json()
+
+print(get_with_retry("https://farm.test/api/flaky"))
+```
+
+404 повторять бессмысленно: от повтора нужное не появится.
+
+<Note tone="ai">
+ИИ часто пишет запрос из головы: придумывает адрес `/api/v2/users/list` или поле `data["results"]`, которых нет. Открой документацию API или напечатай `response.text` и посмотри, что пришло на самом деле.
+</Note>
+
+## Итог
+
+- `requests.get(url, params=..., timeout=5)`, затем `raise_for_status()`, затем `json()`.
+- 4xx: проблема в запросе. 5xx и 429: подожди и повтори.
+- Проверь, нет ли других страниц.
+- Адреса и поля смотри в документации, а не в памяти ИИ.

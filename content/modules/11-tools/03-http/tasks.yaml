@@ -1,0 +1,314 @@
+title: HTTP и API
+minutes: 180
+summary: "Запрос и ответ, коды, raise_for_status, timeout, параметры, страницы и повторы."
+topics: [http, api, requests]
+
+tasks:
+  - id: bug-no-status-check
+    kind: findbug
+    inline: true
+    title: Ошибка, похожая на успех
+    difficulty: 2
+    topics: [http, edge-cases]
+    prompt: |
+      Функция возвращает название бага. Для номера, которого нет, должна вылетать `requests.HTTPError`, а она возвращает строку «без названия», и в отчёт попадает мусор. Найди строку, которая прячет отказ сервера.
+    code: |
+      import requests
+
+
+      def bug_title(bug_id):
+          response = requests.get(f"https://farm.test/api/bugs/{bug_id}", timeout=5)
+          data = response.json()
+          return data.get("title", "без названия")
+    bugLines: [6]
+    alsoOk: [5, 7]
+    explanation: |
+      При коде 404 сервер тоже прислал JSON: `{"error": ...}`. Код разобрал его как обычный ответ, а `get` с запасным значением окончательно замёл следы. Перед `json()` нужен `response.raise_for_status()`.
+    solution: |
+      import requests
+
+
+      def bug_title(bug_id):
+          response = requests.get(f"https://farm.test/api/bugs/{bug_id}", timeout=5)
+          response.raise_for_status()
+          return response.json()["title"]
+    hints:
+      - "Что лежит в ответе с кодом 404?"
+      - "requests сам не бросает ошибку на 404."
+      - "Добавь response.raise_for_status() перед разбором."
+    tests:
+      - name: баг есть
+        code: |
+          expect_eq(bug_title(1), "Счётчик начинается с единицы", "баг 1")
+      - name: бага нет
+        code: |
+          import requests
+          try:
+              bug_title(99)
+          except requests.HTTPError:
+              pass
+          else:
+              assert False, "для бага 99 нужна HTTPError"
+
+  - id: first-get
+    kind: code
+    title: Почини или нет
+    difficulty: 1
+    topics: [http]
+    prompt: |
+      Напиши `describe(bug_id)`: запрос на `https://farm.test/api/bugs/<номер>` с `timeout=5`. Верни строку вида `Файл не закрывается: открыт` или `...: починен`, смотря на поле `fixed`. Для кода 404 верни `None`.
+    starter: |
+      import requests
+
+
+      def describe(bug_id):
+          pass
+    solution: |
+      import requests
+
+
+      def describe(bug_id):
+          response = requests.get(f"https://farm.test/api/bugs/{bug_id}", timeout=5)
+          if response.status_code == 404:
+              return None
+          response.raise_for_status()
+          bug = response.json()
+          state = "починен" if bug["fixed"] else "открыт"
+          return f"{bug['title']}: {state}"
+    hints:
+      - "Сначала status_code, потом json()."
+      - "bug = response.json() это обычный словарь."
+      - "f\"{bug['title']}: {state}\""
+    tests:
+      - name: открытый и починенный
+        code: |
+          expect_eq(describe(3), "Файл не закрывается: открыт", "баг 3")
+          expect_eq(describe(1), "Счётчик начинается с единицы: починен", "баг 1")
+      - name: нет такого
+        code: |
+          expect_eq(describe(77), None, "баг 77")
+
+  - id: all-pages
+    kind: code
+    title: До последней страницы
+    difficulty: 3
+    topics: [http, api, loops]
+    prompt: |
+      `GET https://farm.test/api/bugs?page=1` возвращает `{"items": [...], "next": 2}`. На последней странице `next` равен `None`.
+
+      Напиши `open_titles()`: названия всех **непочиненных** багов со всех страниц, по порядку. Номер страницы передавай через `params`.
+    starter: |
+      import requests
+
+
+      def open_titles():
+          data = requests.get("https://farm.test/api/bugs", params={"page": 1}, timeout=5).json()
+          return [bug["title"] for bug in data["items"]]
+    solution: |
+      import requests
+
+
+      def open_titles():
+          titles = []
+          page = 1
+          while page is not None:
+              response = requests.get("https://farm.test/api/bugs", params={"page": page}, timeout=5)
+              response.raise_for_status()
+              data = response.json()
+              titles += [bug["title"] for bug in data["items"] if not bug["fixed"]]
+              page = data["next"]
+          return titles
+    hints:
+      - "Цикл while page is not None."
+      - "В конце каждого шага: page = data[\"next\"]."
+      - "Фильтр: if not bug[\"fixed\"]."
+    tests:
+      - name: все страницы
+        code: |
+          expect_eq(open_titles(), ["Список по умолчанию общий", "Файл не закрывается", "Пустой список роняет среднее", "Пароль лежит в коде"], "open_titles()")
+      - name: лишних запросов нет
+        code: |
+          import requests
+          before = len(requests.calls)
+          open_titles()
+          expect_eq(len(requests.calls) - before, 3, "сколько запросов на 3 страницы")
+    wrong:
+      - |
+        import requests
+
+
+        def open_titles():
+            titles = []
+            for page in (1, 2):
+                data = requests.get("https://farm.test/api/bugs", params={"page": page}, timeout=5).json()
+                titles += [b["title"] for b in data["items"] if not b["fixed"]]
+            return titles
+
+  - id: predict-status
+    kind: predict
+    title: Успех или нет
+    difficulty: 2
+    topics: [http]
+    code: |
+      import requests
+
+      for path in ("/", "/api/bugs/5", "/api/bugs/50", "/api/secret"):
+          r = requests.get("https://farm.test" + path, timeout=5)
+          print(r.status_code, r.ok)
+    output: |
+      200 True
+      200 True
+      404 False
+      401 False
+    explanation: |
+      Ни один запрос не бросил ошибку. `ok` это короткая проверка «код меньше 400». Код 401 значит, что забыли ключ.
+
+  - id: smart-retry
+    kind: code
+    title: Умный повтор
+    difficulty: 4
+    topics: [http, errors]
+    prompt: |
+      Напиши `fetch(url, sleep, tries=3)`:
+      - коды 5xx и 429: повторить, всего не больше `tries` запросов;
+      - пауза перед повтором: если в `response.headers` есть `Retry-After`, столько секунд (числом), иначе 1, 2, 4... Паузу делай вызовом `sleep(секунды)`;
+      - после последней неудачной попытки не спи, а брось `requests.HTTPError`;
+      - остальные 4xx: сразу `HTTPError`, без повторов;
+      - успех: верни `response.json()`.
+    starter: |
+      import requests
+
+
+      def fetch(url, sleep, tries=3):
+          while True:
+              response = requests.get(url, timeout=5)
+              if response.ok:
+                  return response.json()
+              sleep(1)
+    solution: |
+      import requests
+
+
+      def fetch(url, sleep, tries=3):
+          for attempt in range(tries):
+              response = requests.get(url, timeout=5)
+              status = response.status_code
+              temporary = status == 429 or status >= 500
+              if not temporary or attempt == tries - 1:
+                  break
+              sleep(int(response.headers.get("Retry-After", 2 ** attempt)))
+          response.raise_for_status()
+          return response.json()
+    hints:
+      - "Цикл for attempt in range(tries), выход через break."
+      - "Выходи, если ошибка не временная или попытка последняя."
+      - "Пауза: int(response.headers.get(\"Retry-After\", 2 ** attempt))."
+    tests:
+      - name: падающий сервер
+        code: |
+          naps = []
+          expect_eq(fetch("https://farm.test/api/flaky", naps.append), {"ok": True}, "/api/flaky")
+          expect_eq(naps, [1, 2], "паузы")
+      - name: сервер просит подождать
+        code: |
+          naps = []
+          expect_eq(fetch("https://farm.test/api/limited", naps.append), {"ok": True}, "/api/limited")
+          expect_eq(naps, [2], "паузы по Retry-After")
+      - name: попытки кончились
+        code: |
+          import requests
+          naps = []
+          try:
+              fetch("https://farm.test/api/flaky", naps.append, tries=2)
+          except requests.HTTPError:
+              expect_eq(naps, [1], "паузы при tries=2")
+          else:
+              assert False, "после двух неудач нужна HTTPError"
+      - name: 404 не повторяем
+        code: |
+          import requests
+          naps = []
+          try:
+              fetch("https://farm.test/api/bugs/99", naps.append)
+          except requests.HTTPError:
+              expect_eq((naps, requests.calls.count("GET /api/bugs/99")), ([], 1), "(паузы, запросы)")
+          else:
+              assert False, "для 404 нужна HTTPError"
+    wrong:
+      - |
+        import requests
+
+
+        def fetch(url, sleep, tries=3):
+            for attempt in range(tries):
+                response = requests.get(url, timeout=5)
+                if response.ok:
+                    return response.json()
+                sleep(2 ** attempt)
+            response.raise_for_status()
+
+  - id: bug-glued-url
+    kind: findbug
+    title: Склеенный адрес
+    difficulty: 3
+    topics: [http, strings]
+    prompt: |
+      Функция строит адрес поиска. Для «сыр» всё хорошо, а для «соль & перец» сервер ищет только «соль ». Найди строку.
+    code: |
+      from urllib.parse import parse_qs, urlsplit
+
+
+      def search_url(text, page=1):
+          base = "https://farm.test/api/search"
+          return f"{base}?q={text}&page={page}"
+
+
+      def what_server_sees(url):
+          return parse_qs(urlsplit(url).query)
+    bugLines: [6]
+    explanation: |
+      Символ `&` в адресе разделяет параметры, поэтому хвост запроса превратился в отдельный мусорный параметр. Значения надо кодировать: `urlencode({...})` или `params=` в `requests`.
+    solution: |
+      from urllib.parse import parse_qs, urlencode, urlsplit
+
+
+      def search_url(text, page=1):
+          base = "https://farm.test/api/search"
+          return f"{base}?{urlencode({'q': text, 'page': page})}"
+
+
+      def what_server_sees(url):
+          return parse_qs(urlsplit(url).query)
+    hints:
+      - "Что в адресе означает символ &?"
+      - "Текст пользователя нельзя вставлять в адрес как есть."
+      - "from urllib.parse import urlencode, затем urlencode({\"q\": text, \"page\": page})."
+    tests:
+      - name: простой запрос
+        code: |
+          expect_eq(what_server_sees(search_url("сыр")), {"q": ["сыр"], "page": ["1"]}, "сыр")
+      - name: символ &
+        code: |
+          expect_eq(what_server_sees(search_url("соль & перец", 2)), {"q": ["соль & перец"], "page": ["2"]}, "соль & перец")
+
+quiz:
+  - q: "Пришёл код 404. Что сделает requests.get?"
+    options: ["Бросит HTTPError", "Повторит запрос", "Вернёт ответ как обычно", "Вернёт None"]
+    answer: 2
+    explain: "Ошибку бросает только raise_for_status()."
+  - q: "Какой ответ есть смысл повторить через паузу?"
+    options: ["503", "404", "400", "401"]
+    answer: 0
+    explain: "503 это временная беда сервера, остальные исправляют в запросе."
+  - q: "Зачем timeout?"
+    options: ["Чтобы запрос был быстрее", "Чтобы не ждать вечно", "Чтобы не получить 429", "Он ограничивает размер ответа"]
+    answer: 1
+    explain: "Без него молчащий сервер подвесит программу."
+  - q: "В ответе 100 записей, а должно быть 340. Вероятная причина?"
+    options: ["Сервер сломан", "Нужен POST", "Неверный JSON", "Есть ещё страницы"]
+    answer: 3
+    explain: "Большие списки отдают порциями, ищи next, page или offset."
+  - q: "ИИ написал `data[\"results\"]`, получили KeyError. Первый шаг?"
+    options: ["Напечатать response.text и status_code", "Обернуть в try/except", "Поменять библиотеку", "Попробовать ещё раз"]
+    answer: 0
+    explain: "Посмотри, что пришло на самом деле, поле могли просто выдумать."

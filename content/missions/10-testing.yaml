@@ -1,0 +1,278 @@
+- id: trust-no-one
+  title: Три помощника
+  lesson: 01-assert
+  story: "Три помощника от Claude обещают удвоить число. Не врёт только один, но каждый на каких-то числах отвечает верно."
+  task: "`helpers` это список из трёх функций. Для любого целого `n` правильная возвращает `2 * n`. Проверь каждую на разных числах, выбери верную и пройди `right(helper(3))`."
+  api: [helpers, right, assert]
+  worlds:
+    - map: |
+        S.....H..
+      setup: |
+        helpers = [lambda n: n + n if n < 5 else n * 3, lambda n: n * 2, lambda n: n ** 2 if n == 2 else abs(n) * 2]
+        right_one = 1
+      goal: &chosen {check: [{text: "Выбрать помощника, который не врёт", code: "assert helper is helpers[right_one]"}]}
+    - map: |
+        S.....H..
+      setup: |
+        helpers = [lambda n: abs(n) * 2, lambda n: n + 3 if n == 3 else 2, lambda n: n + n]
+        right_one = 2
+      goal: *chosen
+    - map: |
+        S.....H..
+      setup: |
+        helpers = [lambda n: n * 2, lambda n: 2 * n if n else 1, lambda n: 2 * n if n < 50 else 100]
+        right_one = 0
+      goal: *chosen
+  goal: {home: true}
+  starter: |
+    helper = helpers[0]
+    right(helper(3))
+  solution: |
+    def honest(func):
+        return all(func(n) == 2 * n for n in range(-100, 101))
+
+
+    for helper in helpers:
+        if honest(helper):
+            break
+    right(helper(3))
+  wrong:
+    - |
+      for helper in helpers:
+          if helper(3) == 6 and helper(2) == 4:
+              break
+      right(helper(3))
+  par: 6
+  hints:
+    - Одного числа мало. Проверь ноль, отрицательные и большие.
+    - "Напиши функцию honest(func), которая сравнивает func(n) и 2 * n для всех n из range(-100, 101)."
+    - "for helper in helpers: if honest(helper): break. После цикла в helper лежит найденная функция."
+
+- id: red-to-green
+  title: Из красного в зелёное
+  lesson: 02-pytest
+  kind: fix
+  story: "Отчёт pytest: test_big FAILED, assert 'up' == 'down'. test_exactly_50 FAILED, assert 'up' == 'down'."
+  task: "Большие тыквы, от 50 включительно, возят вниз, маленькие вверх. Почини `side(size)`, чтобы тесты прошли, и развези тыквы: Питон сам пойдёт туда, куда скажет функция."
+  api: [sizes, right, go, harvest]
+  setup: &sizes |
+    sizes = [50, 12, 49, 99]
+  worlds:
+    - map: |
+        .#cc#
+        S....
+        .c##c
+      setup: *sizes
+    - map: |
+        .##c#
+        S....
+        .cc#c
+      setup: |
+        sizes = [51, 50, 1, 200]
+  goal:
+    crops: true
+    check:
+      - {text: "test_big", code: "expect_eq(side(80), 'down', 'side(80)')"}
+      - {text: "test_small", code: "expect_eq(side(10), 'up', 'side(10)')"}
+      - {text: "test_exactly_50", code: "expect_eq(side(50), 'down', 'side(50)')"}
+  starter: |
+    def side(size):
+        if size < 100:
+            return "up"
+        return "down"
+
+
+    back = {"up": "down", "down": "up"}
+    for size in sizes:
+        right()
+        way = side(size)
+        go(way)
+        harvest()
+        go(back[way])
+  solution: |
+    def side(size):
+        if size >= 50:
+            return "down"
+        return "up"
+
+
+    back = {"up": "down", "down": "up"}
+    for size in sizes:
+        right()
+        way = side(size)
+        go(way)
+        harvest()
+        go(back[way])
+  wrong:
+    - |
+      def side(size):
+          return "down" if size > 50 else "up"
+
+
+      back = {"up": "down", "down": "up"}
+      for size in sizes:
+          right()
+          way = side(size)
+          go(way)
+          harvest()
+          go(back[way])
+  par: 11
+  hints:
+    - Отчёт говорит, что для больших тыкв функция отвечает "up", а ждали "down".
+    - "Граница в задании 50, а в коде 100."
+    - "Ровно 50 тоже едет вниз, поэтому нужно size >= 50."
+
+- id: fuzz-the-machine
+  title: На каком числе врёт
+  lesson: 03-edge-cases
+  story: "Машина Claude сортирует быстро, но однажды испортила урожай. Код от ворот это число, на котором она врёт."
+  task: "`machine(n)` должна отвечать, делится ли `n` на 3. Найди единственное число от 0 до 999, где она ошибается, и открой им ворота."
+  api: [machine, right, open_gate, range]
+  worlds:
+    - map: |
+        S.GH
+      gates: [0]
+      setup: |
+        def machine(n):
+            return bool(n) and n % 3 == 0
+    - map: |
+        S.GH
+      gates: [777]
+      setup: |
+        def machine(n):
+            return n % 3 == 0 and n != 777
+    - map: |
+        S.GH
+      gates: [500]
+      setup: |
+        def machine(n):
+            return n % 3 == 0 or n == 500
+  goal: {gate: true, home: true}
+  starter: |
+    code = 0
+    for n in range(1, 10):
+        if machine(n) != (n % 3 == 0):
+            code = n
+    right()
+    open_gate(code)
+    right(2)
+  solution: |
+    for n in range(1000):
+        if machine(n) != (n % 3 == 0):
+            code = n
+    right()
+    open_gate(code)
+    right(2)
+  par: 6
+  hints:
+    - Сравни ответ машины с честной проверкой n % 3 == 0.
+    - Диапазон в заготовке слишком мал и пропускает ноль.
+    - "range(1000) даёт числа от 0 до 999."
+
+- id: types-at-the-gate
+  title: Обещания в подсказках
+  lesson: 04-style-types
+  kind: fix
+  story: "`find_code` честно предупреждает: `-> str | None`. Claude этого не прочитал."
+  task: "Для каждого сарая вызови `find_code(name)`. Если кода нет, собери вместо этого урожай в клетке. Если есть, открой ворота числом. Ворот впереди столько, сколько найдено кодов."
+  api: [names, find_code, right, look, open_gate, harvest]
+  setup: &codes |
+    names = ["север", "юг", "запад"]
+    _codes = {"север": "12", "запад": "7"}
+    def find_code(name: str) -> str | None:
+        """Код сарая или None, если его не записали."""
+        return _codes.get(name)
+  worlds:
+    - map: |
+        SG..wGH
+      gates: [12, 7]
+      setup: *codes
+    - map: |
+        S.wG..w
+      gates: [5]
+      setup: |
+        names = ["юг", "север", "запад"]
+        _codes = {"север": "5"}
+        def find_code(name: str) -> str | None:
+            """Код сарая или None, если его не записали."""
+            return _codes.get(name)
+  goal: {gate: true, crops: true}
+  starter: |
+    for name in names:
+        code = find_code(name)
+        open_gate(int(code))
+        right(2)
+  solution: |
+    for name in names:
+        code = find_code(name)
+        if code is None:
+            right(2)
+            harvest()
+        else:
+            open_gate(int(code))
+            right(2)
+  par: 8
+  hints:
+    - int(None) бросает TypeError.
+    - "Сначала проверка: if code is None."
+    - "Без кода: right(2) и harvest(). С кодом: open_gate(int(code)) и right(2)."
+
+- id: copy-paste-field
+  title: Двадцать строк в шесть
+  lesson: 05-refactoring
+  kind: fix
+  story: Программа Claude собирает урожай, но написана копированием. Завтра поле станет другим, и править придётся в двадцати местах.
+  task: "Собери весь урожай на поле **любого** размера. Уложись в 8 строк кода: повторы убери в цикл."
+  api: [WIDTH, HEIGHT, harvest, right, left, down]
+  worlds:
+    - map: |
+        Sww
+        www
+        www
+    - map: |
+        Swwwww
+        wwwwww
+    - map: |
+        Sw
+        ww
+        ww
+        ww
+        ww
+  goal:
+    crops: true
+    check:
+      - text: "Не больше 8 строк кода"
+        code: "n = len([l for l in SOURCE.splitlines() if l.strip() and not l.strip().startswith('#')]); assert n <= 8, f'сейчас {n}'"
+  starter: |
+    right()
+    harvest()
+    right()
+    harvest()
+    left(2)
+    down()
+    harvest()
+    right()
+    harvest()
+    right()
+    harvest()
+    left(2)
+    down()
+    harvest()
+    right()
+    harvest()
+    right()
+    harvest()
+  solution: |
+    for row in range(HEIGHT):
+        for col in range(WIDTH):
+            harvest()
+            if col < WIDTH - 1:
+                right()
+        left(WIDTH - 1)
+        if row < HEIGHT - 1:
+            down()
+  par: 8
+  hints:
+    - Один ряд это harvest и right, повторённые WIDTH раз.
+    - Ряды повторяются HEIGHT раз. В начало ряда возвращает left(WIDTH - 1).
+    - "Шаг вправо не нужен после последней клетки: if col < WIDTH - 1."
