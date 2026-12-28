@@ -1,0 +1,52 @@
+title: Почти та же папка
+difficulty: 3
+after: 12-ai-review
+task: |
+  `read_doc(folder, name)`: прочитать файл из папки `folder`. Файлы за её пределами, даже в соседних папках, читать нельзя: `ValueError`.
+code: |
+  import os
+
+
+  def read_doc(folder, name):
+      base = os.path.abspath(folder)
+      path = os.path.abspath(os.path.join(base, name))
+      if not path.startswith(base):
+          raise ValueError("файл за пределами папки")
+      with open(path, encoding="utf-8") as f:
+          return f.read()
+bugs:
+  - lines:
+      - 7
+    category: path-traversal
+    also:
+      - edge-case
+    explanation: "Сравниваются буквы, а не папки: `/data-secret/x` начинается с `/data`. Запрос `../data-secret/x` пройдёт. Проверяй `Path(path).is_relative_to(base)`."
+fixed: |
+  from pathlib import Path
+
+
+  def read_doc(folder, name):
+      base = Path(folder).resolve()
+      path = (base / name).resolve()
+      if not path.is_relative_to(base):
+          raise ValueError("файл за пределами папки")
+      return path.read_text(encoding="utf-8")
+tests:
+  - name: свой файл
+    code: |
+      import os
+      os.makedirs("docs", exist_ok=True)
+      open("docs/a.txt", "w", encoding="utf-8").write("привет")
+      expect_eq(read_doc("docs", "a.txt"), "привет", "a.txt")
+  - name: соседняя папка
+    code: |
+      import os
+      os.makedirs("docs", exist_ok=True)
+      os.makedirs("docs-secret", exist_ok=True)
+      open("docs-secret/key.txt", "w", encoding="utf-8").write("ключ")
+      for name in ("../docs-secret/key.txt", "../../etc/passwd"):
+          try:
+              text = read_doc("docs", name)
+          except ValueError:
+              continue
+          assert False, f"прочитано {name}: {text!r}"

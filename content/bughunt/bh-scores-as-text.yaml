@@ -1,0 +1,33 @@
+title: Девять больше ста
+difficulty: 2
+after: 03-collections
+task: |
+  `top(lines, n)`: строки вида `"Аня:120"`. Вернуть имена `n` лучших по очкам, от большего к меньшему.
+code: |
+  def top(lines, n):
+      players = []
+      for line in lines:
+          name, score = line.split(":")
+          players.append((score, name))
+      players.sort(reverse=True)
+      return [name for score, name in players[:n]]
+bugs:
+  - lines:
+      - 5
+    category: types
+    explanation: 'Очки остались строками, и сортировка идёт по буквам: `"9"` выше `"120"`. Нужно `int(score)`.'
+fixed: |
+  def top(lines, n):
+      players = []
+      for line in lines:
+          name, score = line.split(":")
+          players.append((int(score), name))
+      players.sort(reverse=True)
+      return [name for score, name in players[:n]]
+tests:
+  - name: разная длина чисел
+    code: |
+      expect_eq(top(["Аня:120", "Боря:9", "Вика:45"], 2), ["Аня", "Вика"], "двое лучших")
+  - name: мало игроков
+    code: |
+      expect_eq(top(["Аня:1"], 5), ["Аня"], "просят больше, чем есть")

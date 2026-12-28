@@ -1,0 +1,54 @@
+title: Сортировка по чему угодно
+difficulty: 2
+after: 12-ai-review
+task: |
+  `products(db, column, desc=False)`: названия товаров по порядку колонки `column`. Разрешены `name` и `price`, иначе `ValueError`. Таблица `products (name TEXT, price INTEGER, secret TEXT)`.
+code: |
+  ALLOWED = "name, price"
+
+
+  def products(db, column, desc=False):
+      if column not in ALLOWED:
+          raise ValueError(f"нельзя сортировать по {column!r}")
+      order = "DESC" if desc else "ASC"
+      rows = db.execute(f"SELECT name FROM products ORDER BY {column} {order}")
+      return [row[0] for row in rows]
+bugs:
+  - lines:
+      - 1
+    category: sql-injection
+    also:
+      - types
+      - logic
+    explanation: '`ALLOWED` это строка, а `in` для строки ищет **кусок текста**. Пройдут `""`, `"e"` и даже `"name, price"`. Нужен набор целых имён: `{"name", "price"}`.'
+fixed: |
+  ALLOWED = {"name", "price"}
+
+
+  def products(db, column, desc=False):
+      if column not in ALLOWED:
+          raise ValueError(f"нельзя сортировать по {column!r}")
+      order = "DESC" if desc else "ASC"
+      rows = db.execute(f"SELECT name FROM products ORDER BY {column} {order}")
+      return [row[0] for row in rows]
+tests:
+  - name: по цене
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE products (name TEXT, price INTEGER, secret TEXT)")
+      db.executemany("INSERT INTO products VALUES (?, ?, '')", [("а", 5), ("б", 1)])
+      expect_eq((products(db, "price"), products(db, "price", True)), (["б", "а"], ["а", "б"]), "по цене")
+  - name: чужая колонка
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE products (name TEXT, price INTEGER, secret TEXT)")
+      for column in ("secret", "name, price", "", "ric"):
+          try:
+              products(db, column)
+          except ValueError:
+              continue
+          except Exception as e:
+              assert False, f"{column!r}: {type(e).__name__} вместо ValueError"
+          assert False, f"колонка {column!r} пропущена"

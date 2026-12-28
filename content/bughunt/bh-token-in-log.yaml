@@ -1,0 +1,45 @@
+title: Журнал знает пароль
+difficulty: 2
+after: 12-ai-review
+task: |
+  `log_line(user, action, data)`: строка журнала `Аня: login {...}`. Значения ключей `password`, `token` и `card` (в любом регистре) заменить на `***`. Словарь `data` не менять.
+code: |
+  SECRET = {"password", "token", "card"}
+
+
+  def log_line(user, action, data):
+      for key in data:
+          if key in SECRET:
+              data[key] = "***"
+      return f"{user}: {action} {data}"
+bugs:
+  - lines:
+      - 6
+    category: secrets
+    also:
+      - edge-case
+    explanation: "`Password` и `TOKEN` проходят мимо проверки и попадают в журнал целиком. Нужно `key.lower() in SECRET`."
+  - lines:
+      - 7
+    category: shared-state
+    explanation: Звёздочки записаны прямо в исходный словарь. Программа после записи в журнал попробует войти с паролем `***`. Собери новый словарь.
+fixed: |
+  SECRET = {"password", "token", "card"}
+
+
+  def log_line(user, action, data):
+      safe = {key: "***" if key.lower() in SECRET else value for key, value in data.items()}
+      return f"{user}: {action} {safe}"
+tests:
+  - name: секрет закрыт
+    code: |
+      expect_eq(log_line("Аня", "login", {"password": "тыква", "ip": "1.1"}), "Аня: login {'password': '***', 'ip': '1.1'}", "строка")
+  - name: регистр
+    code: |
+      line = log_line("Аня", "pay", {"Token": "abc777"})
+      assert "abc777" not in line, f"секрет в журнале: {line}"
+  - name: словарь цел
+    code: |
+      data = {"password": "тыква"}
+      log_line("Аня", "login", data)
+      expect_eq(data, {"password": "тыква"}, "исходный словарь")

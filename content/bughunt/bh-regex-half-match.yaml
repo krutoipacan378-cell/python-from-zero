@@ -1,0 +1,31 @@
+title: Телефон с хвостом
+difficulty: 2
+after: 08-advanced
+task: |
+  `is_phone(text)`: `True` только для строк вида `+7` и ровно 10 цифр, без ничего лишнего.
+code: |
+  import re
+
+
+  def is_phone(text):
+      return re.match(r"\+7\d{10}", text) is not None
+bugs:
+  - lines:
+      - 5
+    category: edge-case
+    also:
+      - logic
+    explanation: "`re.match` проверяет только начало строки. `+79991234567; DROP` тоже пройдёт. Всю строку целиком проверяет `re.fullmatch`."
+fixed: |
+  import re
+
+
+  def is_phone(text):
+      return re.fullmatch(r"\+7\d{10}", text) is not None
+tests:
+  - name: верные и короткие
+    code: |
+      expect_eq((is_phone("+79991234567"), is_phone("+7999")), (True, False), "10 цифр и 3")
+  - name: лишнее в конце
+    code: |
+      expect_eq((is_phone("+799912345678"), is_phone("+79991234567 abc")), (False, False), "11 цифр и текст")

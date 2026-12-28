@@ -1,0 +1,29 @@
+title: Удаляем не тех
+difficulty: 2
+after: 03-collections
+task: |
+  `remove_at(items, indexes)`: вернуть новый список без элементов с указанными номерами. Номера верные, но идут в любом порядке и могут повторяться.
+code: |
+  def remove_at(items, indexes):
+      result = list(items)
+      for i in sorted(set(indexes)):
+          result.pop(i)
+      return result
+bugs:
+  - lines:
+      - 4
+    category: mutation-iteration
+    also:
+      - logic
+    explanation: "После первого `pop` все элементы справа сдвинулись на один, и следующий номер показывает уже на соседа. Удаляй с конца: `sorted(..., reverse=True)`, или собери список из тех, чей номер не в наборе."
+fixed: |
+  def remove_at(items, indexes):
+      gone = set(indexes)
+      return [item for i, item in enumerate(items) if i not in gone]
+tests:
+  - name: один
+    code: |
+      expect_eq(remove_at(["a", "b", "c"], [1]), ["a", "c"], "без номера 1")
+  - name: несколько
+    code: |
+      expect_eq(remove_at(["a", "b", "c", "d"], [2, 0, 2]), ["b", "d"], "без номеров 0 и 2")

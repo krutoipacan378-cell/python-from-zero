@@ -1,0 +1,45 @@
+title: Бесплатные ошибки
+difficulty: 2
+after: 05-errors
+task: |
+  `load_prices(rows)`: из строк `"хлеб=50"` сделать словарь цен. Строка без цены или с непонятной ценой должна дать `ValueError` с этой строкой в тексте: магазин не хочет продавать товар по случайной цене.
+code: |
+  def load_prices(rows):
+      prices = {}
+      for row in rows:
+          name, _, price = row.partition("=")
+          try:
+              prices[name] = int(price)
+          except ValueError:
+              prices[name] = 0
+      return prices
+bugs:
+  - lines:
+      - 8
+    category: silent-except
+    also:
+      - logic
+    explanation: "Ошибка превратилась в цену 0: товар станет бесплатным, и никто об этом не узнает. По заданию нужно `raise ValueError(...)` с текстом строки."
+fixed: |
+  def load_prices(rows):
+      prices = {}
+      for row in rows:
+          name, _, price = row.partition("=")
+          try:
+              prices[name] = int(price)
+          except ValueError:
+              raise ValueError(f"непонятная цена: {row!r}") from None
+      return prices
+tests:
+  - name: верные строки
+    code: |
+      expect_eq(load_prices(["хлеб=50", "сыр=300"]), {"хлеб": 50, "сыр": 300}, "две цены")
+  - name: плохая строка
+    code: |
+      for row in ("чай=сто", "чай", "чай="):
+          try:
+              load_prices([row])
+          except ValueError as e:
+              assert row in str(e), f"в тексте ошибки нет строки {row!r}"
+          else:
+              assert False, f"{row!r} должна дать ValueError"

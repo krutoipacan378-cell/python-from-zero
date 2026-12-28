@@ -1,0 +1,44 @@
+title: Последняя пачка потерялась
+difficulty: 2
+after: 08-advanced
+task: |
+  Генератор `chunks(items, size)`: отдаёт списки по `size` элементов, последний может быть короче. `items` может быть любым итератором, даже файлом.
+code: |
+  def chunks(items, size):
+      pack = []
+      for item in items:
+          pack.append(item)
+          if len(pack) == size:
+              yield pack
+              pack.clear()
+      return pack
+bugs:
+  - lines:
+      - 7
+    category: shared-state
+    also:
+      - mutation-iteration
+    explanation: "Наружу отдан тот же список, который потом очищают. `list(chunks(...))` покажет пустые пачки. Нужен новый список: `pack = []`."
+  - lines:
+      - 8
+    category: edge-case
+    also:
+      - logic
+    explanation: "`return` в генераторе ничего не отдаёт в цикл, и неполная пачка теряется. Нужно `if pack: yield pack`."
+fixed: |
+  def chunks(items, size):
+      pack = []
+      for item in items:
+          pack.append(item)
+          if len(pack) == size:
+              yield pack
+              pack = []
+      if pack:
+          yield pack
+tests:
+  - name: с хвостом
+    code: |
+      expect_eq(list(chunks(range(5), 2)), [[0, 1], [2, 3], [4]], "5 по 2")
+  - name: ровно
+    code: |
+      expect_eq((list(chunks("abcd", 2)), list(chunks([], 3))), ([["a", "b"], ["c", "d"]], []), "без хвоста и пусто")

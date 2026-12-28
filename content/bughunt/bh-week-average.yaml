@@ -1,0 +1,31 @@
+title: Средняя за последний день
+difficulty: 1
+after: 02-basics
+task: |
+  `average_steps(days)`: `days` это непустой список строк вида `"пн 8000"`. Вернуть среднее число шагов.
+code: |
+  def average_steps(days):
+      for day in days:
+          total = 0
+          name, steps = day.split()
+          total += int(steps)
+      return total / len(days)
+bugs:
+  - lines:
+      - 3
+    category: accumulator
+    explanation: "`total = 0` стоит внутри цикла и стирает накопленное на каждом шаге. В конце в нём только последний день. Обнулять надо один раз, до цикла."
+fixed: |
+  def average_steps(days):
+      total = 0
+      for day in days:
+          name, steps = day.split()
+          total += int(steps)
+      return total / len(days)
+tests:
+  - name: три дня
+    code: |
+      expect_eq(average_steps(["пн 1000", "вт 2000", "ср 6000"]), 3000, "среднее")
+  - name: один день
+    code: |
+      expect_eq(average_steps(["пн 700"]), 700, "один день")

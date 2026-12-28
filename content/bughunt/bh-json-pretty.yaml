@@ -1,0 +1,26 @@
+title: Красивый JSON по памяти
+difficulty: 2
+after: 12-ai-review
+task: |
+  `pretty(data)`: JSON-строка с отступом 2, ключи по алфавиту, кириллица читаемая.
+code: |
+  import json
+
+
+  def pretty(data):
+      return json.dumps(data, indent=2, sort=True)
+bugs:
+  - lines:
+      - 5
+    category: hallucination
+    explanation: "Параметр называется `sort_keys`. Незнакомое слово `sort` даёт `TypeError`. Заодно потерялось `ensure_ascii=False`: без него кириллица превратится в `\\u043a`."
+fixed: |
+  import json
+
+
+  def pretty(data):
+      return json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False)
+tests:
+  - name: вид
+    code: |
+      expect_eq(pretty({"б": 1, "а": "кот"}), '{\n  "а": "кот",\n  "б": 1\n}', "строка")

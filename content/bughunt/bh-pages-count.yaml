@@ -1,0 +1,25 @@
+title: Пустая последняя страница
+difficulty: 1
+after: 09-algorithms
+task: |
+  `pages(total, size)`: сколько страниц нужно для `total` записей по `size` на странице. Ноль записей это ноль страниц.
+code: |
+  def pages(total, size):
+      return total // size + 1
+bugs:
+  - lines:
+      - 2
+    category: off-by-one
+    also:
+      - edge-case
+    explanation: "Когда записи делятся нацело, получается лишняя пустая страница: 20 по 10 даёт 3. Округление вверх: `(total + size - 1) // size`."
+fixed: |
+  def pages(total, size):
+      return (total + size - 1) // size
+tests:
+  - name: с остатком
+    code: |
+      expect_eq((pages(21, 10), pages(1, 10)), (3, 1), "21 и 1")
+  - name: нацело
+    code: |
+      expect_eq((pages(20, 10), pages(0, 10)), (2, 0), "20 и 0")

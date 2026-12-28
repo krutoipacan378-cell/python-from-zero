@@ -1,0 +1,20 @@
+title: Параметр из другого языка
+difficulty: 1
+after: 12-ai-review
+task: |
+  `leaders(scores)`: словарь «имя: очки». Вернуть имена от большего числа очков к меньшему.
+code: |
+  def leaders(scores):
+      return sorted(scores, key=scores.get, descending=True)
+bugs:
+  - lines:
+      - 2
+    category: hallucination
+    explanation: У `sorted` нет параметра `descending`, это из библиотек вроде Polars. В Python пишут `reverse=True`.
+fixed: |
+  def leaders(scores):
+      return sorted(scores, key=scores.get, reverse=True)
+tests:
+  - name: порядок
+    code: |
+      expect_eq(leaders({"Аня": 5, "Борис": 9, "Вера": 7}), ["Борис", "Вера", "Аня"], "лидеры")

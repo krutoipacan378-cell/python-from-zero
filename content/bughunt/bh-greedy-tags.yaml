@@ -1,0 +1,29 @@
+title: Жадная звёздочка
+difficulty: 3
+after: 08-advanced
+task: |
+  `bold(text)`: список всех кусков между двойными звёздочками. Для `"**а** и **б**"` это `["а", "б"]`.
+code: |
+  import re
+
+
+  def bold(text):
+      return re.findall(r"\*\*(.*)\*\*", text)
+bugs:
+  - lines:
+      - 5
+    category: logic
+    explanation: "`.*` жадная: берёт столько, сколько может, и захватывает всё от первых звёздочек до последних. Ленивый вариант `.*?` останавливается на ближайших."
+fixed: |
+  import re
+
+
+  def bold(text):
+      return re.findall(r"\*\*(.*?)\*\*", text)
+tests:
+  - name: один
+    code: |
+      expect_eq(bold("это **важно**"), ["важно"], "одно слово")
+  - name: два
+    code: |
+      expect_eq(bold("**а** и **б**"), ["а", "б"], "два слова")

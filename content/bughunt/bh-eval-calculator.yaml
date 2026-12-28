@@ -1,0 +1,45 @@
+title: Калькулятор выполняет всё
+difficulty: 2
+after: 12-ai-review
+task: |
+  `calc(text)`: посчитать выражение из двух целых чисел и знака через пробел: `"2 + 3"`. Знаки `+ - *`. Всё остальное: `ValueError`.
+code: |
+  def calc(text):
+      parts = text.split()
+      if len(parts) != 3:
+          raise ValueError("нужно: число знак число")
+      return eval(text)
+bugs:
+  - lines:
+      - 5
+    category: eval
+    explanation: "`eval` выполнит любой текст, лишь бы в нём было три куска: `open('x','w') or 1` тоже подходит. Разбери части сам: два `int` и словарь с тремя знаками."
+fixed: |
+  def calc(text):
+      parts = text.split()
+      if len(parts) != 3:
+          raise ValueError("нужно: число знак число")
+      a, sign, b = int(parts[0]), parts[1], int(parts[2])
+      if sign == "+":
+          return a + b
+      if sign == "-":
+          return a - b
+      if sign == "*":
+          return a * b
+      raise ValueError(f"незнакомый знак {sign!r}")
+tests:
+  - name: три знака
+    code: |
+      expect_eq((calc("2 + 3"), calc("2 - 3"), calc("4 * -5")), (5, -1, -20), "+ - *")
+  - name: чужой код
+    code: |
+      import os
+      for text in ("open('hacked','w') or 1", "2 ** 3", "a + b"):
+          try:
+              calc(text)
+          except ValueError:
+              continue
+          except Exception as e:
+              assert False, f"{text!r}: {type(e).__name__} вместо ValueError"
+          assert False, f"{text!r} выполнилось"
+      assert not os.path.exists("hacked")

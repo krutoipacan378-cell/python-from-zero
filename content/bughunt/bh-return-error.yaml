@@ -1,0 +1,38 @@
+title: Ошибка, которую вернули
+difficulty: 1
+after: 05-errors
+task: |
+  `withdraw(balance, amount)`: вернуть новый баланс. Сумма не больше нуля или больше баланса: ошибка `ValueError`.
+code: |
+  def withdraw(balance, amount):
+      if amount <= 0:
+          return ValueError("сумма должна быть больше нуля")
+      if amount > balance:
+          raise ValueError("не хватает денег")
+      return balance - amount
+bugs:
+  - lines:
+      - 3
+    category: logic
+    also:
+      - silent-except
+    explanation: "`return ValueError(...)` не бросает ошибку, а отдаёт объект ошибки как результат. Программа пойдёт дальше и запишет его в баланс. Нужно `raise`."
+fixed: |
+  def withdraw(balance, amount):
+      if amount <= 0:
+          raise ValueError("сумма должна быть больше нуля")
+      if amount > balance:
+          raise ValueError("не хватает денег")
+      return balance - amount
+tests:
+  - name: обычное снятие
+    code: |
+      expect_eq((withdraw(100, 30), withdraw(100, 100)), (70, 0), "30 и всё")
+  - name: ошибки
+    code: |
+      for amount in (0, -5, 101):
+          try:
+              withdraw(100, amount)
+          except ValueError:
+              continue
+          assert False, f"сумма {amount} должна дать ValueError"

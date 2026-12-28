@@ -1,0 +1,48 @@
+title: Рекорды пропали после перезапуска
+difficulty: 3
+after: 06-files-modules
+task: |
+  Рекорды игроков: словарь «номер игрока (число): очки». `save(records, path)` пишет их в JSON, `load(path)` возвращает **такой же** словарь. Нет файла: пустой словарь.
+code: |
+  import json
+  import os
+
+
+  def save(records, path):
+      with open(path, "w", encoding="utf-8") as f:
+          json.dump(records, f)
+
+
+  def load(path):
+      if not os.path.exists(path):
+          return {}
+      with open(path, encoding="utf-8") as f:
+          return json.load(f)
+bugs:
+  - lines:
+      - 14
+    category: types
+    explanation: 'В JSON ключи бывают только строками: `{7: 100}` превращается в `{"7": 100}`. После загрузки `records.get(7)` вернёт `None`. При чтении ключи надо превратить обратно в числа.'
+fixed: |
+  import json
+  import os
+
+
+  def save(records, path):
+      with open(path, "w", encoding="utf-8") as f:
+          json.dump(records, f)
+
+
+  def load(path):
+      if not os.path.exists(path):
+          return {}
+      with open(path, encoding="utf-8") as f:
+          return {int(key): value for key, value in json.load(f).items()}
+tests:
+  - name: туда и обратно
+    code: |
+      save({7: 100, 12: 5}, "r.json")
+      expect_eq(load("r.json"), {7: 100, 12: 5}, "после загрузки")
+  - name: нет файла
+    code: |
+      expect_eq(load("none.json"), {}, "нет файла")

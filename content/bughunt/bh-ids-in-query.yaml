@@ -1,0 +1,36 @@
+title: Список номеров внутри запроса
+difficulty: 3
+after: 12-ai-review
+task: |
+  `names_by_ids(db, ids)`: имена пользователей с этими номерами, по возрастанию номера. Номера приходят из адресной строки, это **строки**. Пустой список даёт пустой ответ. Таблица `users (id INTEGER, name TEXT)`.
+code: |
+  def names_by_ids(db, ids):
+      joined = ",".join(ids)
+      rows = db.execute(f"SELECT name FROM users WHERE id IN ({joined}) ORDER BY id")
+      return [row[0] for row in rows]
+bugs:
+  - lines:
+      - 2
+      - 3
+    category: sql-injection
+    explanation: 'Номера вставлены в запрос как текст. `["0) OR (1=1"]` вернёт всех пользователей. Для списка делают столько знаков `?`, сколько значений: `",".join("?" * len(ids))`.'
+fixed: |
+  def names_by_ids(db, ids):
+      marks = ",".join("?" * len(ids))
+      rows = db.execute(f"SELECT name FROM users WHERE id IN ({marks}) ORDER BY id", ids)
+      return [row[0] for row in rows]
+tests:
+  - name: номера
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE users (id INTEGER, name TEXT)")
+      db.executemany("INSERT INTO users VALUES (?, ?)", [(1, "Аня"), (2, "Борис"), (3, "Вера")])
+      expect_eq((names_by_ids(db, ["3", "1"]), names_by_ids(db, [])), (["Аня", "Вера"], []), "номера 3 и 1, пусто")
+  - name: атака
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE users (id INTEGER, name TEXT)")
+      db.execute("INSERT INTO users VALUES (1, 'Аня')")
+      expect_eq(names_by_ids(db, ["0) OR (1=1"]), [], "чужой SQL вместо номера")

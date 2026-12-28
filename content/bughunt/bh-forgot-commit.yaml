@@ -1,0 +1,51 @@
+title: База забыла всё
+difficulty: 1
+after: 11-tools
+task: |
+  `add_user(path, name)`: добавить пользователя в базу `path`, создав таблицу, если её нет. `count_users(path)`: сколько пользователей.
+code: |
+  import sqlite3
+
+
+  def add_user(path, name):
+      db = sqlite3.connect(path)
+      db.execute("CREATE TABLE IF NOT EXISTS users (name TEXT)")
+      db.execute("INSERT INTO users VALUES (?)", (name,))
+      db.close()
+
+
+  def count_users(path):
+      db = sqlite3.connect(path)
+      count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+      db.close()
+      return count
+bugs:
+  - lines:
+      - 8
+    category: logic
+    also:
+      - silent-except
+    explanation: Перед `close` нет `db.commit()`. Вставка отменяется без единой ошибки. Надёжнее всего `with db:` вокруг изменений.
+fixed: |
+  import sqlite3
+
+
+  def add_user(path, name):
+      db = sqlite3.connect(path)
+      with db:
+          db.execute("CREATE TABLE IF NOT EXISTS users (name TEXT)")
+          db.execute("INSERT INTO users VALUES (?)", (name,))
+      db.close()
+
+
+  def count_users(path):
+      db = sqlite3.connect(path)
+      count = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
+      db.close()
+      return count
+tests:
+  - name: двое
+    code: |
+      add_user("u.db", "Аня")
+      add_user("u.db", "Борис")
+      expect_eq(count_users("u.db"), 2, "пользователей в базе")

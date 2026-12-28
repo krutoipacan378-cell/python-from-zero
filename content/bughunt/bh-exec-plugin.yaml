@@ -1,0 +1,55 @@
+title: Настройки с начинкой
+difficulty: 3
+after: 12-ai-review
+task: |
+  `read_settings(text)`: из строк `ключ = значение` собрать словарь. Значения: целое число, `True`, `False` или текст в двойных кавычках. Пустые строки и строки с `#` пропустить. Непонятное значение: `ValueError`.
+code: |
+  def read_settings(text):
+      settings = {}
+      for line in text.splitlines():
+          line = line.strip()
+          if not line or line.startswith("#"):
+              continue
+          key, value = line.split("=")
+          settings[key.strip()] = eval(value)
+      return settings
+bugs:
+  - lines:
+      - 8
+    category: eval
+    explanation: Файл настроек присылает кто угодно, а `eval` запустит из него любой код. `ast.literal_eval` понимает только числа, строки и другие простые значения.
+  - lines:
+      - 7
+    category: edge-case
+    explanation: 'В значении бывает знак `=`: `url = "a?b=1"`. Делить надо один раз: `split("=", 1)`.'
+fixed: |
+  import ast
+
+
+  def read_settings(text):
+      settings = {}
+      for line in text.splitlines():
+          line = line.strip()
+          if not line or line.startswith("#"):
+              continue
+          key, value = line.split("=", 1)
+          try:
+              settings[key.strip()] = ast.literal_eval(value.strip())
+          except (ValueError, SyntaxError):
+              raise ValueError(f"непонятное значение: {line}") from None
+      return settings
+tests:
+  - name: обычный файл
+    code: |
+      expect_eq(read_settings('# игра\nlevel = 3\n\nsound = False\nname = "Питон"'), {"level": 3, "sound": False, "name": "Питон"}, "настройки")
+  - name: равно внутри
+    code: |
+      expect_eq(read_settings('url = "a?b=1"'), {"url": "a?b=1"}, "значение со знаком =")
+  - name: код вместо значения
+    code: |
+      try:
+          read_settings("x = len('abc')")
+      except ValueError:
+          pass
+      else:
+          assert False, "вызов функции из файла настроек выполнился"

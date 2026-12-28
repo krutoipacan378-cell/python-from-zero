@@ -1,0 +1,41 @@
+title: Асинхронно по очереди
+difficulty: 2
+after: 11-tools
+task: |
+  `load_all(names, load)`: загрузить все страницы **одновременно** корутиной `load(name)` и вернуть словарь «имя: результат».
+code: |
+  import asyncio
+
+
+  async def load_all(names, load):
+      result = {}
+      for name in names:
+          result[name] = await load(name)
+      return result
+bugs:
+  - lines:
+      - 7
+    category: performance
+    also:
+      - async-race
+    explanation: "`await` внутри цикла ждёт каждую страницу до конца, прежде чем начать следующую. Код асинхронный, а работает как обычный. Одновременный запуск это `asyncio.gather`."
+fixed: |
+  import asyncio
+
+
+  async def load_all(names, load):
+      pages = await asyncio.gather(*(load(name) for name in names))
+      return dict(zip(names, pages))
+tests:
+  - name: одновременно
+    code: |
+      import asyncio
+      async def main():
+          async def load(name):
+              await asyncio.sleep(1)
+              return name.upper()
+          loop = asyncio.get_running_loop()
+          start = loop.time()
+          result = await load_all(["a", "b", "c"], load)
+          return result, round(loop.time() - start)
+      expect_eq(asyncio.run(main()), ({"a": "A", "b": "B", "c": "C"}, 1), "ответы и секунды")

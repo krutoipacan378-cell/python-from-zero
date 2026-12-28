@@ -1,0 +1,43 @@
+title: Собака без имени
+difficulty: 1
+after: 07-oop
+task: |
+  `Animal` хранит имя и умеет `hello()`. `Dog` наследует его, добавляет породу и всё, что умел родитель, продолжает работать.
+code: |
+  class Animal:
+      def __init__(self, name):
+          self.name = name
+
+      def hello(self):
+          return f"Меня зовут {self.name}"
+
+
+  class Dog(Animal):
+      def __init__(self, name, breed):
+          self.breed = breed
+bugs:
+  - lines:
+      - 10
+      - 11
+    category: logic
+    also:
+      - none
+    explanation: Свой `__init__` заменил родительский целиком, и `self.name` никто не записал. `hello()` упадёт с `AttributeError`. Первой строкой нужен `super().__init__(name)`.
+fixed: |
+  class Animal:
+      def __init__(self, name):
+          self.name = name
+
+      def hello(self):
+          return f"Меня зовут {self.name}"
+
+
+  class Dog(Animal):
+      def __init__(self, name, breed):
+          super().__init__(name)
+          self.breed = breed
+tests:
+  - name: порода и имя
+    code: |
+      d = Dog("Рекс", "такса")
+      expect_eq((d.breed, d.hello()), ("такса", "Меня зовут Рекс"), "собака")

@@ -1,0 +1,27 @@
+title: Первое декабря раньше второго января
+difficulty: 2
+after: 06-files-modules
+task: |
+  `by_date(events)`: список пар `("ДД.ММ.ГГГГ", название)`. Вернуть названия от раннего события к позднему.
+code: |
+  def by_date(events):
+      ordered = sorted(events, key=lambda event: event[0])
+      return [title for date, title in ordered]
+bugs:
+  - lines:
+      - 2
+    category: types
+    also:
+      - logic
+    explanation: "Даты в виде `01.12.2025` сортируются как текст: сначала по дню. Нужен ключ «год, месяц, день» или `datetime.strptime`."
+fixed: |
+  from datetime import datetime
+
+
+  def by_date(events):
+      ordered = sorted(events, key=lambda event: datetime.strptime(event[0], "%d.%m.%Y"))
+      return [title for date, title in ordered]
+tests:
+  - name: разные месяцы и годы
+    code: |
+      expect_eq(by_date([("01.12.2025", "в"), ("02.01.2025", "а"), ("15.06.2025", "б"), ("01.01.2026", "г")]), ["а", "б", "в", "г"], "порядок")

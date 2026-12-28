@@ -1,0 +1,54 @@
+title: Ошибка сервера вместо багов
+difficulty: 2
+after: 11-tools
+task: |
+  `bug_titles(page)`: запросить `https://farm.test/api/bugs?page=N` и вернуть названия багов. Если сервер ответил ошибкой, вызвать исключение `requests.HTTPError`. Не ждать ответа дольше 5 секунд.
+code: |
+  import requests
+
+
+  def bug_titles(page):
+      response = requests.get("https://farm.test/api/bugs", params={"page": page}, timeout=5)
+      data = response.json()
+      return [bug["title"] for bug in data.get("items", [])]
+bugs:
+  - lines:
+      - 6
+    category: silent-except
+    also:
+      - edge-case
+      - logic
+    explanation: Ответ 400 или 500 тоже бывает в JSON. `data.get("items", [])` превратит ошибку сервера в «багов нет». До разбора нужен `response.raise_for_status()`.
+fixed: |
+  import requests
+
+
+  def bug_titles(page):
+      response = requests.get("https://farm.test/api/bugs", params={"page": page}, timeout=5)
+      response.raise_for_status()
+      data = response.json()
+      return [bug["title"] for bug in data.get("items", [])]
+tests:
+  - name: первая страница
+    code: |
+      titles = bug_titles(1)
+      assert titles and all(isinstance(t, str) for t in titles), f"получено {titles!r}"
+  - name: ошибка сервера
+    code: |
+      import requests
+      class Bad:
+          status_code = 500
+          ok = False
+          def json(self):
+              return {"error": "база недоступна"}
+          def raise_for_status(self):
+              raise requests.HTTPError("500")
+      real, requests.get = requests.get, lambda *a, **k: Bad()
+      try:
+          bug_titles(1)
+      except requests.HTTPError:
+          pass
+      else:
+          assert False, "ответ 500 принят за пустой список"
+      finally:
+          requests.get = real

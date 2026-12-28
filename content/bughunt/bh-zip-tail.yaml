@@ -1,0 +1,36 @@
+title: Хвост, который никто не сравнил
+difficulty: 2
+after: 03-collections
+task: |
+  `same(a, b)`: одинаковы ли два списка ответов. `score(user, right)`: сколько ответов ученика совпало с правильными; лишние и пропущенные ответы не считаются.
+code: |
+  def same(a, b):
+      return all(x == y for x, y in zip(a, b))
+
+
+  def score(user, right):
+      return sum(x == y for x, y in zip(user, right))
+bugs:
+  - lines:
+      - 2
+    category: edge-case
+    also:
+      - logic
+    explanation: "`zip` останавливается на самом коротком списке. Для `[1, 2]` и `[1, 2, 3]` он сравнит две пары и ответит «одинаковы», а для пустого списка одинаково всё. Во второй функции такое поведение как раз нужно, а здесь нет."
+fixed: |
+  def same(a, b):
+      return len(a) == len(b) and all(x == y for x, y in zip(a, b))
+
+
+  def score(user, right):
+      return sum(x == y for x, y in zip(user, right))
+tests:
+  - name: равная длина
+    code: |
+      expect_eq((same([1, 2], [1, 2]), same([1, 2], [1, 3])), (True, False), "два и два")
+  - name: разная длина
+    code: |
+      expect_eq((same([1, 2], [1, 2, 3]), same([], [1])), (False, False), "хвост")
+  - name: счёт
+    code: |
+      expect_eq(score([1, 2], [1, 5, 3]), 1, "score")

@@ -1,0 +1,37 @@
+title: Настройки одного на всех
+difficulty: 3
+after: 03-collections
+task: |
+  `new_user(name)`: настройки нового пользователя по образцу `DEFAULTS`. Изменение настроек одного человека не должно влиять на других и на образец.
+code: |
+  DEFAULTS = {"theme": "dark", "alerts": {"email": True, "sms": False}}
+
+
+  def new_user(name):
+      settings = DEFAULTS.copy()
+      settings["name"] = name
+      return settings
+bugs:
+  - lines:
+      - 5
+    category: shared-state
+    explanation: "`copy()` копирует только верхний слой. Вложенный словарь `alerts` остался общим, и отключённая почта отключится у всех. Нужен `copy.deepcopy`."
+fixed: |
+  import copy
+
+  DEFAULTS = {"theme": "dark", "alerts": {"email": True, "sms": False}}
+
+
+  def new_user(name):
+      settings = copy.deepcopy(DEFAULTS)
+      settings["name"] = name
+      return settings
+tests:
+  - name: содержимое
+    code: |
+      expect_eq(new_user("Аня"), {"theme": "dark", "alerts": {"email": True, "sms": False}, "name": "Аня"}, "новый пользователь")
+  - name: вложенный словарь
+    code: |
+      a, b = new_user("Аня"), new_user("Борис")
+      a["alerts"]["email"] = False
+      expect_eq((b["alerts"]["email"], new_user("Вера")["alerts"]["email"]), (True, True), "почта у остальных")

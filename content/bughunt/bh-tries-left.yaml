@@ -1,0 +1,36 @@
+title: Две попытки вместо трёх
+difficulty: 2
+after: 02-basics
+task: |
+  `guess(secret, answers, tries)`: у игрока `tries` попыток, его ответы лежат в списке по порядку. Вернуть номер попытки, на которой он угадал (с единицы), или `None`. Ответов может оказаться меньше, чем попыток.
+code: |
+  def guess(secret, answers, tries):
+      for i in range(1, tries):
+          if answers[i - 1] == secret:
+              return i
+      return None
+bugs:
+  - lines:
+      - 2
+    category: off-by-one
+    explanation: "`range(1, 3)` это 1 и 2, третьей попытки не будет. Нужно `tries + 1`."
+  - lines:
+      - 3
+    category: edge-case
+    explanation: Если ответов два, а попыток пять, `answers[2]` даст `IndexError`. Проще всего идти по срезу `answers[:tries]`.
+fixed: |
+  def guess(secret, answers, tries):
+      for number, answer in enumerate(answers[:tries], 1):
+          if answer == secret:
+              return number
+      return None
+tests:
+  - name: последняя попытка
+    code: |
+      expect_eq(guess(7, [1, 2, 7], 3), 3, "угадал с третьей")
+  - name: попытки кончились
+    code: |
+      expect_eq(guess(7, [1, 2, 7], 2), None, "две попытки")
+  - name: мало ответов
+    code: |
+      expect_eq(guess(7, [1, 2], 5), None, "ушёл раньше")

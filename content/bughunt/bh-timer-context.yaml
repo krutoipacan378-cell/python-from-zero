@@ -1,0 +1,51 @@
+title: Замок остался закрыт
+difficulty: 2
+after: 08-advanced
+task: |
+  Менеджер контекста `locked(door)`: на время блока `door["locked"]` равно `True`, после блока **всегда** `False`, даже если внутри случилась ошибка. Ошибку не прятать.
+code: |
+  from contextlib import contextmanager
+
+
+  @contextmanager
+  def locked(door):
+      door["locked"] = True
+      yield door
+      door["locked"] = False
+bugs:
+  - lines:
+      - 7
+      - 8
+    category: edge-case
+    also:
+      - logic
+    explanation: "Ошибка из блока прилетает прямо в `yield`, и следующая строка не выполняется: дверь закрыта навсегда. Нужно `try: yield door` и `finally:`."
+fixed: |
+  from contextlib import contextmanager
+
+
+  @contextmanager
+  def locked(door):
+      door["locked"] = True
+      try:
+          yield door
+      finally:
+          door["locked"] = False
+tests:
+  - name: без ошибок
+    code: |
+      door = {"locked": False}
+      with locked(door):
+          inside = door["locked"]
+      expect_eq((inside, door["locked"]), (True, False), "внутри и после")
+  - name: с ошибкой
+    code: |
+      door = {"locked": False}
+      try:
+          with locked(door):
+              raise RuntimeError("пожар")
+      except RuntimeError:
+          pass
+      else:
+          assert False, "ошибка спрятана"
+      expect_eq(door["locked"], False, "после ошибки")

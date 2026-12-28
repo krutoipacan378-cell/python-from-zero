@@ -1,0 +1,54 @@
+title: Баланс зовёт сам себя
+difficulty: 2
+after: 07-oop
+task: |
+  `Account(balance)`: свойство `balance` можно читать и менять, отрицательное значение даёт `ValueError`, в том числе при создании.
+code: |
+  class Account:
+      def __init__(self, balance):
+          self.balance = balance
+
+      @property
+      def balance(self):
+          return self._balance
+
+      @balance.setter
+      def balance(self, value):
+          if value < 0:
+              raise ValueError("баланс не бывает отрицательным")
+          self.balance = value
+bugs:
+  - lines:
+      - 13
+    category: logic
+    also:
+      - scope
+    explanation: "`self.balance = value` внутри сеттера снова вызывает этот же сеттер, и так до `RecursionError`. Значение хранят под другим именем: `self._balance`."
+fixed: |
+  class Account:
+      def __init__(self, balance):
+          self.balance = balance
+
+      @property
+      def balance(self):
+          return self._balance
+
+      @balance.setter
+      def balance(self, value):
+          if value < 0:
+              raise ValueError("баланс не бывает отрицательным")
+          self._balance = value
+tests:
+  - name: читать и менять
+    code: |
+      a = Account(10)
+      a.balance = 25
+      expect_eq(a.balance, 25, "баланс")
+  - name: отрицательный
+    code: |
+      try:
+          Account(-1)
+      except ValueError:
+          pass
+      else:
+          assert False, "Account(-1) должен дать ValueError"

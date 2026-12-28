@@ -1,0 +1,43 @@
+title: Ошибки среди результатов
+difficulty: 3
+after: 11-tools
+task: |
+  `check_sites(urls, check)`: проверить все сайты одновременно корутиной `check(url)`. Вернуть список адресов, которые **не ответили**: у них `check` бросает ошибку. Ответившие возвращают код, например 200.
+code: |
+  import asyncio
+
+
+  async def check_sites(urls, check):
+      results = await asyncio.gather(*(check(url) for url in urls), return_exceptions=True)
+      down = []
+      for url, result in zip(urls, results):
+          if not result:
+              down.append(url)
+      return down
+bugs:
+  - lines:
+      - 8
+    category: silent-except
+    also:
+      - logic
+    explanation: С `return_exceptions=True` ошибки не бросаются, а лежат в списке результатов. Объект ошибки истинный, поэтому `not result` его пропускает, и все сайты выглядят живыми. Нужно `isinstance(result, Exception)`.
+fixed: |
+  import asyncio
+
+
+  async def check_sites(urls, check):
+      results = await asyncio.gather(*(check(url) for url in urls), return_exceptions=True)
+      down = []
+      for url, result in zip(urls, results):
+          if isinstance(result, Exception):
+              down.append(url)
+      return down
+tests:
+  - name: один лежит
+    code: |
+      import asyncio
+      async def check(url):
+          if url == "b":
+              raise ConnectionError("нет ответа")
+          return 200
+      expect_eq(asyncio.run(check_sites(["a", "b", "c"], check)), ["b"], "не ответили")

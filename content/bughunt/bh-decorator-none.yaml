@@ -1,0 +1,29 @@
+title: Декоратор съел ответ
+difficulty: 1
+after: 08-advanced
+task: |
+  Декоратор `counted` считает вызовы функции в `wrapper.calls`. Сама функция работает как раньше, с любыми аргументами.
+code: |
+  def counted(func):
+      def wrapper(*args, **kwargs):
+          wrapper.calls += 1
+          func(*args, **kwargs)
+      wrapper.calls = 0
+      return wrapper
+bugs:
+  - lines:
+      - 4
+    category: none
+    explanation: "Результат функции вычислен и выброшен: `wrapper` возвращает `None`. Нужно `return func(*args, **kwargs)`."
+fixed: |
+  def counted(func):
+      def wrapper(*args, **kwargs):
+          wrapper.calls += 1
+          return func(*args, **kwargs)
+      wrapper.calls = 0
+      return wrapper
+tests:
+  - name: ответ и счётчик
+    code: |
+      f = counted(max)
+      expect_eq((f(1, 5), f([1, 2], key=lambda x: -x), f.calls), (5, 1, 2), "два вызова max")

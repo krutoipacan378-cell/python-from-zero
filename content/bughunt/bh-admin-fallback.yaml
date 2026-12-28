@@ -1,0 +1,41 @@
+title: Пароль на случай, если пароля нет
+difficulty: 1
+after: 12-ai-review
+task: |
+  `is_admin(password)`: сравнить с паролем из переменной окружения `ADMIN_PASSWORD`. Если переменная не задана или пустая, не пускать никого.
+code: |
+  import os
+
+
+  def is_admin(password):
+      expected = os.environ.get("ADMIN_PASSWORD", "admin123")
+      return password == expected
+bugs:
+  - lines:
+      - 5
+    category: secrets
+    also:
+      - logic
+    explanation: Запасной пароль лежит в коде и виден каждому, кто открыл репозиторий. Забыли задать переменную, и вход открыт паролем `admin123`. Без настройки должно быть закрыто.
+fixed: |
+  import os
+
+
+  def is_admin(password):
+      expected = os.environ.get("ADMIN_PASSWORD")
+      if not expected:
+          return False
+      return password == expected
+tests:
+  - name: пароль задан
+    code: |
+      import os
+      os.environ["ADMIN_PASSWORD"] = "тыква"
+      expect_eq((is_admin("тыква"), is_admin("нет")), (True, False), "верный и неверный")
+  - name: пароль не задан
+    code: |
+      import os
+      os.environ.pop("ADMIN_PASSWORD", None)
+      expect_eq([is_admin(p) for p in ("admin123", "", "admin")], [False] * 3, "без настройки")
+      os.environ["ADMIN_PASSWORD"] = ""
+      expect_eq(is_admin(""), False, "пустая переменная")

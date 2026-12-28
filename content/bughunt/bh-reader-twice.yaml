@@ -1,0 +1,30 @@
+title: Второй раз файл пуст
+difficulty: 2
+after: 06-files-modules
+task: |
+  `summary(path)`: файл с числами, по одному в строке. Вернуть пару: сколько чисел и какое самое большое. Пустой файл: `(0, None)`.
+code: |
+  def summary(path):
+      with open(path, encoding="utf-8") as f:
+          count = sum(1 for line in f)
+          biggest = max((int(line) for line in f), default=None)
+      return count, biggest
+bugs:
+  - lines:
+      - 4
+    category: iterator
+    explanation: Первый проход дочитал файл до конца, второй начинает оттуда же и не видит ни одной строки. `default=None` скрыл проблему. Прочитай числа в список один раз.
+fixed: |
+  def summary(path):
+      with open(path, encoding="utf-8") as f:
+          numbers = [int(line) for line in f]
+      return len(numbers), max(numbers, default=None)
+tests:
+  - name: три числа
+    code: |
+      open("n.txt", "w").write("5\n12\n7\n")
+      expect_eq(summary("n.txt"), (3, 12), "5, 12, 7")
+  - name: пустой файл
+    code: |
+      open("n.txt", "w").write("")
+      expect_eq(summary("n.txt"), (0, None), "пусто")

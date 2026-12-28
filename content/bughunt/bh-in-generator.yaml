@@ -1,0 +1,25 @@
+title: Второй поиск не находит
+difficulty: 3
+after: 08-advanced
+task: |
+  `has_all(words, needed)`: `True`, если **каждое** слово из `needed` есть среди `words`. Регистр не важен.
+code: |
+  def has_all(words, needed):
+      lowered = (word.lower() for word in words)
+      return all(word.lower() in lowered for word in needed)
+bugs:
+  - lines:
+      - 2
+    category: iterator
+    explanation: "Проверка `in` по генератору **съедает** его до найденного слова. Следующий поиск начнётся с этого места, и слово, стоявшее раньше, уже не найти. Нужно множество: оно и быстрее, и не кончается."
+fixed: |
+  def has_all(words, needed):
+      lowered = {word.lower() for word in words}
+      return all(word.lower() in lowered for word in needed)
+tests:
+  - name: прямой порядок
+    code: |
+      expect_eq((has_all(["Чай", "сыр"], ["чай", "Сыр"]), has_all(["чай"], ["кофе"])), (True, False), "есть и нет")
+  - name: обратный порядок
+    code: |
+      expect_eq(has_all(["чай", "сыр"], ["сыр", "чай"]), True, "слова в другом порядке")

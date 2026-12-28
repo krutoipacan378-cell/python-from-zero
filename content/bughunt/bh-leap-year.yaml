@@ -1,0 +1,31 @@
+title: Високосный 1900-й
+difficulty: 2
+after: 02-basics
+task: |
+  `is_leap(year)`: год високосный, если делится на 4, но не делится на 100. Исключение: делится на 400, тогда всё-таки високосный.
+code: |
+  def is_leap(year):
+      if year % 4 == 0:
+          return True
+      if year % 100 == 0:
+          return False
+      return year % 400 == 0
+bugs:
+  - lines:
+      - 2
+    category: logic
+    explanation: Первая проверка забирает все годы, что делятся на 4, в том числе 1900. До `% 100` дело не доходит. Начинать надо с самого редкого случая.
+fixed: |
+  def is_leap(year):
+      if year % 400 == 0:
+          return True
+      if year % 100 == 0:
+          return False
+      return year % 4 == 0
+tests:
+  - name: простые годы
+    code: |
+      expect_eq((is_leap(2024), is_leap(2023), is_leap(2000)), (True, False, True), "2024, 2023, 2000")
+  - name: век
+    code: |
+      expect_eq((is_leap(1900), is_leap(2100)), (False, False), "1900 и 2100")

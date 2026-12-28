@@ -1,0 +1,29 @@
+title: Инициалы с двумя пробелами
+difficulty: 1
+after: 02-basics
+task: |
+  `initials(name)`: из `"анна мария ким"` сделать `"А.М.К."`. Пользователи вводят имя как попало: с лишними пробелами в начале, в конце и между словами.
+code: |
+  def initials(name):
+      result = ""
+      for word in name.split(" "):
+          result += word[0].upper() + "."
+      return result
+bugs:
+  - lines:
+      - 3
+    category: edge-case
+    explanation: '`split(" ")` на двойном пробеле даёт пустую строку, и `word[0]` падает с `IndexError`. `split()` без аргумента сам пропускает любые пробелы.'
+fixed: |
+  def initials(name):
+      result = ""
+      for word in name.split():
+          result += word[0].upper() + "."
+      return result
+tests:
+  - name: аккуратно
+    code: |
+      expect_eq(initials("анна мария ким"), "А.М.К.", "три слова")
+  - name: с пробелами
+    code: |
+      expect_eq(initials("  анна   ким "), "А.К.", "лишние пробелы")

@@ -1,0 +1,28 @@
+title: Дата с придуманным методом
+difficulty: 1
+after: 12-ai-review
+task: |
+  `deadline(start, days)`: `start` это строка `ГГГГ-ММ-ДД`. Вернуть дату через `days` дней в том же виде.
+code: |
+  from datetime import date
+
+
+  def deadline(start, days):
+      day = date.fromisoformat(start)
+      return day.add_days(days).isoformat()
+bugs:
+  - lines:
+      - 6
+    category: hallucination
+    explanation: Метода `add_days` у `date` нет, он есть в C# и JavaScript-библиотеках. В Python к дате прибавляют `timedelta(days=...)`.
+fixed: |
+  from datetime import date, timedelta
+
+
+  def deadline(start, days):
+      day = date.fromisoformat(start)
+      return (day + timedelta(days=days)).isoformat()
+tests:
+  - name: через границу года
+    code: |
+      expect_eq((deadline("2025-12-30", 3), deadline("2024-02-28", 1)), ("2026-01-02", "2024-02-29"), "две даты")

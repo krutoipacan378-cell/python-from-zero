@@ -1,0 +1,31 @@
+title: Часы показывают 2.25
+difficulty: 1
+after: 01-start
+task: |
+  `clock(minutes)`: превратить минуты в строку `часы:минуты`, минуты всегда двумя цифрами. `clock(135)` это `"2:15"`, `clock(65)` это `"1:05"`.
+code: |
+  def clock(minutes):
+      hours = minutes / 60
+      rest = minutes % 60
+      return f"{hours}:{rest}"
+bugs:
+  - lines:
+      - 2
+    category: types
+    explanation: "`/` всегда даёт дробное число: 135 / 60 это 2.25. Целые часы даёт `//`."
+  - lines:
+      - 4
+    category: edge-case
+    explanation: Для 65 минут выйдет `1:5`. Формат `{rest:02}` добавит ноль спереди.
+fixed: |
+  def clock(minutes):
+      hours = minutes // 60
+      rest = minutes % 60
+      return f"{hours}:{rest:02}"
+tests:
+  - name: обычное время
+    code: |
+      expect_eq(clock(135), "2:15", "clock(135)")
+  - name: ноль спереди
+    code: |
+      expect_eq((clock(65), clock(120)), ("1:05", "2:00"), "65 и 120")

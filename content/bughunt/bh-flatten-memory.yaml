@@ -1,0 +1,36 @@
+title: Список распухает от вызова к вызову
+difficulty: 2
+after: 04-functions
+task: |
+  `flatten(data)`: сделать из вложенных списков один плоский. Вложенность любая.
+code: |
+  def flatten(data, result=[]):
+      for item in data:
+          if isinstance(item, list):
+              flatten(item, result)
+          else:
+              result.append(item)
+      return result
+bugs:
+  - lines:
+      - 1
+    category: mutable-default
+    explanation: Список по умолчанию один на все вызовы, второй вызов допишет к ответу первого. Нужно `result=None` и новый список внутри.
+fixed: |
+  def flatten(data, result=None):
+      if result is None:
+          result = []
+      for item in data:
+          if isinstance(item, list):
+              flatten(item, result)
+          else:
+              result.append(item)
+      return result
+tests:
+  - name: вложенность
+    code: |
+      expect_eq(flatten([1, [2, [3]], []]), [1, 2, 3], "три уровня")
+  - name: второй вызов
+    code: |
+      flatten([1])
+      expect_eq(flatten([7, [8]]), [7, 8], "второй вызов подряд")

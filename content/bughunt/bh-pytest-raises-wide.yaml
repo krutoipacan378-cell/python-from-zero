@@ -1,0 +1,66 @@
+title: Тест, который не может упасть
+difficulty: 3
+after: 10-testing
+task: |
+  Написать тест `test_age` для функции `parse_age(text)`. Он должен быть зелёным для правильной функции и **красным**, если она перестала отклонять отрицательный возраст или неверно читает обычный.
+code: |
+  import pytest
+
+
+  def parse_age(text):
+      age = int(text)
+      if age < 0:
+          raise ValueError("возраст меньше нуля")
+      return age
+
+
+  def test_age():
+      assert parse_age("30")
+      with pytest.raises(ValueError):
+          parse_age("abc")
+          parse_age("-1")
+bugs:
+  - lines:
+      - 12
+    category: logic
+    also:
+      - edge-case
+    explanation: '`assert parse_age("30")` проверяет только, что ответ не ноль и не пусто. Функция, которая вернёт 31, тоже пройдёт. Сравнивай: `== 30`.'
+  - lines:
+      - 15
+    category: logic
+    also:
+      - edge-case
+    explanation: Блок `raises` закончился на первой ошибке, и до `-1` дело не дошло. На каждую ошибку свой `with`.
+fixed: |
+  import pytest
+
+
+  def parse_age(text):
+      age = int(text)
+      if age < 0:
+          raise ValueError("возраст меньше нуля")
+      return age
+
+
+  def test_age():
+      assert parse_age("30") == 30
+      with pytest.raises(ValueError):
+          parse_age("abc")
+      with pytest.raises(ValueError):
+          parse_age("-1")
+tests:
+  - name: правильная функция
+    code: |
+      test_age()
+  - name: отрицательный возраст
+    code: |
+      assert catches(test_age, parse_age=int), "тест не заметил, что -1 больше не отклоняется"
+  - name: неверный ответ
+    code: |
+      def wrong(text):
+          age = int(text)
+          if age < 0:
+              raise ValueError
+          return age + 1
+      assert catches(test_age, parse_age=wrong), "тест не заметил, что вместо 30 вернулось 31"

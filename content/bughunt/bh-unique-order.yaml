@@ -1,0 +1,24 @@
+title: Перемешанный плейлист
+difficulty: 1
+after: 03-collections
+task: |
+  `clean_playlist(songs)`: убрать повторы, порядок первых появлений сохранить.
+code: |
+  def clean_playlist(songs):
+      return list(set(songs))
+bugs:
+  - lines:
+      - 2
+    category: logic
+    explanation: "Множество не помнит порядок. Плейлист выйдет в случайной последовательности, каждый запуск в новой. Порядок хранит словарь: `list(dict.fromkeys(songs))`."
+fixed: |
+  def clean_playlist(songs):
+      return list(dict.fromkeys(songs))
+tests:
+  - name: порядок
+    code: |
+      songs = [f"песня {i}" for i in range(20)]
+      expect_eq(clean_playlist(songs + songs[:5]), songs, "двадцать песен и пять повторов")
+  - name: пусто
+    code: |
+      expect_eq(clean_playlist([]), [], "пустой список")

@@ -1,0 +1,33 @@
+title: Крестик на всех строках
+difficulty: 2
+after: 03-collections
+task: |
+  `empty_grid(width, height)`: поле из точек, список строк, каждая строка это список. `put(grid, x, y, mark)` ставит знак в **одну** клетку.
+code: |
+  def empty_grid(width, height):
+      return [["."] * width] * height
+
+
+  def put(grid, x, y, mark):
+      grid[y][x] = mark
+bugs:
+  - lines:
+      - 2
+    category: shared-state
+    explanation: "`[строка] * height` кладёт в список одну и ту же строку несколько раз. Крестик появится сразу во всех. Нужен генератор: он создаёт новую строку на каждом шаге."
+fixed: |
+  def empty_grid(width, height):
+      return [["."] * width for _ in range(height)]
+
+
+  def put(grid, x, y, mark):
+      grid[y][x] = mark
+tests:
+  - name: размер
+    code: |
+      expect_eq(empty_grid(2, 3), [[".", "."], [".", "."], [".", "."]], "2 на 3")
+  - name: один крестик
+    code: |
+      g = empty_grid(2, 2)
+      put(g, 1, 0, "X")
+      expect_eq(g, [[".", "X"], [".", "."]], "после put(g, 1, 0, 'X')")

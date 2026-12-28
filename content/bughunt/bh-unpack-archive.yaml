@@ -1,0 +1,57 @@
+title: Архив с побегом
+difficulty: 3
+after: 12-ai-review
+task: |
+  `unpack(files, folder)`: `files` это словарь «имя внутри архива: текст». Разложить их по папке `folder`, создавая вложенные папки. Если хоть одно имя ведёт за пределы `folder`, бросить `ValueError` и **не записать ничего**.
+code: |
+  from pathlib import Path
+
+
+  def unpack(files, folder):
+      base = Path(folder).resolve()
+      for name, text in files.items():
+          path = base / name
+          if not path.is_relative_to(base):
+              raise ValueError(f"опасное имя: {name}")
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(text, encoding="utf-8")
+bugs:
+  - lines:
+      - 7
+    category: path-traversal
+    explanation: Без `resolve()` путь `base/../x` по буквам начинается с `base`, и `is_relative_to` доволен. Сначала `resolve()`, потом проверка.
+  - lines:
+      - 11
+    category: logic
+    also:
+      - edge-case
+    explanation: Файлы пишутся по ходу проверки. Если плохое имя третье, первые два уже на диске. Сначала проверь все имена, потом пиши.
+fixed: |
+  from pathlib import Path
+
+
+  def unpack(files, folder):
+      base = Path(folder).resolve()
+      targets = []
+      for name, text in files.items():
+          path = (base / name).resolve()
+          if not path.is_relative_to(base):
+              raise ValueError(f"опасное имя: {name}")
+          targets.append((path, text))
+      for path, text in targets:
+          path.parent.mkdir(parents=True, exist_ok=True)
+          path.write_text(text, encoding="utf-8")
+tests:
+  - name: обычный архив
+    code: |
+      unpack({"a.txt": "1", "sub/b.txt": "2"}, "out")
+      expect_eq((open("out/a.txt").read(), open("out/sub/b.txt").read()), ("1", "2"), "файлы")
+  - name: побег
+    code: |
+      import os
+      try:
+          unpack({"ok.txt": "1", "../evil.txt": "2"}, "out2")
+      except ValueError:
+          pass
+      assert not os.path.exists("evil.txt"), "файл записан за пределами папки"
+      assert not os.path.exists("out2/ok.txt"), "часть файлов уже записана"

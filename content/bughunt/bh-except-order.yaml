@@ -1,0 +1,36 @@
+title: Неразличимые ошибки
+difficulty: 2
+after: 05-errors
+task: |
+  `explain(func)`: вызвать функцию. Вернуть `"нет ключа"` при `KeyError`, `"нет индекса"` при `IndexError`, `"другое: <тип>"` при любой другой ошибке, `"ок"` без ошибок.
+code: |
+  def explain(func):
+      try:
+          func()
+      except LookupError:
+          return "нет ключа"
+      except IndexError:
+          return "нет индекса"
+      except Exception as e:
+          return f"другое: {type(e).__name__}"
+      return "ок"
+bugs:
+  - lines:
+      - 4
+    category: logic
+    explanation: "`IndexError` и `KeyError` оба потомки `LookupError`, и первая ветка забирает обе. До `except IndexError` очередь не доходит никогда. Лови точно: `except KeyError`."
+fixed: |
+  def explain(func):
+      try:
+          func()
+      except KeyError:
+          return "нет ключа"
+      except IndexError:
+          return "нет индекса"
+      except Exception as e:
+          return f"другое: {type(e).__name__}"
+      return "ок"
+tests:
+  - name: четыре случая
+    code: |
+      expect_eq([explain(f) for f in (lambda: {}["a"], lambda: [][0], lambda: 1 / 0, lambda: 1)], ["нет ключа", "нет индекса", "другое: ZeroDivisionError", "ок"], "объяснения")

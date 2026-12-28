@@ -1,0 +1,34 @@
+title: Одна монета за две
+difficulty: 2
+after: 09-algorithms
+task: |
+  `has_pair(coins, target)`: есть ли в списке **две разные монеты** с суммой `target`. Монеты одинакового достоинства это разные монеты.
+code: |
+  def has_pair(coins, target):
+      seen = set(coins)
+      for coin in coins:
+          if target - coin in seen:
+              return True
+      return False
+bugs:
+  - lines:
+      - 2
+    category: edge-case
+    also:
+      - logic
+    explanation: "Множество заполнено заранее, и монета 5 находит саму себя для суммы 10. Складывай монеты в `seen` по ходу, **после** проверки: тогда пара составится только с одной из прошлых."
+fixed: |
+  def has_pair(coins, target):
+      seen = set()
+      for coin in coins:
+          if target - coin in seen:
+              return True
+          seen.add(coin)
+      return False
+tests:
+  - name: пара есть
+    code: |
+      expect_eq((has_pair([1, 5, 7], 12), has_pair([5, 5], 10)), (True, True), "5 и 7, 5 и 5")
+  - name: одна монета
+    code: |
+      expect_eq((has_pair([1, 5], 10), has_pair([], 0)), (False, False), "единственная пятёрка")

@@ -1,0 +1,35 @@
+title: Ноль это не «нет»
+difficulty: 1
+after: 03-collections
+task: |
+  `stock_text(stock, name)`: в словаре количество каждого товара. Вернуть `"5 шт."`, для нуля `"закончился"`, для товара, которого нет в словаре, `"не продаём"`.
+code: |
+  def stock_text(stock, name):
+      count = stock.get(name)
+      if not count:
+          return "не продаём"
+      if count == 0:
+          return "закончился"
+      return f"{count} шт."
+bugs:
+  - lines:
+      - 3
+    category: none
+    also:
+      - logic
+    explanation: "`not count` верно и для `None`, и для `0`, поэтому закончившийся товар считается незнакомым. Проверка на отсутствие это `count is None`."
+fixed: |
+  def stock_text(stock, name):
+      count = stock.get(name)
+      if count is None:
+          return "не продаём"
+      if count == 0:
+          return "закончился"
+      return f"{count} шт."
+tests:
+  - name: есть и нет
+    code: |
+      expect_eq((stock_text({"чай": 5}, "чай"), stock_text({}, "чай")), ("5 шт.", "не продаём"), "5 и нет в словаре")
+  - name: закончился
+    code: |
+      expect_eq(stock_text({"чай": 0}, "чай"), "закончился", "ноль")

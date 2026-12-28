@@ -1,0 +1,30 @@
+title: Слишком секретная карта
+difficulty: 2
+after: 02-basics
+task: |
+  `mask(number)`: заменить звёздочками все цифры номера, кроме четырёх последних. Короткий номер до четырёх цифр оставить как есть.
+code: |
+  def mask(number):
+      hidden = number[:-4]
+      return number.replace(hidden, "*" * len(hidden))
+bugs:
+  - lines:
+      - 3
+    category: logic
+    also:
+      - edge-case
+    explanation: "`replace` меняет **все** совпадения. У номера `12121212` начало и конец одинаковые, и звёздочками закроется всё. А для короткого номера `hidden` пустой, и replace вставляет пустые строки между буквами. Нужны срезы: звёздочки плюс `number[-4:]`."
+fixed: |
+  def mask(number):
+      hidden = number[:-4]
+      return "*" * len(hidden) + number[-4:]
+tests:
+  - name: обычный номер
+    code: |
+      expect_eq(mask("4276123456789012"), "************9012", "16 цифр")
+  - name: повторы
+    code: |
+      expect_eq(mask("12121212"), "****1212", "одинаковые половины")
+  - name: короткий
+    code: |
+      expect_eq(mask("123"), "123", "три цифры")

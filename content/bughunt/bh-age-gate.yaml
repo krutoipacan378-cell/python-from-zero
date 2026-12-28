@@ -1,0 +1,25 @@
+title: Девятилетний взрослый
+difficulty: 1
+after: 01-start
+task: |
+  `can_enter(answer)`: `answer` это ответ пользователя, строка с возрастом. Вернуть `True`, если ему 18 или больше.
+code: |
+  def can_enter(answer):
+      answer = answer.strip()
+      return answer >= "18"
+bugs:
+  - lines:
+      - 3
+    category: types
+    explanation: 'Строки сравниваются по буквам: `"9"` больше `"18"`, потому что 9 больше 1. А `"100"` окажется меньше. Сначала `int(answer)`, потом сравнение с числом 18.'
+fixed: |
+  def can_enter(answer):
+      age = int(answer)
+      return age >= 18
+tests:
+  - name: взрослые
+    code: |
+      expect_eq((can_enter("18"), can_enter(" 25 ")), (True, True), "18 и 25")
+  - name: дети и старики
+    code: |
+      expect_eq((can_enter("9"), can_enter("100")), (False, True), "9 и 100")

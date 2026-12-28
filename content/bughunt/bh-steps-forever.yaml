@@ -1,0 +1,30 @@
+title: Лестница на сорок ступенек
+difficulty: 2
+after: 09-algorithms
+task: |
+  `ways(n)`: сколькими способами можно подняться на `n` ступенек, шагая по одной или по две. `n` до 100, ответ нужен сразу.
+code: |
+  def ways(n):
+      if n < 0:
+          return 0
+      if n == 0:
+          return 1
+      return ways(n - 1) + ways(n - 2)
+bugs:
+  - lines:
+      - 6
+    category: performance
+    explanation: Каждый вызов порождает два новых, одно и то же считается миллионы раз. Для сорока ступенек это сотни миллионов вызовов. Хватит двух последних чисел в цикле или `@cache`.
+fixed: |
+  def ways(n):
+      previous, current = 0, 1
+      for _ in range(n):
+          previous, current = current, previous + current
+      return current
+tests:
+  - name: маленькие
+    code: |
+      expect_eq([ways(n) for n in range(6)], [1, 1, 2, 3, 5, 8], "от 0 до 5")
+  - name: большая лестница
+    code: |
+      expect_eq(ways(80), 37889062373143906, "80 ступенек")

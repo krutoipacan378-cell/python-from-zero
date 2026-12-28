@@ -1,0 +1,43 @@
+title: Удобный метод, которого нет
+difficulty: 2
+after: 12-ai-review
+task: |
+  `load_words(path)`: список слов из файла, по одному в строке, без пустых строк и пробелов по краям. Нет файла: пустой список.
+code: |
+  from pathlib import Path
+
+
+  def load_words(path):
+      file = Path(path)
+      if not file.exists:
+          return []
+      return [line.strip() for line in file.read_lines(encoding="utf-8") if line.strip()]
+bugs:
+  - lines:
+      - 6
+    category: logic
+    also:
+      - hallucination
+      - edge-case
+    explanation: "`exists` без скобок это сам метод, а он всегда истинный. Проверка не срабатывает никогда. Нужно `file.exists()`."
+  - lines:
+      - 8
+    category: hallucination
+    explanation: У `Path` нет `read_lines`. Есть `read_text`, а строки даёт `splitlines()`.
+fixed: |
+  from pathlib import Path
+
+
+  def load_words(path):
+      file = Path(path)
+      if not file.exists():
+          return []
+      return [line.strip() for line in file.read_text(encoding="utf-8").splitlines() if line.strip()]
+tests:
+  - name: файл есть
+    code: |
+      open("w.txt", "w", encoding="utf-8").write("кот\n\n пёс \n")
+      expect_eq(load_words("w.txt"), ["кот", "пёс"], "слова")
+  - name: файла нет
+    code: |
+      expect_eq(load_words("none.txt"), [], "нет файла")

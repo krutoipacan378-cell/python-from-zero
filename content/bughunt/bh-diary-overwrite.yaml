@@ -1,0 +1,30 @@
+title: Дневник одного дня
+difficulty: 1
+after: 06-files-modules
+task: |
+  `write_note(path, text)`: дописать заметку в конец файла отдельной строкой. Файла может ещё не быть.
+code: |
+  def write_note(path, text):
+      with open(path, "w", encoding="utf-8") as f:
+          f.write(text)
+bugs:
+  - lines:
+      - 2
+    category: logic
+    explanation: Режим `w` стирает файл при открытии. Дописывает режим `a`, он же создаёт файл, если его нет.
+  - lines:
+      - 3
+    category: edge-case
+    also:
+      - logic
+    explanation: '`write` не ставит перевод строки, и заметки склеятся в одну. Нужно `text + "\n"`.'
+fixed: |
+  def write_note(path, text):
+      with open(path, "a", encoding="utf-8") as f:
+          f.write(text + "\n")
+tests:
+  - name: две заметки
+    code: |
+      write_note("d.txt", "утро")
+      write_note("d.txt", "вечер")
+      expect_eq(open("d.txt", encoding="utf-8").read(), "утро\nвечер\n", "содержимое файла")

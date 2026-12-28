@@ -1,0 +1,48 @@
+title: Лайки пропадают
+difficulty: 2
+after: 11-tools
+task: |
+  `like(store, post)`: корутина прибавляет один лайк. `store.get(post)` и `store.set(post, n)` это корутины хранилища. Сто лайков одновременно должны дать ровно сто.
+code: |
+  import asyncio
+
+  lock = asyncio.Lock()
+
+
+  async def like(store, post):
+      async with lock:
+          likes = await store.get(post)
+      await store.set(post, likes + 1)
+bugs:
+  - lines:
+      - 9
+    category: async-race
+    explanation: Замок закрывает только чтение. Пока один ждёт записи, другие уже прочитали старое число, и их лайки затирают друг друга. Под замком должны быть и чтение, и запись.
+fixed: |
+  import asyncio
+
+  lock = asyncio.Lock()
+
+
+  async def like(store, post):
+      async with lock:
+          likes = await store.get(post)
+          await store.set(post, likes + 1)
+tests:
+  - name: сто одновременно
+    code: |
+      import asyncio
+      class Store:
+          def __init__(self):
+              self.data = {}
+          async def get(self, key):
+              await asyncio.sleep(0.01)
+              return self.data.get(key, 0)
+          async def set(self, key, value):
+              await asyncio.sleep(0.05)
+              self.data[key] = value
+      async def main():
+          s = Store()
+          await asyncio.gather(*(like(s, "кот") for _ in range(100)))
+          return s.data["кот"]
+      expect_eq(asyncio.run(main()), 100, "лайков")

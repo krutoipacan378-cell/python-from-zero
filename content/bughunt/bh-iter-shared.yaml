@@ -1,0 +1,42 @@
+title: Плейлист играет один раз
+difficulty: 3
+after: 08-advanced
+task: |
+  `Playlist(songs)` можно обходить циклом сколько угодно раз, в том числе одним циклом внутри другого.
+code: |
+  class Playlist:
+      def __init__(self, songs):
+          self.songs = songs
+          self.index = 0
+
+      def __iter__(self):
+          return self
+
+      def __next__(self):
+          if self.index >= len(self.songs):
+              raise StopIteration
+          self.index += 1
+          return self.songs[self.index - 1]
+bugs:
+  - lines:
+      - 7
+    category: iterator
+    also:
+      - shared-state
+    explanation: "Плейлист сам себе итератор с одной закладкой `index`. После первого цикла закладка стоит в конце, второй цикл не увидит ничего. Пусть `__iter__` каждый раз отдаёт новый итератор: `return iter(self.songs)`."
+fixed: |
+  class Playlist:
+      def __init__(self, songs):
+          self.songs = songs
+
+      def __iter__(self):
+          return iter(self.songs)
+tests:
+  - name: дважды
+    code: |
+      p = Playlist(["a", "b"])
+      expect_eq((list(p), list(p)), (["a", "b"], ["a", "b"]), "два прохода")
+  - name: вложенный цикл
+    code: |
+      p = Playlist(["a", "b"])
+      expect_eq([x + y for x in p for y in p], ["aa", "ab", "ba", "bb"], "пары")

@@ -1,0 +1,45 @@
+title: Одинаковые, но не равные
+difficulty: 2
+after: 07-oop
+task: |
+  `Cell(x, y)`: клетка поля. Две клетки с одинаковыми координатами равны, их можно искать в списке и складывать во множество без повторов.
+code: |
+  class Cell:
+      def __init__(self, x, y):
+          self.x = x
+          self.y = y
+
+      def __eq__(self, other):
+          return self.x == other.x and self.y == other.x
+
+      def __hash__(self):
+          return id(self)
+bugs:
+  - lines:
+      - 7
+    category: logic
+    explanation: "`self.y` сравнивается с `other.x`: копия строки, которую забыли поправить."
+  - lines:
+      - 10
+    category: logic
+    also:
+      - shared-state
+    explanation: У равных клеток должен быть одинаковый хеш, а `id` у каждого объекта свой. Множество положит обе. Нужно `hash((self.x, self.y))`.
+fixed: |
+  class Cell:
+      def __init__(self, x, y):
+          self.x = x
+          self.y = y
+
+      def __eq__(self, other):
+          return self.x == other.x and self.y == other.y
+
+      def __hash__(self):
+          return hash((self.x, self.y))
+tests:
+  - name: сравнение
+    code: |
+      expect_eq((Cell(1, 2) == Cell(1, 2), Cell(1, 2) == Cell(1, 1), Cell(3, 4) in [Cell(3, 4)]), (True, False, True), "равенство")
+  - name: множество
+    code: |
+      expect_eq(len({Cell(1, 1), Cell(1, 1), Cell(2, 2)}), 2, "разных клеток")

@@ -1,0 +1,30 @@
+title: Премия всем подряд
+difficulty: 2
+after: 11-tools
+task: |
+  `raise_salary(db, name, extra)`: прибавить `extra` к зарплате **одного** сотрудника. Вернуть `True`, если такой нашёлся. Таблица `staff (name TEXT, salary INTEGER)`.
+code: |
+  def raise_salary(db, name, extra):
+      with db:
+          cursor = db.execute("UPDATE staff SET salary = salary + ?", (extra,))
+      return cursor.rowcount > 0
+bugs:
+  - lines:
+      - 3
+    category: logic
+    explanation: "Нет `WHERE name = ?`, и прибавка достаётся всей таблице. Имя пришло параметром и ни разу не использовано: это верный знак забытого условия."
+fixed: |
+  def raise_salary(db, name, extra):
+      with db:
+          cursor = db.execute("UPDATE staff SET salary = salary + ? WHERE name = ?", (extra, name))
+      return cursor.rowcount > 0
+tests:
+  - name: один из двух
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE staff (name TEXT, salary INTEGER)")
+      db.executemany("INSERT INTO staff VALUES (?, ?)", [("Аня", 100), ("Борис", 100)])
+      expect_eq(raise_salary(db, "Аня", 50), True, "нашлась")
+      expect_eq(dict(db.execute("SELECT * FROM staff")), {"Аня": 150, "Борис": 100}, "зарплаты")
+      expect_eq(raise_salary(db, "Вера", 50), False, "такой нет")

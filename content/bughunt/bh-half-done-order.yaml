@@ -1,0 +1,55 @@
+title: Списали, но не отправили
+difficulty: 3
+after: 12-ai-review
+task: |
+  `order(stock, wallet, cart, prices)`: `cart` это словарь «товар: количество». Если всего хватает, списать товары со склада и деньги из `wallet["money"]`, вернуть сумму. Не хватает товара или денег: `ValueError`, склад и кошелёк **не меняются**.
+code: |
+  def order(stock, wallet, cart, prices):
+      total = 0
+      for name, count in cart.items():
+          if stock.get(name, 0) < count:
+              raise ValueError(f"не хватает: {name}")
+          stock[name] -= count
+          total += prices[name] * count
+      if wallet["money"] < total:
+          raise ValueError("не хватает денег")
+      wallet["money"] -= total
+      return total
+bugs:
+  - lines:
+      - 6
+    category: logic
+    also:
+      - mutation-iteration
+      - edge-case
+    explanation: Первый товар уже списан, а на втором выяснилось, что его нет. Ошибка есть, а склад испорчен. Сначала проверь **всё**, потом меняй.
+fixed: |
+  def order(stock, wallet, cart, prices):
+      total = 0
+      for name, count in cart.items():
+          if stock.get(name, 0) < count:
+              raise ValueError(f"не хватает: {name}")
+          total += prices[name] * count
+      if wallet["money"] < total:
+          raise ValueError("не хватает денег")
+      for name, count in cart.items():
+          stock[name] -= count
+      wallet["money"] -= total
+      return total
+tests:
+  - name: удачный заказ
+    code: |
+      stock, wallet = {"чай": 5, "сыр": 2}, {"money": 100}
+      expect_eq(order(stock, wallet, {"чай": 2, "сыр": 1}, {"чай": 10, "сыр": 30}), 50, "сумма")
+      expect_eq((stock, wallet), ({"чай": 3, "сыр": 1}, {"money": 50}), "после заказа")
+  - name: отказ ничего не портит
+    code: |
+      for cart, money in (({"чай": 2, "сыр": 9}, 1000), ({"чай": 2}, 5)):
+          stock, wallet = {"чай": 5, "сыр": 2}, {"money": money}
+          try:
+              order(stock, wallet, cart, {"чай": 10, "сыр": 30})
+          except ValueError:
+              pass
+          else:
+              assert False, "нужна ValueError"
+          expect_eq((stock, wallet), ({"чай": 5, "сыр": 2}, {"money": money}), "после отказа")

@@ -1,0 +1,26 @@
+title: Все кнопки жмут «9»
+difficulty: 3
+after: 04-functions
+task: |
+  `make_buttons(numbers)`: список функций. Вызов `i`-й функции с числом `x` прибавляет к нему `i`-е число из списка.
+code: |
+  def make_buttons(numbers):
+      buttons = []
+      for n in numbers:
+          buttons.append(lambda x: x + n)
+      return buttons
+bugs:
+  - lines:
+      - 4
+    category: scope
+    explanation: "`lambda` не запоминает число, она запоминает **имя** `n`. К моменту вызова цикл закончен, и `n` у всех равно последнему числу. Запомнить значение можно параметром по умолчанию: `lambda x, n=n: x + n`."
+fixed: |
+  def make_buttons(numbers):
+      buttons = []
+      for n in numbers:
+          buttons.append(lambda x, n=n: x + n)
+      return buttons
+tests:
+  - name: три кнопки
+    code: |
+      expect_eq([b(10) for b in make_buttons([1, 5, 9])], [11, 15, 19], "каждая прибавляет своё")

@@ -1,0 +1,25 @@
+title: Копейка в пользу банка
+difficulty: 2
+after: 02-basics
+task: |
+  `to_kopecks(price)`: цена в рублях, дробное число с двумя знаками, превращается в целые копейки. `19.99` это `1999`.
+code: |
+  def to_kopecks(price):
+      return int(price * 100)
+bugs:
+  - lines:
+      - 2
+    category: float
+    also:
+      - types
+    explanation: "`19.99 * 100` во float равно 1998.9999999999998, а `int` отбрасывает хвост. Нужен `round`."
+fixed: |
+  def to_kopecks(price):
+      return round(price * 100)
+tests:
+  - name: ровные цены
+    code: |
+      expect_eq((to_kopecks(5.0), to_kopecks(0.5)), (500, 50), "5.0 и 0.5")
+  - name: цены с хвостом
+    code: |
+      expect_eq([to_kopecks(x) for x in (19.99, 1.15, 0.29)], [1999, 115, 29], "19.99, 1.15, 0.29")

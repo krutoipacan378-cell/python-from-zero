@@ -1,0 +1,51 @@
+title: Тысяча запросов вместо одного
+difficulty: 3
+after: 11-tools
+task: |
+  `totals(db)`: словарь «клиент: сумма его заказов», у кого заказов нет, тот с нулём. Таблицы `clients (id, name)` и `orders (client_id, total)`. Клиентов тысячи, запросов к базе должно быть не больше двух.
+code: |
+  def totals(db):
+      result = {}
+      for client_id, name in db.execute("SELECT id, name FROM clients").fetchall():
+          row = db.execute("SELECT SUM(total) FROM orders WHERE client_id = ?", (client_id,)).fetchone()
+          result[name] = row[0]
+      return result
+bugs:
+  - lines:
+      - 4
+    category: performance
+    explanation: На каждого клиента отдельный запрос. Одна выборка с `LEFT JOIN` и `GROUP BY` отдаёт всё сразу.
+  - lines:
+      - 5
+    category: none
+    also:
+      - edge-case
+    explanation: "`SUM` по пустой выборке даёт `None`, а не 0. Поможет `COALESCE(SUM(total), 0)`."
+fixed: |
+  def totals(db):
+      rows = db.execute(
+          "SELECT name, COALESCE(SUM(total), 0) FROM clients"
+          " LEFT JOIN orders ON orders.client_id = clients.id GROUP BY clients.id"
+      )
+      return dict(rows.fetchall())
+tests:
+  - name: суммы и нули
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE clients (id INTEGER, name TEXT)")
+      db.execute("CREATE TABLE orders (client_id INTEGER, total INTEGER)")
+      db.executemany("INSERT INTO clients VALUES (?, ?)", [(1, "Аня"), (2, "Борис")])
+      db.executemany("INSERT INTO orders VALUES (?, ?)", [(1, 10), (1, 5)])
+      expect_eq(totals(db), {"Аня": 15, "Борис": 0}, "суммы")
+  - name: мало запросов
+    code: |
+      import sqlite3
+      db = sqlite3.connect(":memory:")
+      db.execute("CREATE TABLE clients (id INTEGER, name TEXT)")
+      db.execute("CREATE TABLE orders (client_id INTEGER, total INTEGER)")
+      db.executemany("INSERT INTO clients VALUES (?, ?)", [(i, f"к{i}") for i in range(50)])
+      seen = []
+      db.set_trace_callback(seen.append)
+      totals(db)
+      assert len(seen) <= 2, f"запросов к базе: {len(seen)}"

@@ -1,0 +1,46 @@
+title: У всех один номер
+difficulty: 3
+after: 04-functions
+task: |
+  `create(title, task_id=None)`: новая задача, словарь с `id` и `title`. Если номер не дан, взять следующий: 1, 2, 3 и так далее.
+code: |
+  last = 0
+
+
+  def next_id():
+      global last
+      last += 1
+      return last
+
+
+  def create(title, task_id=next_id()):
+      return {"id": task_id, "title": title}
+bugs:
+  - lines:
+      - 10
+    category: mutable-default
+    also:
+      - scope
+      - logic
+    explanation: "Значение по умолчанию вычисляется один раз, когда Python читает `def`. `next_id()` сработала один раз, и все задачи получили номер 1. Правильно: `task_id=None`, а внутри `if task_id is None: task_id = next_id()`."
+fixed: |
+  last = 0
+
+
+  def next_id():
+      global last
+      last += 1
+      return last
+
+
+  def create(title, task_id=None):
+      if task_id is None:
+          task_id = next_id()
+      return {"id": task_id, "title": title}
+tests:
+  - name: номера подряд
+    code: |
+      expect_eq([create(t)["id"] for t in "abc"], [1, 2, 3], "три задачи")
+  - name: свой номер
+    code: |
+      expect_eq(create("x", 77)["id"], 77, "номер дан")
